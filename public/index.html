@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Glimta Web - test page</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 0 auto; padding: 1rem; background: #fff; color: #111; }
+    .banner { background: #b00020; color: #fff; font-weight: bold; text-align: center; padding: 0.5rem; margin: -1rem -1rem 1rem; }
+    button { font-size: 1rem; padding: 0.5rem 1rem; }
+    dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; }
+    dt { font-weight: bold; }
+    dd { margin: 0; word-break: break-all; }
+    #status { color: #555; }
+  </style>
+</head>
+<body>
+  <div class="banner">TEST PAGE - temporary</div>
+
+  <h1>Glimta Web</h1>
+  <p>Pick a JSON file from Dropbox. It is downloaded into this browser tab only and is not sent anywhere else.</p>
+
+  <button id="open" type="button">Open from Dropbox</button>
+  <p id="status"></p>
+
+  <dl id="result" hidden>
+    <dt>Name</dt><dd id="name"></dd>
+    <dt>Size</dt><dd id="size"></dd>
+    <dt>Valid JSON</dt><dd id="parsed"></dd>
+  </dl>
+
+  <script>
+    const DROPBOX_APP_KEY = "69i67ttly0tzjeo";
+    const DROPINS_URL = "https://www.dropbox.com/static/api/2/dropins.js";
+
+    const $ = (id) => document.getElementById(id);
+    let dropinsLoading = null;
+
+    // dropins.js is fetched on the first click, never on page load.
+    function loadDropins() {
+      if (window.Dropbox) return Promise.resolve();
+      if (dropinsLoading) return dropinsLoading;
+      dropinsLoading = new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.id = "dropboxjs";
+        script.src = DROPINS_URL;
+        script.setAttribute("data-app-key", DROPBOX_APP_KEY);
+        script.onload = () => resolve();
+        script.onerror = () => {
+          dropinsLoading = null;
+          script.remove();
+          reject(new Error("Could not load the Dropbox script."));
+        };
+        document.head.appendChild(script);
+      });
+      return dropinsLoading;
+    }
+
+    function formatSize(bytes) {
+      if (typeof bytes !== "number") return "unknown";
+      if (bytes < 1024) return bytes + " B";
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KiB";
+      return (bytes / (1024 * 1024)).toFixed(1) + " MiB";
+    }
+
+    async function showFile(file) {
+      $("result").hidden = true;
+      $("status").textContent = "Downloading " + file.name + " ...";
+      try {
+        const response = await fetch(file.link);
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        const text = await response.text();
+        let parsed;
+        try {
+          JSON.parse(text);
+          parsed = "yes";
+        } catch (err) {
+          parsed = "no (" + err.message + ")";
+        }
+        $("name").textContent = file.name;
+        $("size").textContent = formatSize(file.bytes);
+        $("parsed").textContent = parsed;
+        $("result").hidden = false;
+        $("status").textContent = "";
+      } catch (err) {
+        $("status").textContent = "Download failed: " + err.message;
+      }
+    }
+
+    $("open").addEventListener("click", async () => {
+      $("status").textContent = "";
+      try {
+        await loadDropins();
+      } catch (err) {
+        $("status").textContent = err.message;
+        return;
+      }
+      Dropbox.choose({
+        linkType: "direct",
+        multiselect: false,
+        extensions: [".json"],
+        success: (files) => showFile(files[0]),
+        cancel: () => { $("status").textContent = "Cancelled."; },
+      });
+    });
+  </script>
+</body>
+</html>
