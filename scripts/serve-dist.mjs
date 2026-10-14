@@ -4,6 +4,7 @@
 import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import { extname, join, normalize, resolve, sep } from "node:path";
+import { headersFor, parseHeaders } from "./headers.mjs";
 
 const args = process.argv.slice(2);
 const portIndex = args.indexOf("--port");
@@ -22,29 +23,6 @@ const TYPES = {
   ".tsv": "text/tab-separated-values; charset=utf-8",
   ".woff2": "font/woff2",
 };
-
-/** Parse the _headers format: a path pattern line, then indented headers. */
-export function parseHeaders(text) {
-  const rules = [];
-  let current = null;
-  for (const raw of text.split("\n")) {
-    const line = raw.replace(/\r$/, "");
-    if (!line.trim() || line.trim().startsWith("#")) continue;
-    if (!/^\s/.test(line)) {
-      current = { pattern: line.trim(), headers: [] };
-      rules.push(current);
-    } else if (current) {
-      const i = line.indexOf(":");
-      if (i > 0) current.headers.push([line.slice(0, i).trim(), line.slice(i + 1).trim()]);
-    }
-  }
-  return rules;
-}
-
-function matches(pattern, path) {
-  const re = new RegExp("^" + pattern.split("*").map((s) => s.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*") + "$");
-  return re.test(path);
-}
 
 const rules = parseHeaders(await readFile(join(ROOT, "_headers"), "utf8").catch(() => ""));
 
@@ -71,10 +49,7 @@ createServer(async (req, res) => {
     res.writeHead(404, { "content-type": "text/plain" }).end("not found");
     return;
   }
-  const headers = { "content-type": TYPES[extname(file)] ?? "application/octet-stream" };
-  for (const rule of rules) {
-    if (matches(rule.pattern, path)) for (const [k, v] of rule.headers) headers[k] = v;
-  }
+  const headers = { "content-type": TYPES[extname(file)] ?? "application/octet-stream", ...headersFor(rules, path) };
   res.writeHead(200, headers).end(body);
 }).listen(PORT, "127.0.0.1", () => {
   console.log(`serving ${ROOT} on http://127.0.0.1:${PORT}/`);

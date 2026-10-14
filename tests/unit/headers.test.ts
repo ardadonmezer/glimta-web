@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { parseHeaders } from "../../scripts/serve-dist.mjs";
+import { parseHeaders } from "../../scripts/headers.mjs";
 import { source } from "./helpers";
 
-const rules = parseHeaders(source("public/_headers")) as Array<{ pattern: string; headers: [string, string][] }>;
+const rules = parseHeaders(source("public/_headers"));
 const all = Object.fromEntries(rules.find((r) => r.pattern === "/*")!.headers);
 const csp: Record<string, string[]> = Object.fromEntries(
   all["Content-Security-Policy"]!.split(";").map((d): [string, string[]] => {

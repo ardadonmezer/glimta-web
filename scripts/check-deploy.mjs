@@ -4,7 +4,7 @@
 // exact value, for the page and for one hashed asset.
 // Usage: node scripts/check-deploy.mjs <base url> <commit sha>
 import { readFile } from "node:fs/promises";
-import { parseHeaders } from "./serve-dist.mjs";
+import { headersFor, parseHeaders } from "./headers.mjs";
 
 const [base, sha] = process.argv.slice(2);
 if (!base || !sha) {
@@ -12,11 +12,15 @@ if (!base || !sha) {
   process.exit(2);
 }
 
+// Every fetch gets its own timeout: a request that never resolves would
+// otherwise keep the job open until the runner's own limit.
+const get = (url) => fetch(url, { cache: "no-store", signal: AbortSignal.timeout(15_000) });
+
 const deadline = Date.now() + 5 * 60 * 1000;
 let seen = "";
 while (Date.now() < deadline) {
   try {
-    const res = await fetch(`${base}/version.json`, { cache: "no-store" });
+    const res = await get(`${base}/version.json`);
     if (res.ok) {
       seen = (await res.json()).commit;
       if (seen === sha) break;
@@ -33,18 +37,11 @@ if (seen !== sha) {
 console.log(`deployed commit ${sha.slice(0, 7)} is live at ${base}`);
 
 const rules = parseHeaders(await readFile(new URL("../public/_headers", import.meta.url), "utf8"));
-const expectedFor = (path) => {
-  const out = {};
-  for (const rule of rules) {
-    const re = new RegExp("^" + rule.pattern.split("*").map((s) => s.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*") + "$");
-    if (re.test(path)) for (const [k, v] of rule.headers) out[k.toLowerCase()] = v;
-  }
-  return out;
-};
+const expectedFor = (path) => Object.fromEntries(Object.entries(headersFor(rules, path)).map(([k, v]) => [k.toLowerCase(), v]));
 
 const failures = [];
 async function check(path) {
-  const res = await fetch(`${base}${path}`, { cache: "no-store" });
+  const res = await get(`${base}${path}`);
   if (!res.ok) failures.push(`${path}: HTTP ${res.status}`);
   for (const [name, expected] of Object.entries(expectedFor(path))) {
     const actual = res.headers.get(name);
