@@ -1,0 +1,14 @@
+# Backlog
+
+Ideas and requests that are out of scope for the current phase. Nothing here
+is a commitment; each item moves into a phase brief (and a decision in
+`DECISIONS.md`) before any code is written.
+
+- Google Drive file source (planned for a later phase; the `FileSource`
+  interface is already shaped for it).
+- UI languages beyond English (DE, TR, SV) through the existing i18n layer.
+- `not_applicable_fields` strictness: treat a listed field that carries a
+  value as invalid, as the reader already does for `not_available_fields`.
+- Multi-link (MLO) fields (`mld_address`, `mlo_link_id`): render them when a
+  file carries them; today they are passed through and ignored.
+- Session, snapshot and walk-test bundles (today only single scan records).

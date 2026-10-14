@@ -1,24 +1,64 @@
-# glimta-web
+# Glimta Web
 
-A static, browser-only viewer for Glimta WiFi scans. Work in progress.
+A free, open-source, static, fully client-side viewer for
+[Glimta](https://glimta.app) WiFi scan files - the JSON exports Glimta writes
+on Linux, Windows and Android.
 
-## Current state: temporary test page
+**Your file is not sent to Glimta servers; it is read in your browser only.**
 
-`public/index.html` is a throwaway page that tests two things:
+## What it does
 
-- the Cloudflare deploy pipeline (Workers static assets, no server code), and
-- the Dropbox Chooser: pick a `.json` file, download it into the browser with
-  `fetch`, and show its name, size and whether it parses as JSON. The file
-  content is not sent anywhere.
+Open a Glimta scan export (drag-and-drop, file picker, or the Dropbox
+Chooser) and the page shows:
 
-The Dropbox script is loaded only when the button is clicked.
+- the scan header: when, which platform, which schema version;
+- a table of every network, with signal, channel, width, security and the
+  manufacturer behind the BSSID;
+- an SVG spectrum chart of channel occupancy per band;
+- notes about what the file does not carry (fields the platform could not
+  collect, fields never recorded) - shown as such, never guessed;
+- "Save as PDF" through the browser's print dialog, with SSIDs and MAC
+  addresses masked by default.
 
-## Deploy
+Nothing leaves the page. There is no backend, no storage, no account.
 
-Every push to `main` runs `.github/workflows/deploy.yml`, which deploys with
-`cloudflare/wrangler-action` using the `CLOUDFLARE_API_TOKEN` and
-`CLOUDFLARE_ACCOUNT_ID` repository secrets. `wrangler.jsonc` defines a Worker
-named `glimta-web` that serves `public/` and has no script of its own.
+## Privacy and security
 
-The Dropbox app must list the deployed domain under its Chooser/Saver domains,
-or the Chooser will refuse to open.
+- The scan file is parsed with `JSON.parse` in your tab and rendered as
+  text. No analytics, no third-party scripts, no ads.
+- A strict Content-Security-Policy is sent with every response. The only
+  third-party origins allowed are the ones the Dropbox Chooser needs, and
+  the Dropbox script is loaded only when you click "Open from Dropbox".
+- `Referrer-Policy: no-referrer`.
+
+See `docs/DECISIONS.md` for every decision behind this.
+
+## Schema
+
+`schema/` holds a vendored copy of the Glimta export schema contract and the
+IEEE vendor-prefix table, with a provenance note naming the source commit.
+The reader keeps "unknown" and "not available" apart, shows unrecognised
+`*_source` / `*_basis` codes as "unknown source" rather than rejecting the
+file, and refuses schema versions it does not know with a clear message.
+
+## Development
+
+```
+npm ci
+npm test           # unit tests (Vitest)
+npm run build      # production build into dist/
+npm run e2e        # browser tests (Playwright) against dist/
+```
+
+Deployment is Cloudflare Workers static assets (no Worker script); every push
+to `main` that passes CI deploys `dist/`. Security headers come from
+`public/_headers`.
+
+## Contributing
+
+See `CONTRIBUTING.md`. Contributions are accepted under the DCO (sign off your
+commits with `git commit -s`); there is no CLA.
+
+## Licence
+
+Apache-2.0. See `LICENSE` and `NOTICE`.

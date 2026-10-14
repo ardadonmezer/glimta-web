@@ -1,0 +1,126 @@
+# Decisions
+
+Every decision that shapes Glimta Web is recorded here before it is acted on.
+Phase briefs are quoted verbatim; implementation notes beneath a decision say
+how it was applied and name any deviation. Changing a decision means editing
+this file first.
+
+## Phase 1 decisions
+
+**D1 Scope:** read-only viewer for Glimta scan JSON. No backend, no storage, no
+accounts, no Hedy/AI in v1. Free for everyone.
+
+**D2 Privacy:** the scan file never goes to Glimta servers. UI/privacy statement:
+"Your file is not sent to Glimta servers; it is read in your browser only."
+Strict CSP; the only third-party origins allowed are those Dropbox needs,
+and only after the user clicks "Open from Dropbox". No analytics beacon,
+no ads network, no other third-party script. Referrer-Policy: no-referrer.
+
+**D3 Hosting:** Cloudflare Workers static assets only (no Worker script). Security
+headers via a `_headers` file. If `_headers` does not work with Workers static
+assets, STOP and report (do not add a Worker script on your own).
+
+**D4 Stack:** Vite + TypeScript, minimal runtime dependencies (vanilla preferred).
+Any chart code must render SVG and be bundled (no CDN). Vitest for unit tests,
+Playwright for browser tests.
+
+**D5 File sources** behind a small FileSource interface: (a) drag-and-drop and file
+picker, (b) Dropbox Chooser. A Google Drive source comes in a later phase,
+so keep adding a provider a small change. Do not show a Google button now.
+
+**D6 Dropbox:** real app key `hs1zdu1e369ggsr` (public, fine in source). `Dropbox.choose`
+with linkType 'direct', multiselect false, extensions ['.json']; fetch the
+returned link in the browser; load dropins.js only on button click. Replace
+the temporary test page and remove its "TEST PAGE" banner.
+
+**D7 Schema:** vendor a copy of the shared export schema contract and oui.tsv from
+the glimta repo into `glimta-web/schema/` with a provenance note (source path +
+commit hash). Reader rules: unknown vs not_available stay distinct (a listed
+not_available field carrying a value makes the file invalid); `*_source`/`*_basis`
+enum values unrecognised by the reader are shown as "unknown source", never
+rejected; schema_version upgrader chain starts at v3 (empty); unsupported
+version gives a clear message; locally administered BSSIDs are shown as
+"not a vendor address", distinct from unknown. Fixtures must be SYNTHETIC or
+fully anonymised - never copy fixtures containing real scans, home networks,
+employer or place names. Size limit 25 MB with a clear message.
+
+**D8 Security:** every scan-derived string (SSID, vendor, etc.) is rendered as text
+(textContent/escaped), never as HTML. Add a test with a malicious SSID.
+
+**D9 Sponsor slot:** self-managed from `sponsors.json` (image path, URL, label, start/
+end date); images served from the same origin; clearly labelled "Sponsor";
+`rel="sponsored noopener noreferrer"`; placed where it bothers least (side or
+footer), never next to findings, never in the PDF. With no active sponsor,
+show a Glimta self-promo block (also configured in JSON; link to glimta.app).
+
+**D10 PDF:** "Save as PDF" calls `window.print()` with a dedicated print stylesheet:
+white background, dark text; brand teal (#30d5c8) is NOT used for text, use a
+darker teal variant with >=4.5:1 contrast on white; meaning never carried by
+colour alone (labels/patterns/line styles for good/warn/bad); charts as SVG;
+`break-inside: avoid` for tables/charts; light-background logo variant; footer
+"Created with Glimta"; include scan header (date, platform, schema version),
+tables, charts and the interface notes. Include a checkbox "Mask SSIDs and
+MAC addresses", default ON, applied before printing. No sponsor in the PDF.
+
+**D11 UI language:** Phase 1 ships English only, but ALL strings live in `en.json`
+behind an i18n layer (DE/TR/SV added later).
+
+**D12 Accessibility:** keyboard operable, visible focus, basic axe check passes.
+
+## Implementation notes
+
+### D7 - the contract is derived, not copied
+
+At glimta commit `f71679a` there is no standalone export-schema document to
+copy. The schema is defined by the code (`glimta/core/models/network.py`,
+`glimta/core/scan_schema.py`, `glimta/core/vendor.py`,
+`glimta/core/scanner/suites.py`) and by the decision records. `schema/export-schema-v3.md`
+is therefore a document *derived* from those sources, with every claim traceable
+to a path in `schema/PROVENANCE.md`. Re-vendoring means re-deriving against
+a named commit. This is a deviation from the letter of D7 and is reported at G1.
+
+Status semantics the reader applies, in the order the contract states them:
+
+- a key with a value: read it;
+- `null`: measured, unknown;
+- key absent: no claim ("not recorded" - Linux omits `last_seen_boottime_s`
+  and the eight security keys when it never parsed them);
+- a field named in the record-level `not_available_fields` list: the platform
+  cannot collect it. A listed field that carries a value makes the file
+  invalid (D7);
+- a field named in `not_applicable_fields` (record or BSS level; written by
+  Android): shown as "not applicable". Rejecting a listed field that carries
+  a value is in `backlog.md`, not in Phase 1.
+
+Vendor: when the file carries `vendor`/`vendor_basis` they are shown as written
+(the basis explains them). When the file carries neither, the viewer looks the
+BSSID up in `schema/oui.tsv` (longest prefix wins: 36, 28, then 24 bits;
+multi-owner prefixes join with " / "). A locally administered BSSID with no
+vendor in the file is "not a vendor address", never "unknown".
+
+### D2/D6 - the exact third-party origins
+
+Dropbox's Chooser needs three origins, allowed in the CSP sent for every
+response (a static `_headers` file cannot change per click) while nothing from
+them is *loaded* until the "Open from Dropbox" button is pressed:
+
+| directive     | origin                              | why                                |
+|---------------|-------------------------------------|------------------------------------|
+| `script-src`  | `https://www.dropbox.com`           | `dropins.js`, loaded on click      |
+| `frame-src`   | `https://www.dropbox.com`           | the Chooser dialog                 |
+| `connect-src` | `https://*.dropboxusercontent.com`  | the direct link `fetch` of the file|
+
+No other third-party origin is allowed anywhere.
+
+### D9 - `sponsors.json` is bundled at build time
+
+The sponsor configuration is imported into the bundle rather than fetched at
+runtime: one fewer request, nothing to allow in `connect-src`, and the site is
+redeployed from git on every change anyway. A sponsor's date window is
+evaluated in the viewer's browser clock.
+
+### Fixtures
+
+All files under `fixtures/` are hand-written. BSSIDs use documentation-style
+prefixes, SSIDs are invented, interface names are generic (`wlan0`), and
+`source` strings carry no path.

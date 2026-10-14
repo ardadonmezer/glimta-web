@@ -1,0 +1,50 @@
+# CLAUDE.md
+
+Guidance for Claude Code when working in this repository.
+
+## What this is
+
+Glimta Web: a free, open-source (Apache-2.0), static, fully client-side viewer
+for Glimta WiFi scan files. No backend, no storage, no accounts. The scan
+file is read in the browser and never sent to a server.
+
+## Working mode
+
+- Autonomous. Do the git work (branch, commit, push, pull request, merge to
+  `main` once CI is green). Stop only at a gate named in the current phase
+  brief, or when truly blocked.
+- Every commit is DCO signed-off (`git commit -s`).
+- **English only** in everything written: code, comments, commits, docs.
+- Write as if the repository is public today: no employer or organisation
+  names, no place names, no personal data in code, fixtures, comments or
+  commit messages. Fixtures are synthetic or fully anonymised.
+- **Scope is locked per phase.** A new idea goes to `docs/backlog.md`, not
+  into the phase.
+- **Never commit secrets.** The Dropbox app key is public by design; nothing
+  else that looks like a credential belongs in the tree.
+- **All decisions live in `docs/DECISIONS.md`.** Record a decision before
+  acting on it; record a deviation when one is unavoidable.
+- Do not touch DNS, custom domains, Cloudflare or GitHub account settings,
+  and do not apply for any Dropbox or Google production status.
+
+## Repository map
+
+- `schema/` - the vendored export schema contract and OUI table, with
+  provenance (`PROVENANCE.md`). Read-only copies; update by re-vendoring.
+- `src/` - the application. `reader/` parses and validates scan files,
+  `vendor/` looks up manufacturers, `sources/` are the file sources behind
+  the `FileSource` interface, `ui/` renders, `i18n/` holds every string.
+- `fixtures/` - synthetic scan files the tests open.
+- `tests/unit/` (Vitest) and `tests/e2e/` (Playwright).
+- `public/` - static files copied as-is, including `_headers` (CSP) and
+  `sponsors.json`.
+
+## Commands
+
+```
+npm ci            # install
+npm test          # unit tests
+npm run build     # production build into dist/
+npm run e2e       # browser tests against the built dist/
+npm run typecheck
+```
