@@ -254,7 +254,9 @@ function renderResults(): void {
   );
 
   const sorted = sortNetworks(record.networks, state.sortKey);
-  const table = h("section", { class: "table-wrap", "aria-labelledby": "table-heading" }, h("h2", { id: "table-heading", class: "visually-hidden" }, t("table.heading")), networkTable(sorted, { masker, lookedUp }));
+  // The wrapper scrolls sideways on narrow screens, so it is in the tab order
+  // (keyboard users can scroll it) and labelled as a region.
+  const table = h("section", { class: "table-wrap", "aria-labelledby": "table-heading", tabindex: "0" }, h("h2", { id: "table-heading", class: "visually-hidden" }, t("table.heading")), networkTable(sorted, { masker, lookedUp }));
 
   const charts = h("section", { class: "charts", "aria-labelledby": "charts-heading" }, h("h2", { id: "charts-heading" }, t("chart.heading")));
   let skipped = 0;

@@ -54,7 +54,7 @@ npm run e2e        # browser tests (Playwright) against dist/, with the
 
 Locally the browser tests use the system Edge or Chrome
 (`PW_CHANNEL=msedge` is the default outside CI); CI installs Playwright's
-Chromium. The browser suite writes a sample PDF to `.playwright-pdf/`, which
+Chromium. The browser suite writes a sample PDF to `playwright-pdf/`, which
 CI uploads as the `sample-pdf` artifact.
 
 Deployment is Cloudflare Workers static assets (no Worker script); every push

@@ -43,7 +43,7 @@ test("the print view has the header, footer and no sponsor, and a sample PDF is 
   const inkTeal = await page.locator(".badge").first().evaluate((el) => getComputedStyle(el).color);
   expect(inkTeal).not.toBe("rgb(48, 213, 200)");
 
-  const dir = resolve(ROOT, ".playwright-pdf");
+  const dir = resolve(ROOT, "playwright-pdf");
   mkdirSync(dir, { recursive: true });
   const path = resolve(dir, "sample-v3-linux.pdf");
   await page.pdf({ path, format: "A4", printBackground: true });
