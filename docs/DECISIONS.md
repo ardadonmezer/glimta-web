@@ -127,6 +127,24 @@ Besides SSIDs and BSSIDs, a masked report leaves the file name out (it can
 name a place) and masks any MAC address embedded in the interface or source
 string (a Linux USB adapter is named `wlx` + its MAC).
 
+### D6 - verified against the live site (2026-10-15)
+
+Driven in a real browser on the deployed site: a fixture renders under the
+served build with no CSP violation from this site's code; clicking "Open from
+Dropbox" loads the real `dropins.js`, which opens the Chooser as a popup on
+`www.dropbox.com` (the deployed origin is on the app's allow-list, since the
+login page is reached rather than a "domain not allowed" page); closing the
+popup reaches the `cancel` callback, so the opener channel the result
+travels over is intact. Not exercised: signing in and picking a file.
+
+Two console messages are expected and harmless: Dropbox's login page sends
+`Cross-Origin-Opener-Policy-Report-Only: same-origin`, which logs "would
+block the window.closed call" without blocking anything; and `dropins.js`
+appends an inline `<style>` for its Embedder feature, which `style-src
+'self'` refuses - the Chooser does not use it. The script also creates a
+hidden `xcomm.html` iframe for messaging, which is why `frame-src
+https://www.dropbox.com` stays.
+
 ### D9 - `sponsors.json` is bundled at build time
 
 The sponsor configuration is imported into the bundle rather than fetched at
