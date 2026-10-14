@@ -1,0 +1,39 @@
+/**
+ * The only way this code builds DOM. Children are nodes or strings, and a
+ * string always becomes a text node: nothing read from a scan file can be
+ * parsed as markup (docs/DECISIONS.md, D8). No property that parses HTML is
+ * used anywhere in src/, and a unit test keeps it that way.
+ */
+type Attrs = Record<string, string | number | boolean | undefined>;
+type Child = Node | string | number | null | undefined | false;
+
+function fill(node: Element, attrs: Attrs | undefined, children: Child[]): void {
+  if (attrs) {
+    for (const [name, value] of Object.entries(attrs)) {
+      if (value === undefined || value === false) continue;
+      node.setAttribute(name, value === true ? "" : String(value));
+    }
+  }
+  for (const child of children) {
+    if (child === null || child === undefined || child === false) continue;
+    node.append(typeof child === "string" || typeof child === "number" ? document.createTextNode(String(child)) : child);
+  }
+}
+
+export function h<K extends keyof HTMLElementTagNameMap>(tag: K, attrs?: Attrs, ...children: Child[]): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  fill(node, attrs, children);
+  return node;
+}
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+export function s<K extends keyof SVGElementTagNameMap>(tag: K, attrs?: Attrs, ...children: Child[]): SVGElementTagNameMap[K] {
+  const node = document.createElementNS(SVG_NS, tag);
+  fill(node, attrs, children);
+  return node;
+}
+
+export function clear(node: Element): void {
+  while (node.firstChild) node.removeChild(node.firstChild);
+}

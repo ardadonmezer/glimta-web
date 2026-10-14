@@ -1,0 +1,15 @@
+{
+  "schema_version": 4,
+  "scanned_at": "2026-10-06T00:00:00+00:00",
+  "source_platform": "windows",
+  "networks": [
+    {
+      "bssid": "00:00:01:00:00:01"
+    },
+    {
+      "bssid": "02:00:01:00:00:02",
+      "ssid": null,
+      "hidden": false
+    }
+  ]
+}

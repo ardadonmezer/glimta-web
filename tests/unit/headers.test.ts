@@ -1,0 +1,36 @@
+import { describe, expect, it } from "vitest";
+import { parseHeaders } from "../../scripts/serve-dist.mjs";
+import { source } from "./helpers";
+
+const rules = parseHeaders(source("public/_headers")) as Array<{ pattern: string; headers: [string, string][] }>;
+const all = Object.fromEntries(rules.find((r) => r.pattern === "/*")!.headers);
+const csp: Record<string, string[]> = Object.fromEntries(
+  all["Content-Security-Policy"]!.split(";").map((d): [string, string[]] => {
+    const [name, ...values] = d.trim().split(/\s+/);
+    return [name ?? "", values];
+  }),
+);
+
+describe("_headers", () => {
+  it("sends the headers D2 asks for", () => {
+    expect(all["Referrer-Policy"]).toBe("no-referrer");
+    expect(all["X-Content-Type-Options"]).toBe("nosniff");
+    expect(all["X-Frame-Options"]).toBe("DENY");
+    expect(csp["default-src"]).toEqual(["'none'"]);
+    expect(csp["object-src"]).toEqual(["'none'"]);
+    expect(csp["base-uri"]).toEqual(["'none'"]);
+    expect(csp["frame-ancestors"]).toEqual(["'none'"]);
+    expect(csp["script-src"]).not.toContain("'unsafe-inline'");
+    expect(csp["script-src"]).not.toContain("'unsafe-eval'");
+    expect(csp["style-src"]).toEqual(["'self'"]);
+  });
+
+  it("allows no third-party origin except the ones Dropbox needs", () => {
+    const origins = new Set<string>();
+    for (const values of Object.values(csp)) for (const v of values) if (v.startsWith("http")) origins.add(v);
+    expect([...origins].sort()).toEqual(["https://*.dropboxusercontent.com", "https://www.dropbox.com"]);
+    expect(csp["script-src"]).toEqual(["'self'", "https://www.dropbox.com"]);
+    expect(csp["connect-src"]).toEqual(["'self'", "https://*.dropboxusercontent.com"]);
+    expect(csp["frame-src"]).toEqual(["https://www.dropbox.com"]);
+  });
+});

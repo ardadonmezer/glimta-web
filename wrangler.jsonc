@@ -1,9 +1,11 @@
-// Static assets only: there is no Worker script ("main"), Cloudflare serves public/ as is.
+// Static assets only: there is no Worker script ("main"); Cloudflare serves
+// dist/ as built by Vite, with the headers from dist/_headers (D3).
 {
   "name": "glimta-web",
   "compatibility_date": "2026-10-01",
   "workers_dev": true,
   "assets": {
-    "directory": "./public"
+    "directory": "./dist",
+    "not_found_handling": "404-page"
   }
 }

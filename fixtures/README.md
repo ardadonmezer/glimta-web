@@ -1,0 +1,18 @@
+# Fixtures
+
+Every file here is hand-written and synthetic: invented SSIDs, generic
+interface names, BSSIDs built on documentation-style prefixes. Vendor names
+that appear are registry entries for those prefixes (`schema/oui.tsv`), not
+observations. None of these is, or is derived from, a real scan.
+
+| file | what it exercises |
+|---|---|
+| `v3-linux.json` | a full Linux record: all three bands, hidden network, inferred vendor, multi-owner prefix, `Private`, unknown width and generation, BSS Load |
+| `v3-android.json` | an Android record: no vendor keys (the viewer looks them up), `not_available_fields`, `not_applicable_fields` at record and BSS level, MLO draft keys passed through |
+| `v3-unknown-codes.json` | unrecognised `*_source` / `*_basis` / band / platform codes, shown as "unknown source" |
+| `v3-malicious-ssid.json` | HTML and script in every string field; must render as text |
+| `v3-not-available-conflict.json` | a field listed in `not_available_fields` that carries a value: invalid |
+| `v3-minimal.json` | only the required keys: everything else "not recorded" |
+| `v3-empty.json` | a scan with no networks |
+| `v2-unsupported.json`, `v4-newer.json` | the version gate |
+| `invalid-shape.json`, `no-schema-version.json`, `not-an-object.json`, `not-json.txt` | friendly errors |

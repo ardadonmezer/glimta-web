@@ -124,3 +124,46 @@ evaluated in the viewer's browser clock.
 All files under `fixtures/` are hand-written. BSSIDs use documentation-style
 prefixes, SSIDs are invented, interface names are generic (`wlan0`), and
 `source` strings carry no path.
+
+### D3 - verified: `_headers` works with Workers static assets
+
+Checked under `wrangler dev` (the local Workers runtime, same asset pipeline
+as production) and again by `scripts/check-deploy.mjs` after every deploy:
+the CSP, `Referrer-Policy`, `X-Content-Type-Options`, `X-Frame-Options` and
+`Cross-Origin-Opener-Policy` from `public/_headers` are on every response,
+and `/assets/*` gets the immutable cache rule. No Worker script was needed.
+`Cross-Origin-Opener-Policy` is `same-origin-allow-popups` rather than
+`same-origin` because the Dropbox Chooser is a popup that reports back to
+its opener.
+
+### D5 - the file picker's input lives in the page
+
+The local source keeps one hidden `<input type="file">` in the document for
+the life of the page rather than creating one per click: assistive
+technology and test tooling can address it directly, and the same change
+event serves a click on the button, a drop, or a file set programmatically.
+
+### D7 - the viewer checks the type of every known field
+
+The reference reader at the vendored commit type-checks a subset of the
+network fields; this viewer checks all of them against the types in
+`schema/export-schema-v3.md` and lists every problem at once. A file that
+passes here passes there; the reverse is not guaranteed. `source_platform`
+outside the closed list is shown as "unknown platform (<code>)" and not
+refused, by the same rule as the `*_source` / `*_basis` codes.
+
+### D11 - the one string outside `en.json`
+
+The `<noscript>` sentence in `index.html` cannot come from the i18n layer,
+which is JavaScript. Everything else, the skip link included, is set from
+`en.json` at start-up.
+
+### Deployment and the post-deploy check
+
+CI (`.github/workflows/ci.yml`) runs type check, unit tests, build and the
+browser suite on every push and pull request, uploads the sample PDF from
+the print test as the `sample-pdf` artifact, and on a push to `main` deploys
+the tested `dist/` with `wrangler deploy`. The build writes
+`dist/version.json` with the commit hash; `scripts/check-deploy.mjs` waits
+until the deployed site reports that commit (a request right after a deploy
+can still reach the previous version), then asserts the headers.

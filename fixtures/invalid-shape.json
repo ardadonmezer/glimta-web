@@ -1,0 +1,17 @@
+{
+  "schema_version": 3,
+  "source_platform": 7,
+  "networks": [
+    {
+      "ssid": "no bssid"
+    },
+    "not an object",
+    {
+      "bssid": "00:00:01:00:00:03",
+      "signal_dbm": "loud",
+      "akm_suites": [
+        1
+      ]
+    }
+  ]
+}

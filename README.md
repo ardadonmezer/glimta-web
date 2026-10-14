@@ -45,13 +45,21 @@ file, and refuses schema versions it does not know with a clear message.
 
 ```
 npm ci
+npm run typecheck
 npm test           # unit tests (Vitest)
 npm run build      # production build into dist/
-npm run e2e        # browser tests (Playwright) against dist/
+npm run e2e        # browser tests (Playwright) against dist/, with the
+                   # headers from public/_headers applied
 ```
 
+Locally the browser tests use the system Edge or Chrome
+(`PW_CHANNEL=msedge` is the default outside CI); CI installs Playwright's
+Chromium. The browser suite writes a sample PDF to `.playwright-pdf/`, which
+CI uploads as the `sample-pdf` artifact.
+
 Deployment is Cloudflare Workers static assets (no Worker script); every push
-to `main` that passes CI deploys `dist/`. Security headers come from
+to `main` that passes CI deploys `dist/`, and `scripts/check-deploy.mjs` then
+verifies the deployed commit and its security headers. The headers come from
 `public/_headers`.
 
 ## Contributing

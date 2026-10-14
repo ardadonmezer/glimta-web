@@ -1,0 +1,99 @@
+{
+  "schema_version": 3,
+  "scanned_at": "2026-10-05T10:00:00+00:00<script>window.__pwned=5</script>",
+  "interface": "<iframe src=\"javascript:window.__pwned=4\"></iframe>",
+  "source": "javascript:window.__pwned=6",
+  "source_platform": "linux",
+  "networks": [
+    {
+      "bssid": "00:00:01:ee:ff:01",
+      "ssid": "<img src=x onerror=\"window.__pwned=1\">",
+      "hidden": false,
+      "freq_mhz": 2412,
+      "band": "2.4",
+      "channel": 1,
+      "channel_source": "ds",
+      "width_mhz": 20,
+      "center_freq_mhz": 2412,
+      "center_freq2_mhz": null,
+      "center_source": "primary",
+      "signal_dbm": -40.0,
+      "encrypted": true,
+      "security": "<script>window.__pwned=3</script>",
+      "generation": 4,
+      "generation_basis": {
+        "ie": "ht",
+        "ignored": null
+      },
+      "associated": false,
+      "vendor": "<b onmouseover=\"window.__pwned=7\">Evil Vendor</b>",
+      "vendor_basis": "oui",
+      "station_count": null,
+      "channel_utilisation": null,
+      "mfp": "none",
+      "group_cipher": "CCMP-128",
+      "pairwise_ciphers": [
+        "CCMP-128"
+      ],
+      "akm_suites": [
+        "<script>window.__pwned=8</script>"
+      ],
+      "wps": false,
+      "rm_neighbor_report": false,
+      "bss_transition": false,
+      "ft": false
+    },
+    {
+      "bssid": "00:00:01:ee:ff:02",
+      "ssid": "\"><script>window.__pwned=2</script>",
+      "hidden": false,
+      "freq_mhz": 5180,
+      "band": "5",
+      "channel": 36,
+      "channel_source": "ds",
+      "width_mhz": 80,
+      "center_freq_mhz": 5210,
+      "center_freq2_mhz": null,
+      "center_source": "vht",
+      "signal_dbm": -50.0,
+      "encrypted": true,
+      "security": "WPA2",
+      "generation": 5,
+      "generation_basis": {
+        "ie": "vht",
+        "ignored": null
+      },
+      "associated": false,
+      "vendor": null,
+      "vendor_basis": "unknown",
+      "station_count": null,
+      "channel_utilisation": null
+    },
+    {
+      "bssid": "00:00:01:ee:ff:03",
+      "ssid": "&lt;b&gt;entity&lt;/b&gt; &amp; \u0000 null",
+      "hidden": false,
+      "freq_mhz": 5500,
+      "band": "5",
+      "channel": 100,
+      "channel_source": "ds",
+      "width_mhz": 40,
+      "center_freq_mhz": 5510,
+      "center_freq2_mhz": null,
+      "center_source": "ht",
+      "signal_dbm": -60.0,
+      "encrypted": true,
+      "security": "WPA2",
+      "generation": 5,
+      "generation_basis": {
+        "ie": "vht",
+        "ignored": null
+      },
+      "associated": false,
+      "vendor": null,
+      "vendor_basis": "unknown",
+      "station_count": null,
+      "channel_utilisation": null
+    }
+  ]
+}

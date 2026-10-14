@@ -1,0 +1,10 @@
+{
+  "_comment": "Sponsor slot configuration (docs/DECISIONS.md, D9). Dates are inclusive, ISO YYYY-MM-DD. Images live under public/sponsors/ and are served from this origin only. With no sponsor active on the viewer's date, the fallback block is shown.",
+  "sponsors": [],
+  "fallback": {
+    "image": "/sponsors/glimta.svg",
+    "url": "https://glimta.app",
+    "label": "Glimta",
+    "text": "Glimta scans your WiFi on Linux, Windows and Android and writes the files this viewer opens."
+  }
+}
