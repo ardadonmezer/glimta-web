@@ -1,9 +1,9 @@
 # Fixtures
 
 Every file here is hand-written and synthetic: invented SSIDs, generic
-interface names, BSSIDs built on documentation-style prefixes. Vendor names
-that appear are registry entries for those prefixes (`schema/oui.tsv`), not
-observations. None of these is, or is derived from, a real scan.
+interface names, BSSIDs whose vendor prefixes are real registry entries
+(so a lookup has something to find) with invented device parts. Vendor names
+that appear are those registry entries (`schema/oui.tsv`), not observations. None of these is, or is derived from, a real scan.
 
 | file | what it exercises |
 |---|---|

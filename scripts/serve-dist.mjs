@@ -3,7 +3,7 @@
 // No dependencies; Node 20+.
 import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
-import { extname, join, normalize, resolve } from "node:path";
+import { extname, join, normalize, resolve, sep } from "node:path";
 
 const args = process.argv.slice(2);
 const portIndex = args.indexOf("--port");
@@ -50,10 +50,16 @@ const rules = parseHeaders(await readFile(join(ROOT, "_headers"), "utf8").catch(
 
 createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", "http://localhost");
-  let path = decodeURIComponent(url.pathname);
+  let path;
+  try {
+    path = decodeURIComponent(url.pathname);
+  } catch {
+    res.writeHead(400).end();
+    return;
+  }
   if (path.endsWith("/")) path += "index.html";
   const file = normalize(join(ROOT, path));
-  if (!file.startsWith(ROOT)) {
+  if (file !== ROOT && !file.startsWith(ROOT + sep)) {
     res.writeHead(403).end();
     return;
   }

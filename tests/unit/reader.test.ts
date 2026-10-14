@@ -124,6 +124,11 @@ describe("refusals", () => {
     expect(error.problems).toEqual(["networks[0].station_count is listed in not_available_fields but carries a value"]);
   });
 
+  it("a prototype name in not_available_fields is not a conflict", () => {
+    const text = fixture("v3-minimal.json").replace('"networks"', '"not_available_fields": ["constructor", "toString", "__proto__"], "networks"');
+    expect(() => readScan(text)).not.toThrow();
+  });
+
   it("versions below the floor and above the current", () => {
     expect(failure(fixture("v2-unsupported.json"))).toEqual({ code: "schema_too_old", version: 2 });
     expect(failure(fixture("v4-newer.json"))).toEqual({ code: "schema_too_new", version: 4 });

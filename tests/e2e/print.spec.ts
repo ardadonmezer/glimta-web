@@ -16,6 +16,7 @@ test("masking is on by default, applied before printing and undone after", async
   await expect(table).not.toContainText("aa:bb:01");
   await expect(page.locator("svg.spectrum text.net-label").first()).not.toContainText("Fjord");
   await expect(page.locator(".scan-header")).toContainText("masked");
+  await expect(page.locator(".scan-header")).not.toContainText("v3-linux.json");
 
   await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
   await expect(table).toContainText("Fjord-Lane");

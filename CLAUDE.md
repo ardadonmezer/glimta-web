@@ -36,8 +36,8 @@ file is read in the browser and never sent to a server.
   the `FileSource` interface, `ui/` renders, `i18n/` holds every string.
 - `fixtures/` - synthetic scan files the tests open.
 - `tests/unit/` (Vitest) and `tests/e2e/` (Playwright).
-- `public/` - static files copied as-is, including `_headers` (CSP) and
-  `sponsors.json`.
+- `public/` - static files copied as-is, including `_headers` (CSP) and the
+  sponsor images. `sponsors.json` at the root is bundled at build time.
 
 ## Commands
 

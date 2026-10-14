@@ -106,6 +106,8 @@
   "chart.legend_strong": "solid: strong (-60 dBm and above)",
   "chart.legend_fair": "dashed: fair (-75 to -60 dBm)",
   "chart.legend_weak": "dotted: weak (below -75 dBm)",
+  "chart.legend_unknown": "sparse dots: signal unknown",
+  "chart.legend_marker": "vertical line with a dot: width unknown, drawn at the primary frequency",
   "chart.not_drawn": "{count} network(s) without a known frequency are not drawn.",
   "chart.width_unknown": "width unknown",
 
@@ -122,7 +124,7 @@
   "print.save": "Save as PDF",
   "print.mask": "Mask SSIDs and MAC addresses",
   "print.title": "Glimta scan report",
-  "print.masked_note": "SSIDs and MAC addresses are masked in this report.",
+  "print.masked_note": "SSIDs and MAC addresses are masked in this report; the file name is left out.",
   "print.footer": "Created with Glimta",
 
   "sponsor.label": "Sponsor",

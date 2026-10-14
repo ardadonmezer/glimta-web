@@ -153,12 +153,12 @@ function validate(record: Raw): string[] {
   // A field the platform says it cannot collect must not carry a value.
   const notAvailable = isStrList(record["not_available_fields"]) ? record["not_available_fields"] : [];
   for (const name of notAvailable) {
-    if (name in record && record[name] != null) {
+    if (Object.hasOwn(record, name) && record[name] != null) {
       problems.push(`${name} is listed in not_available_fields but carries a value`);
     }
     if (Array.isArray(networks)) {
       networks.forEach((network, i) => {
-        if (isObj(network) && name in network && network[name] != null) {
+        if (isObj(network) && Object.hasOwn(network, name) && network[name] != null) {
           problems.push(`networks[${i}].${name} is listed in not_available_fields but carries a value`);
         }
       });

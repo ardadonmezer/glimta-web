@@ -3,7 +3,7 @@
 # The three Dropbox origins are the only third-party origins allowed; nothing
 # from them is loaded until "Open from Dropbox" is clicked (docs/DECISIONS.md).
 /*
-  Content-Security-Policy: default-src 'none'; script-src 'self' https://www.dropbox.com; style-src 'self'; img-src 'self' data:; connect-src 'self' https://*.dropboxusercontent.com; frame-src https://www.dropbox.com; font-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self' https://www.dropbox.com; style-src 'self'; img-src 'self' data:; connect-src 'self' https://*.dropboxusercontent.com; frame-src https://www.dropbox.com; font-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'; worker-src 'none'
   Referrer-Policy: no-referrer
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY

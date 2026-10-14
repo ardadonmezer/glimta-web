@@ -112,6 +112,21 @@ them is *loaded* until the "Open from Dropbox" button is pressed:
 
 No other third-party origin is allowed anywhere.
 
+### D2/D6 - the trust boundary after a Dropbox pick
+
+Once `dropins.js` has run, it stays in the page, and a file opened next
+would be read in a page that holds third-party code. "Open another file"
+therefore reloads the page when the Dropbox script is present, so a local
+file is always read in a page that contains only this site's code. The
+`sponsors.json` link and the Dropbox direct-link fetch are the only outbound
+paths in the bundle; neither carries anything from a scan file.
+
+### D10 - what a masked report leaves out
+
+Besides SSIDs and BSSIDs, a masked report leaves the file name out (it can
+name a place) and masks any MAC address embedded in the interface or source
+string (a Linux USB adapter is named `wlx` + its MAC).
+
 ### D9 - `sponsors.json` is bundled at build time
 
 The sponsor configuration is imported into the bundle rather than fetched at

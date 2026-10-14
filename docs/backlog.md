@@ -12,3 +12,10 @@ is a commitment; each item moves into a phase brief (and a decision in
 - Multi-link (MLO) fields (`mld_address`, `mlo_link_id`): render them when a
   file carries them; today they are passed through and ignored.
 - Session, snapshot and walk-test bundles (today only single scan records).
+- Assert the sample PDF's text (masked tokens in, real names out) with a PDF
+  text extractor in the print test; today the DOM is asserted and the PDF
+  only attached.
+- Scope `script-src` to the exact `dropins.js` path and drop `frame-src` if
+  the real Chooser never frames - needs verification against the live
+  script, not its test stub.
+- A 404 page.

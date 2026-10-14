@@ -68,6 +68,8 @@ function opened(file: ChooserFile): OpenedFile {
         throw new DropboxDownloadError("network");
       }
       if (!response.ok) throw new DropboxDownloadError(`HTTP ${response.status}`);
+      const declared = Number(response.headers.get("content-length"));
+      if (Number.isFinite(declared) && declared > 0) checkSize(declared);
       const blob = await response.blob();
       checkSize(blob.size);
       return blob.text();

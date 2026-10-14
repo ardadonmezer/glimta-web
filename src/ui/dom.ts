@@ -7,10 +7,14 @@
 type Attrs = Record<string, string | number | boolean | undefined>;
 type Child = Node | string | number | null | undefined | false;
 
+/** Attribute names that could turn a string into code or a request; never set through here. */
+const REFUSED = new Set(["style", "srcdoc", "formaction", "action", "xlink:href"]);
+
 function fill(node: Element, attrs: Attrs | undefined, children: Child[]): void {
   if (attrs) {
     for (const [name, value] of Object.entries(attrs)) {
       if (value === undefined || value === false) continue;
+      if (REFUSED.has(name) || name.startsWith("on")) throw new Error(`refused attribute: ${name}`);
       node.setAttribute(name, value === true ? "" : String(value));
     }
   }

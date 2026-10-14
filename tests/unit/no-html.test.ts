@@ -12,7 +12,12 @@ function walk(dir: string): string[] {
 
 // D8: scan-derived strings are text, never markup. The simplest proof is
 // that nothing in src/ can turn a string into markup at all.
-const FORBIDDEN = [/\binnerHTML\b/, /\bouterHTML\b/, /\binsertAdjacentHTML\b/, /\bdocument\.write\b/, /\bDOMParser\b/, /\bsrcdoc\b/, /\beval\(/, /new Function\(/];
+const FORBIDDEN = [
+  /\binnerHTML\b/, /\bouterHTML\b/, /\binsertAdjacentHTML\b/, /\bdocument\.write\b/, /\bDOMParser\b/,
+  /\bsetHTMLUnsafe\b/, /\bparseHTMLUnsafe\b/, /\bcreateContextualFragment\b/, /\beval\(/, /new Function\(/,
+];
+// The two modules allowed to set href/src: bundled assets and the sponsor config, never scan data.
+const LINK_FILES = new Set(["src/ui/app.ts", "src/ui/sponsor.ts"]);
 
 describe("rendering", () => {
   it("has no way to parse a string as HTML", () => {
@@ -24,10 +29,12 @@ describe("rendering", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("never puts a scan value into an href or a src", () => {
-    // The only href/src attributes in src/ are static (sponsor config, bundled assets).
-    const app = readFileSync(join(ROOT, "src/ui/app.ts"), "utf8") + readFileSync(join(ROOT, "src/ui/table.ts"), "utf8");
-    const attrs = [...app.matchAll(/\b(href|src):\s*([^,}]+)/g)].map((m) => m[2]!.trim());
-    for (const value of attrs) expect(value).toMatch(/^(wordmarkLight|url|image|sponsor\.|f\.)/);
+  it("never puts a scan value into an href or a src, anywhere in src/", () => {
+    for (const file of walk(join(ROOT, "src"))) {
+      const rel = relative(ROOT, file);
+      const attrs = [...readFileSync(file, "utf8").matchAll(/\b(href|src|xlink:href|action|formaction|style):\s*([^,}]+)/g)];
+      if (!LINK_FILES.has(rel)) expect(attrs, rel).toEqual([]);
+      for (const m of attrs) expect(m[2]!.trim(), rel).toMatch(/^(wordmarkLight|url|image)$/);
+    }
   });
 });

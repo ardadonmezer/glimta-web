@@ -15,11 +15,20 @@ export function contrastOnWhite(hex: string): number {
 }
 
 const tokens = source("src/styles/print-tokens.css");
-const inks = [...tokens.matchAll(/--print-ink-[\w-]+:\s*(#[0-9a-fA-F]{6})/g)].map((m) => m[1]!);
+const inks = [...tokens.matchAll(/--print-ink-[\w-]+:\s*(#[0-9a-fA-F]{6})\b/g)].map((m) => m[1]!);
+const declared = (tokens.match(/--print-ink-[\w-]+:/g) ?? []).length;
 
 describe("the print theme", () => {
-  it("has text and line tokens to check", () => {
+  it("checks every declared ink token (six-digit hex only, so none is skipped)", () => {
     expect(inks.length).toBeGreaterThanOrEqual(6);
+    expect(inks.length).toBe(declared);
+  });
+
+  it("restyles everything app.css colours that can reach the printed page", () => {
+    const css = source("src/styles/print.css");
+    for (const selector of [".small", ".hidden-ssid", ".site-footer", ".error", ".masked-note", ".badge", ".signal-word"]) {
+      expect(css, selector).toContain(selector);
+    }
   });
 
   it("every text/line token meets 4.5:1 on white", () => {

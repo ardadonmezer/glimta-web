@@ -23,6 +23,7 @@ describe("_headers", () => {
     expect(csp["script-src"]).not.toContain("'unsafe-inline'");
     expect(csp["script-src"]).not.toContain("'unsafe-eval'");
     expect(csp["style-src"]).toEqual(["'self'"]);
+    expect(csp["worker-src"]).toEqual(["'none'"]);
   });
 
   it("allows no third-party origin except the ones Dropbox needs", () => {

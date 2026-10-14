@@ -207,6 +207,13 @@ function toolbar(): HTMLElement {
   printButton.addEventListener("click", () => printer.print());
   const another = h("button", { type: "button", id: "open-another" }, t("open.another"));
   another.addEventListener("click", () => {
+    // Once the Dropbox script has run in this page it stays resident; a file
+    // opened next would be read in a page that still holds third-party code.
+    // A fresh page is the only clean slate (docs/DECISIONS.md, D2/D6).
+    if (window.Dropbox) {
+      location.reload();
+      return;
+    }
     state.record = undefined;
     state.file = undefined;
     state.error = undefined;
@@ -240,11 +247,12 @@ function renderResults(): void {
         ? String(record.schemaVersion)
         : t("header.schema_upgraded", { version: record.schemaVersion, original: record.originalSchemaVersion }),
     ],
-    [t("header.interface"), record.interface.kind === "value" ? record.interface.value : t(`value.${record.interface.kind}`)],
-    [t("header.source"), record.source.kind === "value" ? record.source.value : t(`value.${record.source.kind}`)],
+    [t("header.interface"), record.interface.kind === "value" ? masker.text(record.interface.value) : t(`value.${record.interface.kind}`)],
+    [t("header.source"), record.source.kind === "value" ? masker.text(record.source.value) : t(`value.${record.source.kind}`)],
     [t("header.networks"), String(record.networks.length)],
   ];
-  if (state.file) headerRows.push([t("header.file"), state.file.name]);
+  // The file name can name a place; a masked report leaves it out.
+  if (state.file && !state.masked) headerRows.push([t("header.file"), state.file.name]);
   const scanHeader = h(
     "section",
     { class: "scan-header", "aria-labelledby": "scan-heading" },
@@ -275,6 +283,8 @@ function renderResults(): void {
       h("li", { class: "legend-strong" }, h("span", { class: "swatch swatch-strong", "aria-hidden": "true" }), t("chart.legend_strong")),
       h("li", { class: "legend-fair" }, h("span", { class: "swatch swatch-fair", "aria-hidden": "true" }), t("chart.legend_fair")),
       h("li", { class: "legend-weak" }, h("span", { class: "swatch swatch-weak", "aria-hidden": "true" }), t("chart.legend_weak")),
+      h("li", { class: "legend-unknown" }, h("span", { class: "swatch swatch-unknown", "aria-hidden": "true" }), t("chart.legend_unknown")),
+      h("li", { class: "legend-marker" }, h("span", { class: "swatch swatch-marker", "aria-hidden": "true" }), t("chart.legend_marker")),
     ),
   );
   if (skipped) charts.append(h("p", { class: "small" }, t("chart.not_drawn", { count: skipped })));

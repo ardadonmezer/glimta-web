@@ -21,9 +21,14 @@ export interface SponsorConfig {
   fallback: { image: string; url: string; label: string; text: string };
 }
 
-/** The first sponsor whose inclusive date window contains `today` (YYYY-MM-DD). */
+/** Same-origin image path (no protocol-relative `//`) and an https link. */
+export function wellFormed(s: { image: string; url: string }): boolean {
+  return /^\/(?!\/)/.test(s.image) && /^https:\/\//.test(s.url);
+}
+
+/** The first well-formed sponsor whose inclusive date window contains `today` (YYYY-MM-DD). */
 export function activeSponsor(sponsors: Sponsor[], today: string): Sponsor | undefined {
-  return sponsors.find((s) => s.start <= today && today <= s.end && s.image.startsWith("/"));
+  return sponsors.find((s) => s.start <= today && today <= s.end && wellFormed(s));
 }
 
 function isoToday(): string {
@@ -49,6 +54,7 @@ export function sponsorBlock(cfg: SponsorConfig = config as SponsorConfig): HTML
     );
   }
   const f = cfg.fallback;
+  if (!wellFormed(f)) return h("aside", { class: "sponsor no-print", hidden: true });
   return h(
     "aside",
     { class: "sponsor sponsor-fallback no-print", "aria-label": t("sponsor.fallback_label") },

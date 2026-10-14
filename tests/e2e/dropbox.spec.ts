@@ -51,6 +51,21 @@ test("a chosen file is fetched from the direct link in the browser and shown", a
   await expect(page.locator(".scan-header")).toContainText("cloud.json");
 });
 
+test("after a Dropbox file, Open another file reloads the page so no third-party code stays resident", async ({ page }) => {
+  await page.route("https://www.dropbox.com/**", (route) =>
+    route.fulfill({ status: 200, contentType: "text/javascript", body: "window.Dropbox = { choose(o) { o.cancel(); } };" }),
+  );
+  await loadPage(page);
+  await page.getByRole("button", { name: "Open from Dropbox" }).click();
+  await expect(page.locator("#status")).toHaveText("Cancelled.");
+  await openFixture(page, "v3-empty.json");
+  const reloaded = page.waitForEvent("load");
+  await page.getByRole("button", { name: "Open another file" }).click();
+  await reloaded;
+  expect(await page.evaluate(() => "Dropbox" in window)).toBe(false);
+  expect(await page.locator("script#dropboxjs").count()).toBe(0);
+});
+
 test("a failed dropins.js load is reported, not fatal", async ({ page }) => {
   await page.route("https://www.dropbox.com/**", (route) => route.abort());
   await loadPage(page);

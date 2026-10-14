@@ -145,13 +145,16 @@ export function spectrumChart(band: string, networks: NetworkRecord[], masker: M
     const title = `${name} - ${masker.mac(item.network.bssid)}, ${signal === undefined ? t("value.unknown") : t("unit.dbm", { value: signal })}`;
     const dash = cls === "unknown" ? "1 4" : DASH[cls];
     if (item.marker !== undefined) {
+      // Width unknown: a vertical line at the primary frequency, in the
+      // signal class's dash, topped by a small circle so it reads as a marker.
       const line = s("line", {
         x1: x(item.marker), y1: base, x2: x(item.marker), y2: top,
         class: `net net-${cls} net-marker`,
-        "stroke-dasharray": "3 3",
+        ...(dash ? { "stroke-dasharray": dash } : {}),
       });
       line.append(s("title", {}, `${title} (${t("chart.width_unknown")})`));
-      shapes.append(line);
+      const dot = s("circle", { cx: x(item.marker), cy: top, r: 3, class: `net net-${cls} net-marker-dot` });
+      shapes.append(line, dot);
       label(x(item.marker), top - 4, name);
     } else {
       for (const seg of item.segments) {

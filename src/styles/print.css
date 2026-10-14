@@ -158,8 +158,33 @@
     color: var(--print-ink-muted);
     font-size: 9pt;
   }
-  .masked-note {
+  .masked-note,
+  .small,
+  .hidden-ssid,
+  .site-footer,
+  .build,
+  .tagline {
     color: var(--print-ink-muted);
+  }
+  .masked-note,
+  .hidden-ssid {
     font-style: italic;
+  }
+  .error {
+    color: var(--print-ink-text);
+    border-color: var(--print-ink-rule);
+    background: var(--print-bg);
+  }
+  .legend .swatch-unknown {
+    border-top: 2px dotted var(--print-ink-weak);
+  }
+  .legend .swatch-marker {
+    border-left: 2px dashed var(--print-ink-axis);
+  }
+  .legend .swatch-marker::after {
+    background: var(--print-ink-axis);
+  }
+  svg.spectrum .net-marker-dot {
+    fill: var(--print-ink-axis);
   }
 }
