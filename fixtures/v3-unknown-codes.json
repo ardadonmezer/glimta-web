@@ -1,0 +1,47 @@
+{
+  "schema_version": 3,
+  "scanned_at": "2026-10-04T08:00:00+00:00",
+  "interface": "wlan0",
+  "source": "future:wlan0",
+  "source_platform": "ios",
+  "networks": [
+    {
+      "bssid": "00:00:01:cc:dd:01",
+      "ssid": "Sky-Mesh",
+      "hidden": false,
+      "freq_mhz": 58320,
+      "band": "60",
+      "channel": 2,
+      "channel_source": "satellite",
+      "width_mhz": 2160,
+      "center_freq_mhz": 58320,
+      "center_freq2_mhz": null,
+      "center_source": "crystal-ball",
+      "signal_dbm": -45.0,
+      "encrypted": true,
+      "security": "WPA3",
+      "generation": 8,
+      "generation_basis": {
+        "ie": "tea-leaves",
+        "ignored": "moon-phase"
+      },
+      "associated": false,
+      "vendor": "Someone Inc.",
+      "vendor_basis": "guess",
+      "station_count": null,
+      "channel_utilisation": null,
+      "mfp": "maybe",
+      "group_cipher": "CCMP-128",
+      "pairwise_ciphers": [
+        "CCMP-128"
+      ],
+      "akm_suites": [
+        "00-0F-AC:21"
+      ],
+      "wps": false,
+      "rm_neighbor_report": false,
+      "bss_transition": false,
+      "ft": false
+    }
+  ]
+}

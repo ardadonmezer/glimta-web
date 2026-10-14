@@ -112,6 +112,21 @@ them is *loaded* until the "Open from Dropbox" button is pressed:
 
 No other third-party origin is allowed anywhere.
 
+### D2/D6 - the trust boundary after a Dropbox pick
+
+Once `dropins.js` has run, it stays in the page, and a file opened next
+would be read in a page that holds third-party code. "Open another file"
+therefore reloads the page when the Dropbox script is present, so a local
+file is always read in a page that contains only this site's code. The
+`sponsors.json` link and the Dropbox direct-link fetch are the only outbound
+paths in the bundle; neither carries anything from a scan file.
+
+### D10 - what a masked report leaves out
+
+Besides SSIDs and BSSIDs, a masked report leaves the file name out (it can
+name a place) and masks any MAC address embedded in the interface or source
+string (a Linux USB adapter is named `wlx` + its MAC).
+
 ### D9 - `sponsors.json` is bundled at build time
 
 The sponsor configuration is imported into the bundle rather than fetched at
@@ -124,3 +139,46 @@ evaluated in the viewer's browser clock.
 All files under `fixtures/` are hand-written. BSSIDs use documentation-style
 prefixes, SSIDs are invented, interface names are generic (`wlan0`), and
 `source` strings carry no path.
+
+### D3 - verified: `_headers` works with Workers static assets
+
+Checked under `wrangler dev` (the local Workers runtime, same asset pipeline
+as production) and again by `scripts/check-deploy.mjs` after every deploy:
+the CSP, `Referrer-Policy`, `X-Content-Type-Options`, `X-Frame-Options` and
+`Cross-Origin-Opener-Policy` from `public/_headers` are on every response,
+and `/assets/*` gets the immutable cache rule. No Worker script was needed.
+`Cross-Origin-Opener-Policy` is `same-origin-allow-popups` rather than
+`same-origin` because the Dropbox Chooser is a popup that reports back to
+its opener.
+
+### D5 - the file picker's input lives in the page
+
+The local source keeps one hidden `<input type="file">` in the document for
+the life of the page rather than creating one per click: assistive
+technology and test tooling can address it directly, and the same change
+event serves a click on the button, a drop, or a file set programmatically.
+
+### D7 - the viewer checks the type of every known field
+
+The reference reader at the vendored commit type-checks a subset of the
+network fields; this viewer checks all of them against the types in
+`schema/export-schema-v3.md` and lists every problem at once. A file that
+passes here passes there; the reverse is not guaranteed. `source_platform`
+outside the closed list is shown as "unknown platform (<code>)" and not
+refused, by the same rule as the `*_source` / `*_basis` codes.
+
+### D11 - the one string outside `en.json`
+
+The `<noscript>` sentence in `index.html` cannot come from the i18n layer,
+which is JavaScript. Everything else, the skip link included, is set from
+`en.json` at start-up.
+
+### Deployment and the post-deploy check
+
+CI (`.github/workflows/ci.yml`) runs type check, unit tests, build and the
+browser suite on every push and pull request, uploads the sample PDF from
+the print test as the `sample-pdf` artifact, and on a push to `main` deploys
+the tested `dist/` with `wrangler deploy`. The build writes
+`dist/version.json` with the commit hash; `scripts/check-deploy.mjs` waits
+until the deployed site reports that commit (a request right after a deploy
+can still reach the previous version), then asserts the headers.

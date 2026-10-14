@@ -1,0 +1,190 @@
+/*
+ * The print stylesheet (docs/DECISIONS.md, D10): white background, dark
+ * text, meaning by labels and line styles. Only tokens from
+ * print-tokens.css are used; a unit test refuses a colour literal here.
+ */
+@media print {
+  @page {
+    margin: 14mm;
+  }
+  html,
+  body {
+    background: var(--print-bg);
+    color: var(--print-ink-text);
+    font-size: 10.5pt;
+  }
+  .no-print,
+  .skip-link,
+  .sponsor,
+  .toolbar,
+  .status,
+  .open {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  .site-header {
+    border-bottom: 1px solid var(--print-ink-rule);
+    padding-bottom: 6pt;
+    margin-bottom: 10pt;
+  }
+  .site-header .privacy,
+  .site-header .tagline {
+    display: none;
+  }
+  .brand {
+    width: 110pt;
+    height: auto;
+  }
+  main {
+    max-width: none;
+    padding: 0;
+  }
+  h1,
+  h2 {
+    color: var(--print-ink-text);
+  }
+  h2 {
+    border: 0;
+    font-size: 13pt;
+    margin-top: 12pt;
+  }
+  a {
+    color: var(--print-ink-text);
+    text-decoration: none;
+  }
+  .scan-header dl {
+    grid-template-columns: max-content 1fr;
+  }
+  .scan-header dt {
+    color: var(--print-ink-muted);
+  }
+  .table-wrap {
+    overflow: visible;
+  }
+  table.networks {
+    break-inside: avoid;
+    font-size: 8pt;
+    border-collapse: collapse;
+    width: 100%;
+  }
+  table.networks th,
+  table.networks td {
+    border-bottom: 1px solid var(--print-ink-rule);
+    padding: 2pt 3pt;
+    color: var(--print-ink-text);
+    background: var(--print-bg);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    position: static;
+  }
+  table.networks td:not(.wrap) {
+    white-space: nowrap;
+  }
+  table.networks td.wrap {
+    min-width: 0;
+  }
+  table.networks th {
+    border-bottom: 2px solid var(--print-ink-text);
+  }
+  table.networks tr {
+    break-inside: avoid;
+  }
+  .badge {
+    border: 1px solid var(--print-ink-teal);
+    color: var(--print-ink-teal);
+    background: var(--print-bg);
+  }
+  .signal-word {
+    color: var(--print-ink-muted);
+  }
+  figure.chart {
+    break-inside: avoid;
+    margin: 0 0 8pt;
+  }
+  svg.spectrum {
+    width: 100%;
+    height: auto;
+    background: var(--print-bg);
+  }
+  svg.spectrum .axis {
+    stroke: var(--print-ink-axis);
+  }
+  svg.spectrum .tick,
+  svg.spectrum .axis-label,
+  svg.spectrum .net-label {
+    fill: var(--print-ink-text);
+  }
+  svg.spectrum .net {
+    fill: none;
+  }
+  svg.spectrum .net-strong {
+    stroke: var(--print-ink-strong);
+    stroke-width: 2;
+  }
+  svg.spectrum .net-fair {
+    stroke: var(--print-ink-fair);
+    stroke-width: 1.5;
+  }
+  svg.spectrum .net-weak,
+  svg.spectrum .net-unknown {
+    stroke: var(--print-ink-weak);
+    stroke-width: 1.25;
+  }
+  .legend .swatch-strong {
+    border-top: 3px solid var(--print-ink-strong);
+  }
+  .legend .swatch-fair {
+    border-top: 2px dashed var(--print-ink-fair);
+  }
+  .legend .swatch-weak {
+    border-top: 2px dotted var(--print-ink-weak);
+  }
+  .notes {
+    break-inside: avoid;
+  }
+  .site-footer {
+    border: 0;
+    margin: 0;
+    padding: 0;
+    break-before: avoid;
+    break-inside: avoid;
+  }
+  .print-footer {
+    margin: 10pt 0 0;
+    border-top: 1px solid var(--print-ink-rule);
+    padding-top: 4pt;
+    color: var(--print-ink-muted);
+    font-size: 9pt;
+  }
+  .masked-note,
+  .small,
+  .hidden-ssid,
+  .site-footer,
+  .build,
+  .tagline {
+    color: var(--print-ink-muted);
+  }
+  .masked-note,
+  .hidden-ssid {
+    font-style: italic;
+  }
+  .error {
+    color: var(--print-ink-text);
+    border-color: var(--print-ink-rule);
+    background: var(--print-bg);
+  }
+  .legend .swatch-unknown {
+    border-top: 2px dotted var(--print-ink-weak);
+  }
+  .legend .swatch-marker {
+    border-left: 2px dashed var(--print-ink-axis);
+  }
+  .legend .swatch-marker::after {
+    background: var(--print-ink-axis);
+  }
+  svg.spectrum .net-marker-dot {
+    fill: var(--print-ink-axis);
+  }
+}

@@ -1,0 +1,191 @@
+{
+  "schema_version": 3,
+  "scanned_at": "2026-10-02T09:15:00+00:00",
+  "source": "wifimanager:api34",
+  "source_platform": "android",
+  "not_available_fields": [
+    "last_seen_boottime_s",
+    "station_count",
+    "channel_utilisation"
+  ],
+  "not_applicable_fields": [
+    "interface"
+  ],
+  "networks": [
+    {
+      "bssid": "00:00:0c:11:22:01",
+      "ssid": "Harbour-Loft",
+      "hidden": false,
+      "freq_mhz": 5180,
+      "band": "5",
+      "channel": 36,
+      "channel_source": "ds",
+      "width_mhz": 80,
+      "center_freq_mhz": 5210,
+      "center_freq2_mhz": null,
+      "center_source": "vht",
+      "signal_dbm": -52.0,
+      "encrypted": true,
+      "security": "WPA2",
+      "generation": 5,
+      "generation_basis": {
+        "ie": "vht",
+        "ignored": null
+      },
+      "associated": false,
+      "mfp": "capable",
+      "group_cipher": "CCMP-128",
+      "pairwise_ciphers": [
+        "CCMP-128"
+      ],
+      "akm_suites": [
+        "PSK"
+      ],
+      "wps": false,
+      "rm_neighbor_report": false,
+      "bss_transition": false,
+      "ft": false,
+      "mld_address": "00:00:0c:11:22:00",
+      "mlo_link_id": 1,
+      "station_count": 3
+    },
+    {
+      "bssid": "00:1b:c5:00:0a:02",
+      "ssid": "Harbour-Loft-6G",
+      "hidden": false,
+      "freq_mhz": 6135,
+      "band": "6",
+      "channel": 37,
+      "channel_source": "ds",
+      "width_mhz": 160,
+      "center_freq_mhz": 6185,
+      "center_freq2_mhz": null,
+      "center_source": "eht-6ghz",
+      "signal_dbm": -66.0,
+      "encrypted": true,
+      "security": "WPA3",
+      "generation": 7,
+      "generation_basis": {
+        "ie": "eht",
+        "ignored": null
+      },
+      "associated": false,
+      "mfp": "required",
+      "group_cipher": "GCMP-256",
+      "pairwise_ciphers": [
+        "GCMP-256"
+      ],
+      "akm_suites": [
+        "SAE"
+      ],
+      "wps": false,
+      "rm_neighbor_report": false,
+      "bss_transition": false,
+      "ft": false,
+      "mld_address": "00:00:0c:11:22:00",
+      "mlo_link_id": 2
+    },
+    {
+      "bssid": "00:55:da:01:00:03",
+      "ssid": "Bakery",
+      "hidden": false,
+      "freq_mhz": 2422,
+      "band": "2.4",
+      "channel": 3,
+      "channel_source": "ds",
+      "width_mhz": 20,
+      "center_freq_mhz": 2422,
+      "center_freq2_mhz": null,
+      "center_source": "android-framework",
+      "signal_dbm": -70.0,
+      "encrypted": true,
+      "security": "WPA2",
+      "generation": 4,
+      "generation_basis": {
+        "ie": "android-framework",
+        "ignored": null
+      },
+      "associated": false,
+      "mfp": "none",
+      "group_cipher": "CCMP-128",
+      "pairwise_ciphers": [
+        "CCMP-128"
+      ],
+      "akm_suites": [
+        "PSK"
+      ],
+      "wps": false,
+      "rm_neighbor_report": false,
+      "bss_transition": false,
+      "ft": false,
+      "not_applicable_fields": [
+        "mld_address",
+        "mlo_link_id"
+      ]
+    },
+    {
+      "bssid": "06:00:0c:11:22:04",
+      "ssid": null,
+      "hidden": true,
+      "freq_mhz": 5180,
+      "band": "5",
+      "channel": 36,
+      "channel_source": "ds",
+      "width_mhz": 80,
+      "center_freq_mhz": 5210,
+      "center_freq2_mhz": null,
+      "center_source": "vht",
+      "signal_dbm": -54.0,
+      "encrypted": true,
+      "security": "WPA2",
+      "generation": 5,
+      "generation_basis": {
+        "ie": "vht",
+        "ignored": null
+      },
+      "associated": false,
+      "mfp": "capable",
+      "group_cipher": "CCMP-128",
+      "pairwise_ciphers": [
+        "CCMP-128"
+      ],
+      "akm_suites": [
+        "PSK"
+      ],
+      "wps": false,
+      "rm_neighbor_report": false,
+      "bss_transition": false,
+      "ft": false
+    },
+    {
+      "bssid": "fc:ff:ff:00:00:05",
+      "ssid": "Unlisted-Maker",
+      "hidden": false,
+      "freq_mhz": 2412,
+      "band": "2.4",
+      "channel": 1,
+      "channel_source": "ds",
+      "width_mhz": 20,
+      "center_freq_mhz": 2412,
+      "center_freq2_mhz": null,
+      "center_source": "primary",
+      "signal_dbm": -77.0,
+      "encrypted": false,
+      "security": "Open",
+      "generation": 4,
+      "generation_basis": {
+        "ie": "ht",
+        "ignored": null
+      },
+      "associated": false,
+      "mfp": "no_rsn",
+      "group_cipher": "no_rsn",
+      "pairwise_ciphers": [],
+      "akm_suites": [],
+      "wps": false,
+      "rm_neighbor_report": false,
+      "bss_transition": false,
+      "ft": false
+    }
+  ]
+}

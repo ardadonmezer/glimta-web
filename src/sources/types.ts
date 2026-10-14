@@ -1,0 +1,23 @@
+/**
+ * A place a scan file can come from. Each source is one small module; adding
+ * a provider (Google Drive is planned) means one more object in `sources`
+ * and no change to the page.
+ */
+export interface OpenedFile {
+  name: string;
+  /** Size in bytes as the source reports it, checked before anything is read. */
+  size: number;
+  /** Which source produced it: "local", "dropbox", ... (a code, not a sentence). */
+  origin: string;
+  text(): Promise<string>;
+}
+
+export interface FileSource {
+  id: string;
+  /** Locale key of the button label. */
+  labelKey: string;
+  /** Locale key of a short note under the button, if any. */
+  noteKey?: string;
+  /** Resolve the chosen file, or null when the user cancelled. Called from a click handler. */
+  open(): Promise<OpenedFile | null>;
+}
