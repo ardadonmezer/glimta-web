@@ -24,7 +24,8 @@ export function detailsCard(record: ScanRecord, { masker, masked, file }: Detail
   const rows: Row[] = [];
   // The file name can name a place; a masked report leaves it out (D16).
   if (file && !masked) rows.push({ icon: "file", label: t("header.file"), value: file.name, mono: true, secondary: fileSize(file.size) });
-  const when = localTime(record.scannedAt);
+  // A masked report is meant to travel: it carries the stamp as written, not the printing machine's zone.
+  const when = masked ? { local: undefined, date: undefined } : localTime(record.scannedAt);
   rows.push(
     when.local
       ? { icon: "clock", label: t("header.scanned_local"), value: when.local, mono: true, secondary: t("header.scanned_written", { iso: record.scannedAt }) }
@@ -148,7 +149,8 @@ export function securitySegments(nets: NetworkRecord[]): Segment[] {
 const BAR_H = 28;
 /** The bar width in print: half the page minus the grid gap and the block padding. */
 export const PRINT_BAR_WIDTH = 316;
-const PATTERNS = 5;
+/** Eight fills: solid, two stripe angles at two densities, dots, cross-hatch, and a dim solid. */
+const PATTERNS = 8;
 /** 7 px per character at 11 px: a conservative width so a label is only drawn inside a segment that holds it. */
 const CHAR_W = 7;
 
@@ -158,16 +160,48 @@ const CHAR_W = 7;
  * when they fit, and always a row of pills under the bar with every label
  * and count, so the bar is a picture of the pills, never the only source.
  */
+/** The i-th fill pattern; the same drawing serves the bar and the pill key beside it. */
+function patternDef(id: string, i: number): SVGPatternElement {
+  const angle = [0, 45, 135, 45, 135, 0, 45, 0][i] ?? 0;
+  const p = s("pattern", { id, patternUnits: "userSpaceOnUse", width: 8, height: 8, patternTransform: `rotate(${angle})`, class: `pat pat-${i}` });
+  p.append(s("rect", { width: 8, height: 8, class: "pat-bg" }));
+  switch (i) {
+    case 1:
+    case 2:
+      p.append(s("path", { d: "M0 4h8", class: "pat-fg" }));
+      break;
+    case 3:
+    case 4:
+      p.append(s("path", { d: "M0 2h8M0 6h8", class: "pat-fg" }));
+      break;
+    case 5:
+      p.append(s("circle", { cx: 4, cy: 4, r: 1.6, class: "pat-fg pat-dot" }));
+      break;
+    case 6:
+      p.append(s("path", { d: "M0 4h8M4 0v8", class: "pat-fg" }));
+      break;
+    default:
+      break;
+  }
+  return p;
+}
+
+/** A 12 x 12 key drawn with the segment's own pattern, so it prints without backgrounds. */
+function pillKey(id: string, i: number): SVGSVGElement {
+  const svg = s("svg", { viewBox: "0 0 12 12", width: 12, height: 12, class: `pill-key seg-${i}`, "aria-hidden": "true", focusable: "false" });
+  const defs = s("defs");
+  defs.append(patternDef(id, i));
+  svg.append(defs, s("rect", { width: 12, height: 12, rx: 2, fill: `url(#${id})`, class: "seg-fill" }), s("rect", { x: 0.5, y: 0.5, width: 11, height: 11, rx: 2, class: "seg-edge" }));
+  return svg;
+}
+
 export function distributionBar(id: string, title: string, segments: Segment[], width: number): HTMLElement {
   const BAR_W = Math.max(120, Math.floor(width));
   const total = segments.reduce((sum, seg) => sum + seg.count, 0);
   const svg = s("svg", { viewBox: `0 0 ${BAR_W} ${BAR_H}`, width: BAR_W, height: BAR_H, class: "dist", role: "img", "aria-label": t("overview.bar_label", { title, count: total }) });
   const defs = s("defs");
   for (let i = 0; i < PATTERNS; i++) {
-    const p = s("pattern", { id: `pat-${id}-${i}`, patternUnits: "userSpaceOnUse", width: 8, height: 8, patternTransform: i % 2 ? "rotate(45)" : "rotate(135)", class: `pat pat-${i}` });
-    p.append(s("rect", { width: 8, height: 8, class: "pat-bg" }));
-    if (i > 0) p.append(s("path", { d: i < 3 ? "M0 4h8" : "M0 2h8M0 6h8", class: "pat-fg" }));
-    defs.append(p);
+    defs.append(patternDef(`pat-${id}-${i}`, i));
   }
   svg.append(defs);
   const GAP = 2;
@@ -190,7 +224,7 @@ export function distributionBar(id: string, title: string, segments: Segment[], 
   const pills = h(
     "ul",
     { class: "pills", "aria-label": title },
-    ...segments.map((seg, i) => h("li", { class: `pill pill-${i % PATTERNS}` }, h("span", { class: "pill-key", "aria-hidden": "true" }), t("overview.count", { label: seg.label, count: seg.count }))),
+    ...segments.map((seg, i) => h("li", { class: `pill pill-${i % PATTERNS}` }, pillKey(`key-${id}-${i}`, i % PATTERNS), t("overview.count", { label: seg.label, count: seg.count }))),
   );
   return h("div", { class: "dist-block" }, h("h3", {}, title), svg, pills);
 }

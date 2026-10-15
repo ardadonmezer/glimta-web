@@ -353,7 +353,15 @@ means what it says.
 The scan time is `Intl.DateTimeFormat` in the viewer's zone, assembled from
 parts so every locale gets `YYYY-MM-DD HH:MM:SS GMT+N`, with the file's stamp
 beside it "as written". The browser tests pin `timezoneId` to Europe/Berlin
-so the assertion is the same on every machine.
+so the assertion is the same on every machine. A masked report shows the
+stamp as written only: the zone would say where the report was printed,
+which is a fact about the person, not the scan (review finding).
+
+### D17 - the band counts
+
+The per-band tiles count by `bandOf`: the file's `band` field, and when it
+is missing or unrecognised, the band the primary frequency falls in - the
+same rule that assigns a network to a chart.
 
 ### D18 - the viewBox follows the container
 
@@ -413,10 +421,34 @@ fits the landscape width without a word broken.
 - The PDF's metadata title is `document.title` ("Glimta Web"), never the
   file name (checked with `pdfinfo`).
 
+### G4 - the independent review
+
+A subagent that had not seen the code reviewed the screenshots, the PDF
+pages, the stylesheets and the fixture. Fixed from its findings: one masker
+per render so a masked token names the same network in the tiles, charts
+and table (the three sections had their own token maps; a test now checks
+the connected network's token across all three); the `@page` footer rule
+is replaced on every render, so the date follows the file that is open;
+leader lines are drawn under every label; distribution-bar labels on the
+patterned segments use the text colour with a halo (the dark-on-mid-teal
+label was 3.2:1); eight fill patterns instead of five; a fade at the edge
+of a table that scrolls; the vendor qualifier ("inferred", "*") as its
+own chip outside the ellipsis; the chart's outer `role` is `group`; the
+smallest screen text is 0.8 rem (11.2 px); control borders at 3:1
+(`--control-border`, checked by the contrast test); SVG keys in the pills
+and a second sample PDF written without backgrounds; the masked report's
+time as written only; no text halo in print (a stroked run was extracted
+twice from the PDF); kB means 1000 bytes; the legend wording no longer
+claims -60 dBm twice; the Dropbox button is secondary; the print tiles grid
+fits any number of tiles. Left as recorded in `backlog.md`: a horizontal
+nudge before lifting a label, a wider table on wide screens, the untagged
+PDF.
+
 ### D21 - the artifacts
 
 `playwright-artifacts/` (ignored by git, uploaded by CI as
 `screenshots-and-pdf`) holds `screen-1280.png`, `screen-390.png`,
 `open-1280.png`, `open-390.png`, the masked sample PDF and its pages as
-`pdf-page-N.png` (poppler, 80 dpi). CI installs `poppler-utils`; without it
+`pdf-page-N.png` (poppler, 80 dpi), and the same PDF printed without
+backgrounds (`...-no-backgrounds.pdf`, pages `pdf-nobg-page-N.png`). CI installs `poppler-utils`; without it
 the PDF text and page checks skip, visibly, rather than pass.

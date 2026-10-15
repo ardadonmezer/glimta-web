@@ -31,3 +31,5 @@ is a commitment; each item moves into a phase brief (and a decision in
   halo, but not pretty).
 - Fonts: the DejaVu subsets cover Latin only; an SSID in another script falls
   back to the system stack.
+- The PDF is untagged (no structure tree); Chromium's `page.pdf` cannot
+  tag it, a print dialog's "Save as PDF" may.

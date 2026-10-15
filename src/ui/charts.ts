@@ -167,7 +167,6 @@ export function visibleIntervals(band: string, drawn: Drawn[]): Interval[] {
     const left = Math.min(Math.floor(extra / 2 / 20) * 20, first.from - grid.lo);
     first.from -= left;
     last.to = Math.min(grid.hi, last.to + (extra - left));
-    if (last.to - last.from + (merged.length > 1 ? 0 : 0) < 0) last.to = last.from;
   }
   return merged;
 }
@@ -288,7 +287,7 @@ export function spectrumChart(band: string, networks: NetworkRecord[], masker: M
     width: W,
     height: H,
     class: "spectrum",
-    role: "img",
+    role: "group",
     "aria-label": t("chart.band_title", { band }),
     "data-band": band,
   });
@@ -349,6 +348,8 @@ export function spectrumChart(band: string, networks: NetworkRecord[], masker: M
   // Shapes weak first (strong on top); labels strongest first (they get the best spots).
   const shapes = s("g", { class: "networks" });
   const labels = s("g", { class: "labels" });
+  // Leader lines sit under every label, so a line to a lifted label never crosses the text of a lower one.
+  const leaders = s("g", { class: "leaders" });
   const bySignalDesc = [...drawnItems].sort((a, b) => (b.signal ?? -Infinity) - (a.signal ?? -Infinity));
   const placed: Box[] = [];
   let labelsOmitted = 0;
@@ -453,11 +454,11 @@ export function spectrumChart(band: string, networks: NetworkRecord[], masker: M
       labelsOmitted += 1;
       continue;
     }
-    if (lifted) labels.append(s("line", { x1: info.cx, y1: info.top - 2, x2: info.cx, y2: ly + 3, class: "leader" }));
+    if (lifted) leaders.append(s("line", { x1: info.cx, y1: info.top - 2, x2: info.cx, y2: ly + 3, class: "leader" }));
     labels.append(s("text", { x: lx, y: ly, "text-anchor": "middle", class: `net-label label-${info.cls}`, "data-bssid": item.network.bssid }, info.name));
   }
 
-  svg.append(shapes, labels, tip.group);
+  svg.append(shapes, leaders, labels, tip.group);
   return { svg, drawn: drawnItems.length, skipped, labelsOmitted, strongest };
 }
 

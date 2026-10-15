@@ -39,8 +39,8 @@ export function setupPrint(hooks: PrintHooks): { print(): void } {
  * `style-src 'self'` does not restrict (no inline style is parsed). The
  * date is a CSS string, so it is escaped before it goes in.
  */
-export function setPageFooter(sheet: CSSStyleSheet | undefined, text: string, ofWord: string): boolean {
-  if (!sheet) return false;
+export function setPageFooter(sheet: CSSStyleSheet | undefined, text: string, ofWord: string): number | undefined {
+  if (!sheet) return undefined;
   const clean = (v: string): string => v.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/[\n\r]/g, " ");
   const escaped = clean(text);
   ofWord = clean(ofWord);
@@ -49,8 +49,18 @@ export function setPageFooter(sheet: CSSStyleSheet | undefined, text: string, of
   try {
     const index = sheet.insertRule(`@page { @bottom-center { content: "${escaped}" counter(page) " ${ofWord} " counter(pages); font-size: 8pt; color: ${ink}; font-family: \"DejaVu Sans\", sans-serif; } }`, sheet.cssRules.length);
     // An engine without margin boxes drops the nested rule while parsing; only a kept one counts.
-    return sheet.cssRules[index]?.cssText.includes("@bottom-center") ?? false;
+    if (sheet.cssRules[index]?.cssText.includes("@bottom-center")) return index;
+    sheet.deleteRule(index);
+    return undefined;
   } catch {
-    return false;
+    return undefined;
+  }
+}
+
+export function removePageFooter(sheet: CSSStyleSheet | undefined, index: number): void {
+  try {
+    if (sheet && index < sheet.cssRules.length) sheet.deleteRule(index);
+  } catch {
+    /* already gone */
   }
 }

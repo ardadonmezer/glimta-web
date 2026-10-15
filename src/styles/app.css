@@ -104,7 +104,7 @@ main,
   border-radius: 999px;
   background: var(--panel);
   color: var(--dim);
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   line-height: 1.4;
   white-space: nowrap;
 }
@@ -227,7 +227,7 @@ button {
   font-size: 0.85rem;
   padding: 0.4rem 0.85rem;
   border-radius: var(--radius-s);
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--control-border);
   background: var(--raised);
   color: var(--text);
   cursor: pointer;
@@ -255,7 +255,7 @@ select {
   font-size: 0.85rem;
   padding: 0.3rem 0.5rem;
   border-radius: var(--radius-s);
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--control-border);
   background: var(--raised);
   color: var(--text);
   transition: border-color var(--ease);
@@ -320,7 +320,7 @@ select:hover {
   gap: 0.1rem;
 }
 .print-tip {
-  font-size: 0.72rem;
+  font-size: 0.8rem;
 }
 
 /* ---------- scan details ---------- */
@@ -355,7 +355,7 @@ select:hover {
 }
 .details-grid .secondary {
   color: var(--dim);
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   flex-basis: 100%;
 }
 .masked-note {
@@ -367,7 +367,7 @@ select:hover {
 /* ---------- chips ---------- */
 .chip {
   display: inline-block;
-  font-size: 0.72rem;
+  font-size: 0.8rem;
   line-height: 1.5;
   padding: 0 0.5rem;
   border-radius: 999px;
@@ -397,6 +397,10 @@ select:hover {
 }
 .chip-generation {
   font-family: var(--font-mono);
+}
+.chip-qualifier {
+  color: var(--dim);
+  font-style: italic;
 }
 
 /* ---------- overview tiles ---------- */
@@ -433,7 +437,7 @@ select:hover {
 }
 .tile-label {
   color: var(--dim);
-  font-size: 0.78rem;
+  font-size: 0.8rem;
 }
 .tile-value {
   font-size: 1.5rem;
@@ -443,7 +447,7 @@ select:hover {
 }
 .tile-detail {
   color: var(--dim);
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   overflow-wrap: anywhere;
 }
 
@@ -467,33 +471,45 @@ svg.dist {
   height: 28px;
   margin-bottom: var(--space-2);
 }
-svg.dist .pat-bg {
+svg.dist .pat-bg,
+.pill-key .pat-bg {
   fill: var(--teal);
 }
-svg.dist .pat-fg {
+svg.dist .pat-fg,
+.pill-key .pat-fg {
   stroke: var(--panel);
   stroke-width: 1.5;
+  fill: none;
 }
-svg.dist .pat-0 .pat-bg {
-  fill: var(--teal);
+svg.dist .pat-dot,
+.pill-key .pat-dot {
+  fill: var(--panel);
+  stroke: none;
 }
-svg.dist .pat-1 .pat-bg {
-  fill: var(--teal);
-  fill-opacity: 0.75;
+.pat-1 .pat-bg {
+  fill-opacity: 0.8;
 }
-svg.dist .pat-2 .pat-bg {
-  fill: var(--teal);
-  fill-opacity: 0.55;
+.pat-2 .pat-bg {
+  fill-opacity: 0.6;
 }
-svg.dist .pat-3 .pat-bg {
-  fill: var(--teal);
-  fill-opacity: 0.4;
+.pat-3 .pat-bg {
+  fill-opacity: 0.45;
 }
-svg.dist .pat-4 .pat-bg {
-  fill: var(--dim);
+.pat-4 .pat-bg {
+  fill-opacity: 0.35;
+}
+.pat-5 .pat-bg {
   fill-opacity: 0.5;
 }
-svg.dist .seg-edge {
+.pat-6 .pat-bg {
+  fill-opacity: 0.3;
+}
+.pat-7 .pat-bg {
+  fill: var(--dim);
+  fill-opacity: 0.45;
+}
+svg.dist .seg-edge,
+.pill-key .seg-edge {
   fill: none;
   stroke: var(--panel);
   stroke-width: 1;
@@ -501,11 +517,15 @@ svg.dist .seg-edge {
 svg.dist .seg-label {
   font-size: 11px;
   font-weight: 700;
-  fill: var(--on-teal);
-}
-svg.dist .seg-3 .seg-label,
-svg.dist .seg-4 .seg-label {
   fill: var(--text);
+  paint-order: stroke;
+  stroke: var(--panel);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+svg.dist .seg-0 .seg-label {
+  fill: var(--on-teal);
+  stroke: none;
 }
 .pills {
   list-style: none;
@@ -516,24 +536,8 @@ svg.dist .seg-4 .seg-label {
   gap: 0.35rem 0.5rem;
 }
 .pill-key {
-  display: inline-block;
-  width: 12px;
-  height: 12px;
-  border-radius: 3px;
-  background: var(--teal);
   flex: none;
-}
-.pill-1 .pill-key {
-  background: repeating-linear-gradient(135deg, var(--teal) 0 3px, var(--panel) 3px 4px);
-}
-.pill-2 .pill-key {
-  background: repeating-linear-gradient(45deg, rgba(48, 213, 200, 0.55) 0 3px, var(--panel) 3px 4px);
-}
-.pill-3 .pill-key {
-  background: repeating-linear-gradient(135deg, rgba(48, 213, 200, 0.4) 0 1.5px, var(--panel) 1.5px 3px);
-}
-.pill-4 .pill-key {
-  background: repeating-linear-gradient(45deg, rgba(139, 148, 158, 0.5) 0 1.5px, var(--panel) 1.5px 3px);
+  vertical-align: -1px;
 }
 
 /* ---------- charts ---------- */
@@ -611,7 +615,8 @@ svg.spectrum .net-group {
   outline: none;
 }
 svg.spectrum .net-group:focus-visible .net {
-  stroke-width: 3;
+  stroke-width: 3.5;
+  stroke: var(--text);
 }
 svg.spectrum .net-strong {
   stroke: var(--strong);
@@ -755,18 +760,37 @@ svg.spectrum .tip-title {
   overflow-x: auto;
   margin: 0 calc(-1 * var(--space-4));
   padding: 0 var(--space-4);
+  position: relative;
+}
+/* A box that scrolls sideways fades out at its edge, so the hidden columns are hinted at. */
+.table-card {
+  position: relative;
+}
+.table-card::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 3rem;
+  pointer-events: none;
+  border-radius: 0 var(--radius-m) var(--radius-m) 0;
+  background: linear-gradient(to right, rgba(23, 26, 32, 0), var(--panel) 85%);
+  opacity: 0;
+  transition: opacity var(--ease);
+}
+.table-card:has(.table-wrap.scrolls)::after {
+  opacity: 1;
+}
+.table-count {
+  color: var(--dim);
+  font-weight: 400;
 }
 table.networks {
   border-collapse: collapse;
   width: 100%;
   font-size: 0.82rem;
   font-variant-numeric: tabular-nums;
-}
-table.networks caption {
-  text-align: left;
-  color: var(--dim);
-  font-size: 0.82rem;
-  padding: 0 0 var(--space-2);
 }
 table.networks th,
 table.networks td {
@@ -780,7 +804,7 @@ table.networks td {
 table.networks th {
   color: var(--dim);
   font-weight: 700;
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   background: var(--panel);
   position: sticky;
   top: 0;
@@ -839,7 +863,7 @@ table.networks tbody tr.hl-row {
   fill: var(--weak);
 }
 .signal-word {
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   color: var(--dim);
 }
 
@@ -860,7 +884,7 @@ table.networks tbody tr.hl-row {
   padding-top: var(--space-4);
   padding-bottom: var(--space-5);
   color: var(--dim);
-  font-size: 0.78rem;
+  font-size: 0.8rem;
 }
 .footer-meta {
   display: flex;
@@ -899,7 +923,7 @@ table.networks tbody tr.hl-row {
 }
 .sponsor-label {
   margin: 0;
-  font-size: 0.68rem;
+  font-size: 0.8rem;
   text-transform: uppercase;
   letter-spacing: 0.1em;
   color: var(--dim);

@@ -7,7 +7,7 @@ import site from "../../site.json";
 import wordmarkDark from "../assets/wordmark-on-dark.svg?inline";
 import wordmarkLight from "../assets/wordmark-on-light.svg?inline";
 import { t } from "../i18n";
-import { createMasker, unmasked } from "../mask";
+import { createMasker, unmasked, type Masker } from "../mask";
 import { MAX_FILE_BYTES, checkSize, readScan } from "../reader/read";
 import { ScanReadError, type ReadError, type ScanRecord } from "../reader/types";
 import { DropboxDownloadError, DropboxScriptError } from "../sources/dropbox";
@@ -20,7 +20,7 @@ import { dbm, localTime } from "./format";
 import { icon } from "./icons";
 import { notesSection } from "./notes";
 import { PRINT_BAR_WIDTH, detailsCard, distributionSection, overviewTiles } from "./overview";
-import { setPageFooter, setupPrint } from "./print";
+import { removePageFooter, setPageFooter, setupPrint } from "./print";
 import { sponsorBlock } from "./sponsor";
 import { SORT_KEYS, networkTable, planColumns, sortNetworks, type SortKey } from "./table";
 
@@ -55,7 +55,8 @@ let statusEl: HTMLElement;
 let resultsEl: HTMLElement | undefined;
 let chartsEl: HTMLElement | undefined;
 let lastLayout: ChartLayout | undefined;
-let footerSet = false;
+let footerRule: number | undefined;
+let masker: Masker = unmasked;
 
 const printer = setupPrint({
   setPrinting(printing, masked) {
@@ -83,6 +84,8 @@ export function mount(container: HTMLElement): void {
         if (state.printing || !resultsEl) return;
         if (lastLayout && chartsEl && currentLayout().width !== lastLayout.width) renderCharts();
         renderDistributions();
+        const wrap = resultsEl.querySelector<HTMLElement>(".table-wrap");
+        if (wrap) wrap.classList.toggle("scrolls", wrap.scrollWidth > wrap.clientWidth + 1 && wrap.scrollLeft + wrap.clientWidth < wrap.scrollWidth - 1);
       });
     }).observe(root);
   }
@@ -169,7 +172,8 @@ function openPanel(): HTMLElement {
 }
 
 function sourceButton(source: FileSource): HTMLElement {
-  const button = h("button", { type: "button", class: "primary", "data-source": source.id }, t(source.labelKey));
+  // The local picker is the primary path; a third-party source is the secondary one.
+  const button = h("button", { type: "button", class: source.id === "local" ? "primary" : "", "data-source": source.id }, t(source.labelKey));
   button.addEventListener("click", () => void openFrom(source));
   const wrap = h("div", { class: "source" }, button);
   if (source.noteKey) wrap.append(h("p", { class: "small" }, t(source.noteKey)));
@@ -303,7 +307,9 @@ function renderResults(): void {
   if (!record || !resultsEl) return;
   clear(resultsEl);
   lookedUp = new Set<string>();
-  const masker = state.masked ? createMasker() : unmasked;
+  // One masker for the whole render, so a token names the same network in
+  // the tiles, the charts and the table alike (mask.ts).
+  masker = state.masked ? createMasker() : unmasked;
 
   const when = localTime(record.scannedAt);
   const date = when.date ?? record.scannedAt.slice(0, 10);
@@ -313,11 +319,13 @@ function renderResults(): void {
     h("img", { src: wordmarkLight, alt: t("app.title"), class: "print-logo", width: "67", height: "26" }),
     h("div", { class: "print-title" }, h("span", { class: "print-title-main" }, t("print.title")), h("span", { class: "print-title-date" }, t("print.scan_date", { date }))),
   );
-  if (!footerSet) {
-    footerSet = true;
-    // Where the engine keeps the margin box (Chromium 131+), the in-flow footer line is not needed too.
-    if (setPageFooter(firstSheet(), `${t("print.footer")} · ${t("print.scan_date", { date })} · ${t("print.page")} `, t("print.of"))) document.body.classList.add("margin-boxes");
-  }
+  // The footer rule carries this file's date: replaced on every render. Where
+  // the engine keeps the margin box (Chromium 131+), the in-flow footer line
+  // is not needed too.
+  const sheet = firstSheet();
+  if (footerRule !== undefined) removePageFooter(sheet, footerRule);
+  footerRule = setPageFooter(sheet, `${t("print.footer")} · ${t("print.scan_date", { date })} · ${t("print.page")} `, t("print.of"));
+  document.body.classList.toggle("margin-boxes", footerRule !== undefined);
 
   const details = detailsCard(record, { masker, masked: state.masked, file: state.file });
   overviewEl = overviewTiles(record, masker);
@@ -376,7 +384,6 @@ function firstSheet(): CSSStyleSheet | undefined {
 function renderCharts(): void {
   const record = state.record;
   if (!record || !chartsEl) return;
-  const masker = state.masked ? createMasker() : unmasked;
   const layout = currentLayout();
   lastLayout = layout;
   for (const el of chartsEl.querySelectorAll(".chart-card, .legend")) el.remove();
@@ -418,7 +425,6 @@ function renderCharts(): void {
 function renderTable(): void {
   const record = state.record;
   if (!record || !tableEl) return;
-  const masker = state.masked ? createMasker() : unmasked;
   clear(tableEl);
   lookedUp = new Set<string>();
   const plan = planColumns(record.networks);
@@ -428,7 +434,14 @@ function renderTable(): void {
   // The wrapper scrolls sideways on narrow screens, so it is in the tab order
   // (keyboard users can scroll it) and labelled as a region.
   const wrap = h("div", { class: "table-wrap", tabindex: "0", role: "region", "aria-labelledby": "table-heading" }, table);
-  tableEl.append(h("h2", { id: "table-heading" }, t("table.heading")), wrap);
+  const caption = table.querySelector("caption")?.textContent ?? "";
+  tableEl.append(h("h2", { id: "table-heading" }, t("table.heading"), " ", h("span", { class: "table-count" }, caption.replace(/^[^(]*/, ""))), wrap);
+  // A box that scrolls sideways says so with a fade at its edge (D19).
+  const cue = (): void => {
+    wrap.classList.toggle("scrolls", wrap.scrollWidth > wrap.clientWidth + 1 && wrap.scrollLeft + wrap.clientWidth < wrap.scrollWidth - 1);
+  };
+  wrap.addEventListener("scroll", cue, { passive: true });
+  requestAnimationFrame(cue);
   for (const row of table.querySelectorAll<HTMLTableRowElement>("tbody tr[data-bssid]")) {
     row.addEventListener("mouseenter", () => highlight(row.dataset["bssid"]));
     row.addEventListener("mouseleave", () => highlight(undefined));

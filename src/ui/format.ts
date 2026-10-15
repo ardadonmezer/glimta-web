@@ -75,9 +75,9 @@ export function localTime(iso: string, timeZone?: string): LocalTime {
   return { local: `${date} ${hour}:${part["minute"]}:${part["second"]} ${part["timeZoneName"] ?? ""}`.trim(), date };
 }
 
-/** File size with one decimal above a kilobyte; bytes are exact. */
+/** File size in SI units (kB = 1000 bytes), one decimal; bytes are exact. */
 export function fileSize(bytes: number): string {
-  if (bytes < 1024) return t("unit.bytes", { value: bytes });
-  if (bytes < 1024 * 1024) return t("unit.kb", { value: (bytes / 1024).toFixed(1) });
-  return t("unit.mb", { value: (bytes / 1024 / 1024).toFixed(1) });
+  if (bytes < 1000) return t("unit.bytes", { value: bytes });
+  if (bytes < 1000 * 1000) return t("unit.kb", { value: (bytes / 1000).toFixed(1) });
+  return t("unit.mb", { value: (bytes / 1000 / 1000).toFixed(1) });
 }

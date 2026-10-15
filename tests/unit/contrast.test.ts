@@ -20,7 +20,10 @@ const contrastOnWhite = (hex: string): number => contrast(hex, "#ffffff");
 const screen = source("src/styles/tokens.css");
 const screenTokens = Object.fromEntries([...screen.matchAll(/(--[\w-]+):\s*(#[0-9a-fA-F]{6})\b/g)].map((m) => [m[1]!, m[2]!.toLowerCase()]));
 // The pairs the token file itself declares, one "--fg on --bg --bg ..." line each.
-const pairs = [...screen.matchAll(/^\s*\*\s+(--[\w-]+) on ((?:--[\w-]+\s*)+)$/gm)].flatMap((m) => m[2]!.trim().split(/\s+/).map((bg) => [m[1]!, bg] as const));
+const [textBlock = "", nonTextBlock = ""] = screen.split("non-text-pairs");
+const pairsIn = (block: string) => [...block.matchAll(/^\s*\*\s+(--[\w-]+) on ((?:--[\w-]+\s*)+)$/gm)].flatMap((m) => m[2]!.trim().split(/\s+/).map((bg) => [m[1]!, bg] as const));
+const pairs = pairsIn(textBlock);
+const nonTextPairs = pairsIn(nonTextBlock);
 
 describe("the screen theme (D14)", () => {
   it("declares the pairs it is checked on", () => {
@@ -33,6 +36,11 @@ describe("the screen theme (D14)", () => {
 
   it("every declared text/background pair meets WCAG AA (4.5:1)", () => {
     for (const [fg, bg] of pairs) expect(contrast(screenTokens[fg]!, screenTokens[bg]!), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("control boundaries meet 3:1 on every surface (WCAG 1.4.11)", () => {
+    expect(nonTextPairs.length).toBeGreaterThanOrEqual(3);
+    for (const [fg, bg] of nonTextPairs) expect(contrast(screenTokens[fg]!, screenTokens[bg]!), `${fg} on ${bg}`).toBeGreaterThanOrEqual(3);
   });
 
   it("uses the Glimta application's surfaces and the brand teal", () => {

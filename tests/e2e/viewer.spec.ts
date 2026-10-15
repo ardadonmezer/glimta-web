@@ -16,12 +16,13 @@ test("opening a fixture via the file picker renders it, with zero network reques
   // The scan time in the viewer's zone (Europe/Berlin in playwright.config.ts) with the stamp as written beside it.
   await expect(header).toContainText("2026-10-03 16:21:48 GMT+2");
   await expect(header).toContainText("as written: 2026-10-03T14:21:48+00:00");
-  await expect(header).toContainText("7.6 kB");
+  await expect(header).toContainText("7.8 kB");
 
   // The data contract made visible: hidden, inferred vendor, multi-owner prefix, unknown width.
   const rows = page.locator("table.networks tbody tr");
   await expect(rows.filter({ hasText: "02:00:01:aa:bb:03" })).toContainText("hidden");
-  await expect(rows.filter({ hasText: "02:00:01:aa:bb:03" })).toContainText("XEROX CORPORATION (inferred)");
+  await expect(rows.filter({ hasText: "02:00:01:aa:bb:03" })).toContainText("XEROX CORPORATION");
+  await expect(rows.filter({ hasText: "02:00:01:aa:bb:03" }).locator(".chip-qualifier")).toHaveText("inferred");
   await expect(rows.filter({ hasText: "08:00:30:12:34:56" })).toContainText("CERN / NETWORK RESEARCH CORPORATION");
   await expect(rows.filter({ hasText: "de:ad:be:ef:00:08" })).toContainText("encrypted (type unknown)");
   await expect(rows.filter({ hasText: "00:00:01:aa:bb:01" })).toContainText("connected");

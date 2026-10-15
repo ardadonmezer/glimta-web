@@ -102,7 +102,7 @@ export function networkTable(networks: NetworkRecord[], options: TableOptions): 
   const body = h("tbody", {}, ...networks.map((n) => row(n, options)));
   const total = options.total ?? networks.length;
   const caption = total === networks.length ? t("table.caption", { count: networks.length }) : t("table.caption_filtered", { shown: networks.length, count: total });
-  return h("table", { class: "networks" }, h("caption", {}, caption), h("thead", {}, head), body);
+  return h("table", { class: "networks" }, h("caption", { class: "visually-hidden" }, caption), h("thead", {}, head), body);
 }
 
 function cell(text: string, attrs?: Record<string, string | undefined>): HTMLTableCellElement {
@@ -133,7 +133,10 @@ function row(n: NetworkRecord, { masker, lookedUp, columns }: TableOptions): HTM
 
   const vendor = vendorWords(n);
   if (vendor.lookedUp) lookedUp?.add(n.bssid);
-  cells.vendor = h("td", { class: "col-vendor" }, h("span", { class: "ellipsis", title: vendor.title ? `${vendor.text} - ${vendor.title}` : vendor.text }, vendor.text));
+  // The qualifier ("inferred", "*") is the honesty marker: it stays outside the ellipsised name.
+  const vendorCell = h("td", { class: "col-vendor" }, h("span", { class: "ellipsis", title: vendor.title ? `${vendor.name} - ${vendor.title}` : vendor.name }, vendor.name));
+  if (vendor.qualifier) vendorCell.append(" ", h("span", { class: "chip chip-qualifier", title: vendor.title }, vendor.qualifier));
+  cells.vendor = vendorCell;
 
   const bandCode = bandOf(n);
   cells.band = h("td", { class: "col-band" }, n.band.kind === "value" && !n.band.value.recognised ? t("value.unknown_source") : bandCode ? chip(t("unit.ghz_band", { band: bandCode }), `chip-band chip-band-${bandCode.replace(".", "-")}`) : fieldText(n.band, () => ""));

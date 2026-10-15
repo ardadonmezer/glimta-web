@@ -13,6 +13,10 @@
  *   --ok on --bg --panel
  *   --on-teal on --teal
  *   --on-badge on --badge-bg
+ *   --on-teal on --teal
+ *
+ * non-text-pairs (3:1, component boundaries):
+ *   --control-border on --bg --panel --raised
  */
 :root {
   color-scheme: dark;
@@ -21,6 +25,7 @@
   --raised: #1f242c;
   --line: #262b33;
   --line-strong: #343b45;
+  --control-border: #6b7684;
   --text: #d8dee9;
   --dim: #8b949e;
   --teal: #30d5c8;

@@ -41,8 +41,8 @@ describe("the scan details (D16)", () => {
 
   it("formats sizes", () => {
     expect(fileSize(900)).toBe("900 bytes");
-    expect(fileSize(7777)).toBe("7.6 kB");
-    expect(fileSize(3 * 1024 * 1024)).toBe("3.0 MB");
+    expect(fileSize(7828)).toBe("7.8 kB");
+    expect(fileSize(3 * 1000 * 1000)).toBe("3.0 MB");
   });
 });
 

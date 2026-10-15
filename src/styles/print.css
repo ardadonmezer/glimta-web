@@ -161,7 +161,7 @@
     margin-bottom: 8pt;
   }
   .tiles {
-    grid-template-columns: repeat(8, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(60pt, 1fr));
     gap: 6pt;
     margin-bottom: 8pt;
   }
@@ -187,38 +187,44 @@
     padding: 5pt 7pt;
   }
   svg.dist .pat-bg,
-  svg.dist .pat-0 .pat-bg,
-  svg.dist .pat-1 .pat-bg,
-  svg.dist .pat-2 .pat-bg,
-  svg.dist .pat-3 .pat-bg,
-  svg.dist .pat-4 .pat-bg {
+  .pill-key .pat-bg {
     fill: var(--print-bg);
     fill-opacity: 1;
   }
-  svg.dist .pat-0 .pat-bg {
+  svg.dist .pat-0 .pat-bg,
+  .pill-key.seg-0 .pat-bg {
     fill: var(--print-ink-teal);
   }
-  svg.dist .pat-fg {
+  .pat-7 .pat-bg {
+    fill: var(--print-rule-light);
+  }
+  svg.dist .pat-fg,
+  .pill-key .pat-fg {
     stroke: var(--print-ink-teal);
     stroke-width: 1.5;
   }
-  svg.dist .pat-3 .pat-fg,
-  svg.dist .pat-4 .pat-fg {
+  svg.dist .pat-dot,
+  .pill-key .pat-dot {
+    fill: var(--print-ink-teal);
+    stroke: none;
+  }
+  .pat-3 .pat-fg,
+  .pat-4 .pat-fg {
     stroke: var(--print-ink-muted);
   }
-  svg.dist .seg-edge {
+  svg.dist .seg-edge,
+  .pill-key .seg-edge {
     stroke: var(--print-ink-teal);
     stroke-width: 0.75;
   }
+  /* No halo in print: a white page needs none, and a stroked text run is
+     extracted twice from the PDF. */
   svg.dist .seg-label {
     fill: var(--print-ink-text);
-    paint-order: stroke;
-    stroke: var(--print-bg);
-    stroke-width: 3px;
+    stroke: none;
   }
   svg.dist .seg-0 .seg-label {
     fill: var(--print-bg);
-    stroke: var(--print-ink-teal);
   }
   .pills .pill,
   .pill {
@@ -228,30 +234,6 @@
     box-shadow: none;
     font-size: 8pt;
   }
-  .pill-key,
-  .pill-1 .pill-key,
-  .pill-2 .pill-key,
-  .pill-3 .pill-key,
-  .pill-4 .pill-key {
-    background: var(--print-bg);
-    border: 0.75pt solid var(--print-ink-teal);
-  }
-  .pill-0 .pill-key {
-    background: var(--print-ink-teal);
-  }
-  .pill-1 .pill-key {
-    background: repeating-linear-gradient(135deg, var(--print-ink-teal) 0 1.5px, var(--print-bg) 1.5px 3.5px);
-  }
-  .pill-2 .pill-key {
-    background: repeating-linear-gradient(45deg, var(--print-ink-teal) 0 1.5px, var(--print-bg) 1.5px 3.5px);
-  }
-  .pill-3 .pill-key {
-    background: repeating-linear-gradient(135deg, var(--print-ink-muted) 0 1px, var(--print-bg) 1px 2.5px);
-  }
-  .pill-4 .pill-key {
-    background: repeating-linear-gradient(45deg, var(--print-ink-muted) 0 1px, var(--print-bg) 1px 2.5px);
-  }
-
   .chip {
     background: var(--print-bg);
     color: var(--print-ink-text);
@@ -359,7 +341,7 @@
   }
   svg.spectrum .net-label {
     fill: var(--print-ink-text);
-    stroke: var(--print-bg);
+    stroke: none;
   }
   svg.spectrum .leader {
     stroke: var(--print-ink-axis);
@@ -384,6 +366,13 @@
   }
   .legend .swatch-marker::after {
     background: var(--print-ink-axis);
+    border: 1px solid var(--print-ink-axis);
+  }
+  .table-card::after {
+    display: none;
+  }
+  .table-count {
+    color: var(--print-ink-muted);
   }
 
   .table-card {

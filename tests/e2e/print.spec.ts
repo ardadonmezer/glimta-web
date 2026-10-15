@@ -20,6 +20,17 @@ test("masking is on by default, applied before printing and undone after", async
   await expect(page.locator(".tiles")).not.toContainText("Fjord");
   await expect(page.locator(".details")).toContainText("masked");
   await expect(page.locator(".details")).not.toContainText("v3-linux.json");
+  // A masked report carries the stamp as written, not the printing machine's zone.
+  await expect(page.locator(".details")).toContainText("2026-10-03T14:21:48+00:00");
+  await expect(page.locator(".details")).not.toContainText("GMT+2");
+  // One token per network everywhere: the connected tile, its dome's label and its table row agree.
+  const connectedToken = await page.locator(".tile-connected .tile-value").textContent();
+  expect(connectedToken).toMatch(/^network_\d+$/);
+  await expect(page.locator('svg.spectrum .net-label[data-bssid="00:00:01:aa:bb:01"]')).toHaveText(connectedToken!);
+  await expect(page.locator('tr[data-bssid="00:00:01:aa:bb:01"] .net-name')).toHaveText(connectedToken!);
+  const weakest = await page.locator('tr[data-bssid="de:ad:be:ef:00:08"] .net-name').textContent();
+  await expect(page.locator('svg.spectrum .net-label[data-bssid="de:ad:be:ef:00:08"]')).toHaveText(weakest!);
+  expect(weakest).not.toBe(connectedToken);
 
   await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
   await expect(table).toContainText("Fjord-Lane");
@@ -71,6 +82,8 @@ test("the print view is a white report with our footer and no sponsor; the maske
   const path = resolve(ARTIFACTS, "sample-v3-linux-masked.pdf");
   await page.pdf({ path, format: "A4", printBackground: true, preferCSSPageSize: true });
   await testInfo.attach("sample-pdf", { path, contentType: "application/pdf" });
+  // The same report with backgrounds stripped, as a print dialog may do: it must still read (D20).
+  await page.pdf({ path: resolve(ARTIFACTS, "sample-v3-linux-masked-no-backgrounds.pdf"), format: "A4", printBackground: false, preferCSSPageSize: true });
 
   // The PDF's own text (A4 in D13): nothing from the fixture that names a network, a device or the file.
   const text = poppler("pdftotext", ["-layout", path, "-"]);
@@ -87,6 +100,7 @@ test("the print view is a white report with our footer and no sponsor; the maske
 
   // The pages as PNG, for the CI artifact and the review.
   poppler("pdftoppm", ["-r", "80", "-png", path, resolve(ARTIFACTS, "pdf-page")]);
+  poppler("pdftoppm", ["-r", "80", "-png", resolve(ARTIFACTS, "sample-v3-linux-masked-no-backgrounds.pdf"), resolve(ARTIFACTS, "pdf-nobg-page")]);
   expect(readdirSync(ARTIFACTS).filter((f) => /^pdf-page-\d+\.png$/.test(f)).length).toBeGreaterThanOrEqual(2);
 });
 

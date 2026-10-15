@@ -147,3 +147,22 @@ test("every fact on the page comes from the file: an empty scan shows counts of 
   await expect(page.locator(".distributions")).toHaveCount(0);
   await expect(page.locator("svg.spectrum")).toHaveCount(0);
 });
+
+test("the printed footer date follows the file that is open", async ({ page }) => {
+  await loadPage(page);
+  await openFixture(page, "v3-linux.json");
+  const rules = () => page.evaluate(() => Array.from(document.styleSheets).flatMap((s) => Array.from(s.cssRules).map((r) => r.cssText)).filter((t) => t.includes("@bottom-center")));
+  const first = await rules();
+  if (first.length) expect(first.join(" ")).toContain("2026-10-03");
+  await page.getByRole("button", { name: "Open another file" }).click();
+  await openFixture(page, "v3-android.json");
+  await expect(page.locator(".details")).toContainText("android");
+  const second = await rules();
+  expect(second.length).toBeLessThanOrEqual(1);
+  if (second.length) {
+    expect(second.join(" ")).toContain("2026-10-02");
+    expect(second.join(" ")).not.toContain("2026-10-03");
+  }
+  await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
+  await expect(page.locator(".print-footer")).toHaveText("Created with Glimta · Scan date 2026-10-02");
+});
