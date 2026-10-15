@@ -1,123 +1,312 @@
 /*
- * The print stylesheet (docs/DECISIONS.md, D10): white background, dark
- * text, meaning by labels and line styles. Only tokens from
- * print-tokens.css are used; a unit test refuses a colour literal here.
+ * The print stylesheet (docs/DECISIONS.md, D10, D20): a white page, dark
+ * text, teal only as rules and chip borders, meaning by labels and line
+ * styles. Only tokens from print-tokens.css are used; a unit test refuses a
+ * colour literal here.
  */
 @media print {
   @page {
-    margin: 14mm;
+    size: A4;
+    margin: 16mm 14mm 18mm;
+  }
+  /* The table needs about 970 px at 8 pt (measured with the Linux fixture);
+     portrait leaves 659 px, so its pages, and the notes that follow, turn
+     to landscape (D20). Chromium would otherwise scale the page down, and
+     the text with it, under the 8 pt floor. */
+  @page landscape {
+    size: A4 landscape;
+    margin: 14mm 14mm 16mm;
+  }
+  .table-card,
+  .notes,
+  .site-footer {
+    page: landscape;
   }
   html,
   body {
     background: var(--print-bg);
+    background-image: none;
     color: var(--print-ink-text);
-    font-size: 10.5pt;
+    font-size: 9.5pt;
+    line-height: 1.4;
   }
   .no-print,
   .skip-link,
   .sponsor,
   .toolbar,
   .status,
-  .open {
+  .open,
+  .site-header,
+  .tip,
+  .footer-meta {
     display: none !important;
   }
   .print-only {
     display: block !important;
   }
-  .site-header {
-    border-bottom: 1px solid var(--print-ink-rule);
-    padding-bottom: 6pt;
-    margin-bottom: 10pt;
-  }
-  .site-header .privacy,
-  .site-header .tagline {
-    display: none;
-  }
-  .brand {
-    width: 110pt;
-    height: auto;
-  }
-  main {
+  main,
+  .site-footer {
     max-width: none;
     padding: 0;
+    margin: 0;
   }
+  .results {
+    display: block;
+  }
+
+  /* The cover header: logo, title and date over a teal rule. */
+  .print-header {
+    display: flex !important;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12pt;
+    border-bottom: 1.5pt solid var(--print-rule-teal);
+    padding-bottom: 6pt;
+    margin-bottom: 10pt;
+    break-after: avoid;
+  }
+  .print-logo {
+    height: 26px;
+    width: auto;
+  }
+  .print-title {
+    text-align: right;
+  }
+  .print-title-main {
+    display: block;
+    font-size: 14pt;
+    font-weight: 700;
+  }
+  .print-title-date {
+    display: block;
+    color: var(--print-ink-muted);
+    font-size: 9pt;
+  }
+
   h1,
-  h2 {
+  h2,
+  h3 {
     color: var(--print-ink-text);
+    break-after: avoid;
   }
   h2 {
-    border: 0;
-    font-size: 13pt;
-    margin-top: 12pt;
+    font-size: 11pt;
+    margin: 0 0 5pt;
+    padding-bottom: 2pt;
+    border-bottom: 0.75pt solid var(--print-rule-teal);
+  }
+  h3 {
+    font-size: 9pt;
+    color: var(--print-ink-muted);
   }
   a {
     color: var(--print-ink-text);
     text-decoration: none;
   }
-  .scan-header dl {
-    grid-template-columns: max-content 1fr;
-  }
-  .scan-header dt {
-    color: var(--print-ink-muted);
-  }
-  .table-wrap {
-    overflow: visible;
-  }
-  table.networks {
-    break-inside: avoid;
-    font-size: 8pt;
-    border-collapse: collapse;
-    width: 100%;
-  }
-  table.networks th,
-  table.networks td {
-    border-bottom: 1px solid var(--print-ink-rule);
-    padding: 2pt 3pt;
-    color: var(--print-ink-text);
+
+  .card,
+  .tile,
+  .dist-block,
+  .chart-card {
     background: var(--print-bg);
-    white-space: normal;
-    overflow-wrap: anywhere;
-    position: static;
-  }
-  table.networks td:not(.wrap) {
-    white-space: nowrap;
-  }
-  table.networks td.wrap {
-    min-width: 0;
-  }
-  table.networks th {
-    border-bottom: 2px solid var(--print-ink-text);
-  }
-  table.networks tr {
+    border: 0.75pt solid var(--print-rule-light);
+    box-shadow: none;
     break-inside: avoid;
+    border-radius: 4pt;
   }
-  .badge {
-    border: 1px solid var(--print-ink-teal);
-    color: var(--print-ink-teal);
-    background: var(--print-bg);
-  }
-  .signal-word {
-    color: var(--print-ink-muted);
-  }
-  figure.chart {
-    break-inside: avoid;
+  .card {
+    padding: 8pt 10pt;
     margin: 0 0 8pt;
+  }
+  .details-grid {
+    grid-template-columns: max-content 1fr;
+    gap: 2pt 12pt;
+    font-size: 9pt;
+  }
+  .details-grid dt {
+    color: var(--print-ink-muted);
+  }
+  .details-grid dt .icon {
+    color: var(--print-ink-teal);
+  }
+  .details-grid .value {
+    color: var(--print-ink-text);
+  }
+  .details-grid .secondary {
+    color: var(--print-ink-muted);
+  }
+  .masked-note,
+  .small,
+  .hidden-ssid,
+  .hidden-ssid .net-name,
+  .site-footer,
+  .build,
+  .tagline,
+  .tile-label,
+  .tile-detail,
+  .chart-count,
+  .chart-strongest,
+  .signal-word,
+  .notes ul,
+  table.networks caption {
+    color: var(--print-ink-muted);
+  }
+  .masked-note,
+  .hidden-ssid .net-name {
+    font-style: italic;
+  }
+
+  .overview {
+    break-inside: avoid;
+    margin-bottom: 8pt;
+  }
+  .tiles {
+    grid-template-columns: repeat(8, 1fr);
+    gap: 6pt;
+    margin-bottom: 8pt;
+  }
+  .tile {
+    padding: 5pt 7pt;
+    box-shadow: none;
+  }
+  .tile-wide {
+    grid-column: span 2;
+  }
+  .tile-connected {
+    border-color: var(--print-ink-teal);
+  }
+  .tile-value {
+    font-size: 13pt;
+    color: var(--print-ink-text);
+  }
+  .distributions {
+    grid-template-columns: 1fr 1fr;
+    gap: 8pt;
+  }
+  .dist-block {
+    padding: 5pt 7pt;
+  }
+  svg.dist .pat-bg,
+  svg.dist .pat-0 .pat-bg,
+  svg.dist .pat-1 .pat-bg,
+  svg.dist .pat-2 .pat-bg,
+  svg.dist .pat-3 .pat-bg,
+  svg.dist .pat-4 .pat-bg {
+    fill: var(--print-bg);
+    fill-opacity: 1;
+  }
+  svg.dist .pat-0 .pat-bg {
+    fill: var(--print-ink-teal);
+  }
+  svg.dist .pat-fg {
+    stroke: var(--print-ink-teal);
+    stroke-width: 1.5;
+  }
+  svg.dist .pat-3 .pat-fg,
+  svg.dist .pat-4 .pat-fg {
+    stroke: var(--print-ink-muted);
+  }
+  svg.dist .seg-edge {
+    stroke: var(--print-ink-teal);
+    stroke-width: 0.75;
+  }
+  svg.dist .seg-label {
+    fill: var(--print-ink-text);
+    paint-order: stroke;
+    stroke: var(--print-bg);
+    stroke-width: 3px;
+  }
+  svg.dist .seg-0 .seg-label {
+    fill: var(--print-bg);
+    stroke: var(--print-ink-teal);
+  }
+  .pills .pill,
+  .pill {
+    background: var(--print-bg);
+    color: var(--print-ink-text);
+    border-color: var(--print-rule-light);
+    box-shadow: none;
+    font-size: 8pt;
+  }
+  .pill-key,
+  .pill-1 .pill-key,
+  .pill-2 .pill-key,
+  .pill-3 .pill-key,
+  .pill-4 .pill-key {
+    background: var(--print-bg);
+    border: 0.75pt solid var(--print-ink-teal);
+  }
+  .pill-0 .pill-key {
+    background: var(--print-ink-teal);
+  }
+  .pill-1 .pill-key {
+    background: repeating-linear-gradient(135deg, var(--print-ink-teal) 0 1.5px, var(--print-bg) 1.5px 3.5px);
+  }
+  .pill-2 .pill-key {
+    background: repeating-linear-gradient(45deg, var(--print-ink-teal) 0 1.5px, var(--print-bg) 1.5px 3.5px);
+  }
+  .pill-3 .pill-key {
+    background: repeating-linear-gradient(135deg, var(--print-ink-muted) 0 1px, var(--print-bg) 1px 2.5px);
+  }
+  .pill-4 .pill-key {
+    background: repeating-linear-gradient(45deg, var(--print-ink-muted) 0 1px, var(--print-bg) 1px 2.5px);
+  }
+
+  .chip {
+    background: var(--print-bg);
+    color: var(--print-ink-text);
+    border: 0.75pt solid var(--print-ink-teal);
+    font-size: 7.5pt;
+  }
+  .chip-ok,
+  .chip-connected {
+    color: var(--print-ink-teal);
+    font-weight: 700;
+  }
+
+  .charts {
+    margin: 0;
+  }
+  .chart-card {
+    margin: 0 0 8pt;
+    padding: 6pt 8pt 2pt;
+    max-width: none;
+  }
+  .chart-card + .chart-card {
+    break-before: auto;
+  }
+  .chart-head {
+    margin-bottom: 3pt;
+    font-size: 9pt;
   }
   svg.spectrum {
     width: 100%;
+    max-width: none;
     height: auto;
-    background: var(--print-bg);
   }
   svg.spectrum .axis {
     stroke: var(--print-ink-axis);
   }
+  svg.spectrum .gridline {
+    stroke: var(--print-rule-light);
+  }
   svg.spectrum .tick,
   svg.spectrum .axis-label,
-  svg.spectrum .net-label {
+  svg.spectrum .tick-ch {
     fill: var(--print-ink-text);
   }
+  svg.spectrum .tick-mhz,
+  svg.spectrum .axis-label {
+    fill: var(--print-ink-muted);
+  }
+  svg.spectrum .break-gap {
+    fill: var(--print-bg);
+  }
+  svg.spectrum .axis-break {
+    stroke: var(--print-ink-axis);
+  }
   svg.spectrum .net {
-    fill: none;
+    filter: none;
   }
   svg.spectrum .net-strong {
     stroke: var(--print-ink-strong);
@@ -132,59 +321,167 @@
     stroke: var(--print-ink-weak);
     stroke-width: 1.25;
   }
-  .legend .swatch-strong {
-    border-top: 3px solid var(--print-ink-strong);
+  svg.spectrum .net-connected {
+    stroke-width: 3;
+  }
+  svg.spectrum .grad-strong .g0 {
+    stop-color: var(--print-ink-strong);
+    stop-opacity: 0.18;
+  }
+  svg.spectrum .grad-strong .g1 {
+    stop-color: var(--print-ink-strong);
+    stop-opacity: 0.02;
+  }
+  svg.spectrum .grad-fair .g0 {
+    stop-color: var(--print-ink-fair);
+    stop-opacity: 0.12;
+  }
+  svg.spectrum .grad-fair .g1 {
+    stop-color: var(--print-ink-fair);
+    stop-opacity: 0.02;
+  }
+  svg.spectrum .grad-weak .g0,
+  svg.spectrum .grad-unknown .g0 {
+    stop-color: var(--print-ink-weak);
+    stop-opacity: 0.1;
+  }
+  svg.spectrum .grad-weak .g1,
+  svg.spectrum .grad-unknown .g1 {
+    stop-color: var(--print-ink-weak);
+    stop-opacity: 0.02;
+  }
+  svg.spectrum .net-marker-dot {
+    fill: var(--print-bg);
+  }
+  svg.spectrum .connected-dot {
+    fill: var(--print-ink-teal);
+    stroke: var(--print-bg);
+  }
+  svg.spectrum .net-label {
+    fill: var(--print-ink-text);
+    stroke: var(--print-bg);
+  }
+  svg.spectrum .leader {
+    stroke: var(--print-ink-axis);
+  }
+  .legend {
+    max-width: none;
+    margin-bottom: 8pt;
+  }
+  .legend .swatch-strong,
+  .legend .swatch-connected {
+    border-top-color: var(--print-ink-strong);
   }
   .legend .swatch-fair {
-    border-top: 2px dashed var(--print-ink-fair);
+    border-top-color: var(--print-ink-fair);
   }
-  .legend .swatch-weak {
-    border-top: 2px dotted var(--print-ink-weak);
+  .legend .swatch-weak,
+  .legend .swatch-unknown {
+    border-top-color: var(--print-ink-weak);
   }
+  .legend .swatch-marker {
+    border-left-color: var(--print-ink-axis);
+  }
+  .legend .swatch-marker::after {
+    background: var(--print-ink-axis);
+  }
+
+  .table-card {
+    padding: 8pt 10pt;
+  }
+  .table-wrap {
+    overflow: visible;
+    margin: 0;
+    padding: 0;
+  }
+  table.networks {
+    font-size: 8pt;
+    border-collapse: collapse;
+    width: 100%;
+  }
+  table.networks th,
+  table.networks td {
+    border-bottom: 0.5pt solid var(--print-rule-light);
+    padding: 2pt 3pt;
+    color: var(--print-ink-text);
+    background: var(--print-bg);
+    position: static;
+    white-space: nowrap;
+    font-size: 8pt;
+  }
+  table.networks th {
+    color: var(--print-ink-muted);
+    border-bottom: 1pt solid var(--print-ink-teal);
+  }
+  /* Cells wrap at spaces only; a word is never broken. An SSID (up to 32
+     characters, possibly without a space) is the one exception, as the last
+     resort before the table overflows the page. */
+  table.networks td.wrap,
+  table.networks td.col-security,
+  table.networks td.col-features,
+  table.networks td.col-vendor,
+  table.networks td.col-ssid {
+    white-space: normal;
+    overflow-wrap: normal;
+    min-width: 0;
+  }
+  table.networks td.col-ssid {
+    overflow-wrap: anywhere;
+  }
+  table.networks td.col-ssid .chip {
+    display: inline-block;
+  }
+  table.networks th {
+    white-space: nowrap;
+    hyphens: none;
+  }
+  table.networks tr {
+    break-inside: avoid;
+  }
+  table.networks tbody tr:hover,
+  table.networks tbody tr.hl-row {
+    background: var(--print-bg);
+  }
+  .ellipsis {
+    max-width: none;
+    overflow: visible;
+    white-space: normal;
+    display: inline;
+  }
+  .sig-track {
+    fill: var(--print-rule-light);
+  }
+  .sig-strong .sig-fill {
+    fill: var(--print-ink-strong);
+  }
+  .sig-fair .sig-fill {
+    fill: var(--print-ink-fair);
+  }
+  .sig-weak .sig-fill {
+    fill: var(--print-ink-weak);
+  }
+
   .notes {
     break-inside: avoid;
   }
   .site-footer {
     border: 0;
-    margin: 0;
-    padding: 0;
     break-before: avoid;
     break-inside: avoid;
   }
+  body.margin-boxes .print-footer {
+    display: none !important;
+  }
   .print-footer {
-    margin: 10pt 0 0;
-    border-top: 1px solid var(--print-ink-rule);
-    padding-top: 4pt;
+    margin: 6pt 0 0;
+    border-top: 0.75pt solid var(--print-rule-teal);
+    padding-top: 3pt;
     color: var(--print-ink-muted);
-    font-size: 9pt;
-  }
-  .masked-note,
-  .small,
-  .hidden-ssid,
-  .site-footer,
-  .build,
-  .tagline {
-    color: var(--print-ink-muted);
-  }
-  .masked-note,
-  .hidden-ssid {
-    font-style: italic;
+    font-size: 8pt;
   }
   .error {
     color: var(--print-ink-text);
     border-color: var(--print-ink-rule);
     background: var(--print-bg);
-  }
-  .legend .swatch-unknown {
-    border-top: 2px dotted var(--print-ink-weak);
-  }
-  .legend .swatch-marker {
-    border-left: 2px dashed var(--print-ink-axis);
-  }
-  .legend .swatch-marker::after {
-    background: var(--print-ink-axis);
-  }
-  svg.spectrum .net-marker-dot {
-    fill: var(--print-ink-axis);
   }
 }

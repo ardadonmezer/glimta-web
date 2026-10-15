@@ -48,7 +48,7 @@ test("a chosen file is fetched from the direct link in the browser and shown", a
   await loadPage(page);
   await page.getByRole("button", { name: "Open from Dropbox" }).click();
   await expect(page.getByRole("table")).toContainText("From-Dropbox");
-  await expect(page.locator(".scan-header")).toContainText("cloud.json");
+  await expect(page.locator(".details")).toContainText("cloud.json");
 });
 
 test("after a Dropbox file, Open another file reloads the page so no third-party code stays resident", async ({ page }) => {

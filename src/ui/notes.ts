@@ -9,6 +9,7 @@ import type { Coded } from "../reader/enums";
 import type { Field, NetworkRecord, ScanRecord } from "../reader/types";
 import { CURRENT_SCHEMA } from "../reader/read";
 import { h } from "./dom";
+import { columnTitle, type ColumnKey } from "./table";
 
 const NETWORK_FIELDS: Array<[string, (n: NetworkRecord) => Field<unknown>]> = [
   ["last_seen_boottime_s", (n) => n.lastSeenBoottimeS],
@@ -57,11 +58,21 @@ export function unknownCodes(record: ScanRecord): string[] {
   return [...seen];
 }
 
-export function notesSection(record: ScanRecord, lookedUp: ReadonlySet<string>): HTMLElement {
+export interface NotesExtras {
+  /** Table columns left out because no row has a value (D19). */
+  hiddenColumns?: ColumnKey[];
+  /** Chart labels left off to avoid overlap (D18). */
+  labelsOmitted?: number;
+  /** Networks without a known frequency, not drawn. */
+  notDrawn?: number;
+}
+
+export function notesSection(record: ScanRecord, lookedUp: ReadonlySet<string>, extras: NotesExtras = {}): HTMLElement {
   const items: string[] = [];
   if (record.originalSchemaVersion !== CURRENT_SCHEMA) {
     items.push(t("notes.upgraded", { original: record.originalSchemaVersion, current: CURRENT_SCHEMA }));
   }
+  if (extras.hiddenColumns?.length) items.push(t("notes.columns_hidden", { columns: extras.hiddenColumns.map(columnTitle).join(", ") }));
   if (record.notAvailable.length) items.push(t("notes.not_available", { fields: record.notAvailable.join(", ") }));
   const notApplicable = new Set(record.notApplicable);
   for (const n of record.networks) for (const f of n.notApplicable) notApplicable.add(f);
@@ -70,14 +81,11 @@ export function notesSection(record: ScanRecord, lookedUp: ReadonlySet<string>):
   if (never.length) items.push(t("notes.not_recorded", { fields: never.join(", ") }));
   const codes = unknownCodes(record);
   if (codes.length) items.push(t("notes.unknown_codes", { codes: codes.join(", ") }));
+  if (extras.notDrawn) items.push(t("chart.not_drawn", { count: extras.notDrawn }));
+  if (extras.labelsOmitted) items.push(t("chart.labels_omitted", { count: extras.labelsOmitted }));
   if (lookedUp.size) items.push(t("notes.vendor_viewer", { count: lookedUp.size, date: ouiMeta.source_fetched_utc.slice(0, 10) }));
   else if (record.networks.length) items.push(t("notes.vendor_file"));
   if (!items.length) items.push(t("notes.none"));
 
-  return h(
-    "section",
-    { class: "notes", "aria-labelledby": "notes-heading" },
-    h("h2", { id: "notes-heading" }, t("notes.heading")),
-    h("ul", {}, ...items.map((text) => h("li", {}, text))),
-  );
+  return h("section", { class: "card notes", "aria-labelledby": "notes-heading" }, h("h2", { id: "notes-heading" }, t("notes.heading")), h("ul", {}, ...items.map((text) => h("li", {}, text))));
 }

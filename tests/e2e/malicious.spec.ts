@@ -8,7 +8,9 @@ test("a malicious SSID is rendered as text and runs nothing", async ({ page }) =
     void d.dismiss();
   });
   await loadPage(page);
-  const imagesBefore = await page.locator("img").count();
+  // Every image on the page is a bundled asset or a sponsor file from this origin.
+  const foreignImages = page.locator('img:not([src^="data:"]):not([src^="/sponsors/"])');
+  expect(await foreignImages.count()).toBe(0);
   await openFixture(page, "v3-malicious-ssid.json");
   await expect(page.getByRole("table")).toBeVisible();
 
@@ -18,11 +20,11 @@ test("a malicious SSID is rendered as text and runs nothing", async ({ page }) =
   await expect(page.locator("table.networks")).toContainText('"><script>window.__pwned=2</script>');
   await expect(page.locator("table.networks")).toContainText("<script>window.__pwned=3</script>");
   await expect(page.locator("table.networks")).toContainText("Evil Vendor");
-  await expect(page.locator(".scan-header")).toContainText('<iframe src="javascript:window.__pwned=4"></iframe>');
+  await expect(page.locator(".details")).toContainText('<iframe src="javascript:window.__pwned=4"></iframe>');
 
   // ...and no element was created from it.
   expect(await page.locator("table img, table script, table iframe, table b").count()).toBe(0);
-  expect(await page.locator("img").count()).toBe(imagesBefore);
+  expect(await foreignImages.count()).toBe(0);
   expect(await page.locator("script:not([type=module])").count()).toBe(0);
   expect(await page.evaluate(() => (window as unknown as { __pwned?: unknown }).__pwned)).toBeUndefined();
   expect(dialogs).toEqual([]);

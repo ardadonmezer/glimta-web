@@ -3,4 +3,4 @@ dist/
 .wrangler/
 test-results/
 playwright-report/
-playwright-pdf/
+playwright-artifacts/

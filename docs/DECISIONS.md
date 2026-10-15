@@ -323,3 +323,98 @@ two label boxes overlap and that no header breaks inside a word. A subagent
 that did not write the code reviews the screenshots, the PDF pages and the CSS
 for privacy, CSP, accessibility, print contrast, overlaps, overflow and
 invented data; its findings are fixed before the phase closes.
+
+## Phase 1.5 implementation notes
+
+### D14 - the accent is the brand teal, not the application's blue
+
+The application's `--accent` (`#6fb3d2`) is used for its own controls; the
+brief asks for the teal accent, and the logo, favicon and wordmark are
+already teal. Every other token is the application's, byte for byte. The
+dataviz validator was run on the three signal-class colours (teal, warn,
+dim) against the panel surface: the colour-vision separation and the
+contrast checks pass; the lightness-band and chroma checks it also applies
+are for categorical palettes, and strong/fair/weak is an ordered scale whose
+weakest step is meant to recede, so those two are not applied. The stroke
+patterns carry the class in any case.
+
+### D15 - the fonts in the bundle
+
+`src/assets/fonts/` holds four WOFF2 subsets (DejaVu Sans and DejaVu Sans
+Mono, regular and bold, about 140 kB together) made with the command in D15
+from the `fonts-dejavu-core` 2.37 files. `index.html` preloads all four so
+the fonts arrive with the page: without the preload the bold and mono faces
+were fetched the moment a file was opened, and the "zero requests after
+opening a file" test (D2) saw them - same-origin and harmless, but the test
+means what it says.
+
+### D16 - the local time
+
+The scan time is `Intl.DateTimeFormat` in the viewer's zone, assembled from
+parts so every locale gets `YYYY-MM-DD HH:MM:SS GMT+N`, with the file's stamp
+beside it "as written". The browser tests pin `timezoneId` to Europe/Berlin
+so the assertion is the same on every machine.
+
+### D18 - the viewBox follows the container
+
+The chart's viewBox width is the measured container width (capped at 960),
+so one viewBox unit is one CSS pixel and an 11-unit label is 11 px at every
+width; the height follows from the ratio (16:7, or 4:3 below 600 px) with a
+220 px floor. A fixed viewBox scaled to a narrow container would have shrunk
+the text with it. The charts are re-rendered when the container's width
+changes (ResizeObserver) and for print at the page width (688 px: A4 minus
+the 14 mm margins at 96 dpi). The axis break threshold is 150 MHz: the Linux
+fixture's 5 GHz networks at 5170-5250 and 5490-5530 MHz are 240 MHz apart
+and get one. Labels are placed strongest first, lifted in 14 px steps with a
+leader line, estimated at 7 px per character; a browser test measures the
+real boxes with `getBBox` and refuses any overlap.
+
+### D19 - the sticky header sticks to its box
+
+The table scrolls sideways in its own box on every screen where it does
+not fit, and `position: sticky` on a header inside a scrolling box sticks
+to that box, not to the page. On a window wide enough for the whole table
+the header sticks to the page as the brief asks; where the table scrolls,
+it does not. The alternative (no scroll box) breaks the page sideways on a
+phone, which the brief forbids.
+
+### D20 - measured: the table turns its pages to landscape
+
+At 8 pt with every column present (the Linux fixture) the table needs about
+970 px; an A4 portrait page with the 14 mm margins offers 659 px. Chromium
+does not overflow: it scales the whole page down to fit, text included, so
+the table would have printed under 8 pt. The table card, the notes and the
+footer line therefore carry `page: landscape` (`@page landscape { size: A4
+landscape }`), and only those pages turn. The charts stay portrait at the
+full page width. A browser test checks the named page and that the table
+fits the landscape width without a word broken.
+
+### D20 - what the print dialog does and does not let us control
+
+- **Our footer** ("Created with Glimta · Scan date ... · page x of y") is
+  an `@page { @bottom-center }` margin box inserted through the CSSOM (the
+  CSP's `style-src 'self'` does not restrict `insertRule`). Chromium keeps
+  it (margin boxes shipped in Chromium 131): the sample PDF carries "page 1
+  of 3" in its extracted text. Firefox drops the nested rule while parsing;
+  the viewer detects that and shows an in-flow footer line at the end of the
+  document instead, without page numbers (`tests/e2e/print-firefox.spec.ts`
+  logs `firefox margin boxes: false`).
+- **The browser's own header and footer** (title, date, URL, page number)
+  are drawn into the page margin by the print dialog when "Headers and
+  footers" is ticked, in both engines, on top of whatever CSS put there. A
+  PDF made with that option on shows them beside ours. The only CSS that
+  removes them is `@page { margin: 0 }`, which also removes the margin our
+  own footer lives in and lets content run to the paper's edge, so it was
+  not used. The toolbar carries the one-line tip the brief asks for.
+- Playwright's `page.pdf` is Chromium only. Firefox is checked with the print
+  media emulated: white page, controls hidden, masked names, 8 pt floor.
+- The PDF's metadata title is `document.title` ("Glimta Web"), never the
+  file name (checked with `pdfinfo`).
+
+### D21 - the artifacts
+
+`playwright-artifacts/` (ignored by git, uploaded by CI as
+`screenshots-and-pdf`) holds `screen-1280.png`, `screen-390.png`,
+`open-1280.png`, `open-390.png`, the masked sample PDF and its pages as
+`pdf-page-N.png` (poppler, 80 dpi). CI installs `poppler-utils`; without it
+the PDF text and page checks skip, visibly, rather than pass.

@@ -1,3 +1,5 @@
+import "./styles/tokens.css";
+import "./styles/fonts.css";
 import "./styles/app.css";
 import "./styles/print-tokens.css";
 import "./styles/print.css";

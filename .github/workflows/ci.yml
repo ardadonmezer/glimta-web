@@ -27,14 +27,16 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium firefox
+      - name: poppler for the PDF text and page checks
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils
       - run: npm run e2e
-      - name: Upload the sample PDF (print theme, masked)
+      - name: Upload the screenshots and the sample PDF with its pages (D21)
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: sample-pdf
-          path: playwright-pdf/
+          name: screenshots-and-pdf
+          path: playwright-artifacts/
           if-no-files-found: error
       - name: Upload the Playwright report
         if: failure()
