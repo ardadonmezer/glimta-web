@@ -200,3 +200,126 @@ the tested `dist/` with `wrangler deploy`. The build writes
 `dist/version.json` with the commit hash; `scripts/check-deploy.mjs` waits
 until the deployed site reports that commit (a request right after a deploy
 can still reach the previous version), then asserts the headers.
+
+## Phase 1.5 decisions
+
+Phase 1.5 is a design pass and hardening of the Phase 1 viewer. Page order on
+screen and in the PDF: header, toolbar (screen only), scan info, spectrum
+charts, networks table, notes, footer. Every number or label on the page comes
+from the scan file; nothing is inferred, and an unknown value stays "unknown".
+
+**D13 Housekeeping:** commit messages carry no `Claude-Session:` trailer (the
+rule is in `CLAUDE.md`; history is not rewritten - the six commits that carry
+one are listed in the Phase 1.5 report). Every GitHub Action is pinned to a
+full commit SHA with the release version in a comment, `npm audit
+--audit-level=high` runs in CI, the print test extracts the text of the masked
+PDF and asserts that no SSID, no BSSID and no file name from the fixture is in
+it, and the mask checkbox reads "Mask names and addresses in the PDF".
+
+**D14 Screen palette:** dark is the only screen theme. The colour tokens are the
+Glimta application's own (`glimta/web/static/index.html` at the application
+repository): background `#101216`, panel `#171a20`, raised control `#1f242c`,
+line `#262b33`, text `#d8dee9`, dim `#8b949e`, warn `#d7a65a`, bad `#d1615d`,
+ok `#7fc48f`. One deviation, recorded here because the brief asks for it: the
+application's `--accent` is a blue (`#6fb3d2`); the viewer's accent is the
+brand teal `#30d5c8` that the application's logo, favicon and wordmark carry,
+so the viewer and the brand read as one. Teal is used on dark surfaces only
+(about 10:1 on the background); on white it fails 4.5:1, so print keeps the
+darker `#0f766e` of D10. The signal classes keep their stroke patterns (solid,
+dashed, dotted) so no meaning depends on colour; their colours are teal
+(strong), warn (fair) and dim (weak). Every text/background pair is checked
+for WCAG AA by a unit test over the token files.
+
+**D15 Typography:** the application sets everything in a system monospace
+stack with no font files. The viewer's body text is DejaVu Sans and its
+technical values (addresses, frequencies, times, codes) are DejaVu Sans Mono,
+both self-hosted as subsetted WOFF2 files under `src/assets/fonts/` with the
+application's system stack as the fallback, so the page renders the same on
+every platform and no font request leaves the origin (CSP `font-src 'self'`).
+Licence: Bitstream Vera Fonts Copyright (DejaVu changes are public domain) -
+permissive, embedding allowed, the notice ships in `NOTICE`. The subset covers
+Latin, Latin Extended, general punctuation and currency; an SSID in another
+script falls back to the system stack. Sizes follow the application: 14 px
+base, 0.82 rem secondary text, 11 px chart ticks. Reproduce the files with
+`pyftsubset <ttf> --unicodes="U+0000-00FF,U+0100-017F,U+0180-024F,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20A0-20CF,U+2122,U+2190-21BB,U+2212,U+2215,U+FEFF,U+FFFD" --layout-features='*' --flavor=woff2`
+(fonttools 4.x) from the `fonts-dejavu-core` 2.37 files.
+
+**D16 Scan details:** a card before the charts shows only the record-level
+fields the file carries: file name (screen only; left out of a masked PDF) and
+file size (screen only), scan time, platform, schema version with a
+"supported" badge, interface, source, number of networks. The scan time is
+shown in the viewer's local time zone with the file's own ISO stamp (UTC or
+whatever offset it carries) as secondary text. Schema version 3 is one scan
+record with one `scanned_at`: there is no session range and no field for
+adapter, driver, kernel or regulatory domain, so none of those is shown and
+none is guessed. A field whose value is null is "unknown"; a field the file
+does not carry is left out of the card and said in the notes.
+
+**D17 Overview:** stat tiles for the total count, the count per band (2.4, 5,
+6 GHz, from the `band` field), the strongest signal (value and network name,
+masked in print) and the connected network (band, channel, signal) when one
+has `associated: true`. Two distribution bars count networks by Wi-Fi
+generation (4, 5, 6, 7, plus "unknown" for null and "not recorded" for an
+absent field) and by `security` exactly as the file writes the string; a null
+`security` beside `encrypted: true` is counted as "encrypted (type unknown)",
+the same wording the table uses, because both facts are the file's. Segments
+carry a label and a count and a stripe pattern per class, so none depends on
+colour. Counts only; no verdict.
+
+**D18 Charts:** the three band charts share one geometry: a 960 x 420 viewBox
+(16:7) on screen above 600 px and in print, 600 x 450 (4:3) below 600 px
+(re-rendered on a media query change), never `preserveAspectRatio="none"`,
+minimum height 220 px, maximum width 960 px centred. Margins, tick length and
+font sizes are the same in every band; the smallest text is 11 px on screen
+and 8 pt in print. X axis: channel numbers primary, MHz secondary; ticks at
+the channels the file names plus the band's own grid, numbered with
+(f-2407)/5 for 2.4 GHz, (f-5000)/5 for 5 GHz and (f-5950)/5 for 6 GHz. The
+2.4 GHz range is fixed at 2400-2485 MHz; 5 and 6 GHz are data-driven, padded to
+channel boundaries, at least 120 MHz wide (160 MHz when a 160 MHz network is
+present), and the 6 GHz range may start at 5925 MHz. Occupied sub-ranges more
+than 150 MHz apart are joined by an axis break marker instead of empty space.
+The Y axis spans the data rounded out to 10 dBm with 5 dBm of padding, and is
+never fixed to -30..-90. Each network is a rounded-trapezoid dome whose width
+is its channel width around its centre frequency and whose height is its
+signal above a shared baseline, with a minimum visible height. Screen: a
+vertical gradient fill, a crisp stroke and the stroke pattern of its signal
+class; the connected network has a thicker stroke and a "connected" marker.
+Labels are placed greedily from the strongest network down and lifted with a
+leader line when they would overlap; a label that cannot be placed goes to the
+tooltip only. Tooltips (name, BSSID, vendor, channel, width, signal) open on
+hover and keyboard focus, are positioned with SVG attributes (no inline
+styles, so the CSP is unchanged), and a table row and its shape highlight each
+other. No library, no request.
+
+**D19 Table:** a column with no value in any row (every row "not recorded",
+"unknown", "not available" or "not applicable") is hidden and named in the
+notes as "Not present in this file: ..."; a column with at least one value
+stays and shows the others as they are. Rows are hairlines with a hover
+highlight; the header is sticky; numbers are tabular; headers never break
+inside a word (`white-space: nowrap`), and the table scrolls sideways in its
+own box on a narrow screen. Sorting stays and a band filter is added to the
+toolbar.
+
+**D20 PDF:** white page, teal only as rules and chip borders, text in the
+darker teal or ink of D10, and no element that needs a printed background to
+be read. The first page is a report cover: light-background logo and report
+title with the scan date over a thin teal rule, then the scan details, the
+tiles and the distribution bars. Charts and the table use the print variants;
+rows, cards and charts carry `break-inside: avoid`, and a second band chart
+that does not fit the page moves to the next one. The browser's own header
+and footer are suppressed as far as CSS allows: `@page` keeps a margin and
+places our footer ("Created with Glimta", the scan date, "page x of y") in
+the `@bottom-center` margin box where the engine supports it; a one-line tip
+in the toolbar says to turn off "Headers and footers" in the print dialog
+where it cannot. The table stays in A4 portrait unless it measurably overflows
+at 8 pt, in which case only its pages switch to landscape and the report says
+so. No sponsor in the PDF; masking as in D13 and D16.
+
+**D21 Tests and artifacts:** the Phase 1 tests stay; a contrast test covers
+the screen and print tokens; CI uploads screenshots of the sample fixture at
+1280 px and 390 px and the print PDF rendered to PNG pages (poppler); DOM
+assertions check the chart viewBox ratio, the smallest SVG font size, that no
+two label boxes overlap and that no header breaks inside a word. A subagent
+that did not write the code reviews the screenshots, the PDF pages and the CSS
+for privacy, CSP, accessibility, print contrast, overlaps, overflow and
+invented data; its findings are fixed before the phase closes.
