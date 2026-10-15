@@ -6,7 +6,7 @@ import { ROOT, loadPage, openFixture } from "./helpers";
 test("masking is on by default, applied before printing and undone after", async ({ page }) => {
   await loadPage(page);
   await openFixture(page, "v3-linux.json");
-  await expect(page.getByLabel("Mask SSIDs and MAC addresses")).toBeChecked();
+  await expect(page.getByLabel("Mask names and addresses in the PDF")).toBeChecked();
 
   await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
   const table = page.locator("table.networks");
@@ -23,7 +23,7 @@ test("masking is on by default, applied before printing and undone after", async
   await expect(table).not.toContainText("network_1");
 
   // Unticked: printing shows the real names.
-  await page.getByLabel("Mask SSIDs and MAC addresses").uncheck();
+  await page.getByLabel("Mask names and addresses in the PDF").uncheck();
   await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
   await expect(table).toContainText("Fjord-Lane");
 });

@@ -6,7 +6,7 @@
 export interface PrintHooks {
   /** Re-render with masking on or off. Synchronous. */
   setMasked(masked: boolean): void;
-  /** Whether the "Mask SSIDs and MAC addresses" box is ticked. */
+  /** Whether the "Mask names and addresses in the PDF" box is ticked. */
   maskWanted(): boolean;
 }
 

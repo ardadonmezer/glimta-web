@@ -13,7 +13,10 @@ file is read in the browser and never sent to a server.
 - Autonomous. Do the git work (branch, commit, push, pull request, merge to
   `main` once CI is green). Stop only at a gate named in the current phase
   brief, or when truly blocked.
-- Every commit is DCO signed-off (`git commit -s`).
+- Every commit is DCO signed-off (`git commit -s`). The only trailers a
+  commit message carries are `Co-Authored-By` and `Signed-off-by`: no
+  `Claude-Session:` line or any other session or tool reference. Check
+  `git log -1 --format=%B` after committing and amend if one was added.
 - **English only** in everything written: code, comments, commits, docs.
 - Write as if the repository is public today: no employer or organisation
   names, no place names, no personal data in code, fixtures, comments or
