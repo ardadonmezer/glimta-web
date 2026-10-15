@@ -122,7 +122,7 @@
   "notes.none": "Nothing to note: every field the schema knows is present.",
 
   "print.save": "Save as PDF",
-  "print.mask": "Mask SSIDs and MAC addresses",
+  "print.mask": "Mask names and addresses in the PDF",
   "print.title": "Glimta scan report",
   "print.masked_note": "SSIDs and MAC addresses are masked in this report; the file name is left out.",
   "print.footer": "Created with Glimta",
