@@ -1,0 +1,5 @@
+{
+  "_comment": "Site links shown in the footer. An empty sourceUrl hides the Source link (docs/DECISIONS.md, D14/B5).",
+  "sourceUrl": "",
+  "glimtaUrl": "https://glimta.app"
+}

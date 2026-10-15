@@ -11,14 +11,25 @@ on Linux, Windows and Android.
 Open a Glimta scan export (drag-and-drop, file picker, or the Dropbox
 Chooser) and the page shows:
 
-- the scan header: when, which platform, which schema version;
+- the scan details and an overview: when (in your time zone, with the
+  stamp as written), which platform, which schema version, counts per band,
+  the strongest and the connected network, networks by Wi-Fi generation and
+  by security - every number from the file, nothing inferred;
 - a table of every network, with signal, channel, width, security and the
   manufacturer behind the BSSID;
-- an SVG spectrum chart of channel occupancy per band;
+- an SVG spectrum chart per band: each network as a dome over the channel
+  width it occupies, height by signal, with tooltips and the table row
+  highlighted together;
 - notes about what the file does not carry (fields the platform could not
   collect, fields never recorded) - shown as such, never guessed;
-- "Save as PDF" through the browser's print dialog, with SSIDs and MAC
-  addresses masked by default.
+- "Save as PDF" through the browser's print dialog: a white, designed
+  report with names and addresses masked by default (the file name left
+  out), the table on landscape pages, our own footer with page numbers where
+  the browser supports `@page` margin boxes.
+
+The screen is dark, in the Glimta application's palette with the brand teal
+as the accent; the fonts (DejaVu Sans and DejaVu Sans Mono) ship with the
+page, so nothing is fetched from a font service.
 
 Nothing leaves the page. There is no backend, no storage, no account.
 

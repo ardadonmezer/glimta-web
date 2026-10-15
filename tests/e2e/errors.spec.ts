@@ -43,9 +43,12 @@ test("an Android record shows not available, not applicable, viewer-looked-up ve
   await expect(rows.filter({ hasText: "00:00:0c:11:22:01" })).toContainText("Cisco Systems, Inc *");
   await expect(rows.filter({ hasText: "06:00:0c:11:22:04" })).toContainText("not a vendor address");
   await expect(rows.filter({ hasText: "fc:ff:ff:00:00:05" }).locator("td").nth(2)).toHaveText("unknown");
-  await expect(rows.filter({ hasText: "00:00:0c:11:22:01" }).locator("td").nth(10)).toHaveText("not available");
-  await expect(page.locator(".scan-header")).toContainText("not applicable");
+  // A column no row can fill is left out and named in the notes (D19).
+  await expect(page.locator("th.col-stations")).toHaveCount(0);
+  await expect(page.locator("th.col-utilisation")).toHaveCount(0);
+  await expect(page.locator(".details")).toContainText("not applicable");
   const notes = page.locator(".notes");
+  await expect(notes).toContainText("Not present in this file: Stations, Util..");
   await expect(notes).toContainText("This platform cannot collect: last_seen_boottime_s, station_count, channel_utilisation.");
   await expect(notes).toContainText("Not applicable to this record: interface, mld_address, mlo_link_id.");
   await expect(notes).toContainText("looked up by this viewer");
@@ -54,17 +57,21 @@ test("an Android record shows not available, not applicable, viewer-looked-up ve
 test("unrecognised codes are shown as unknown source, never refused", async ({ page }) => {
   await loadPage(page);
   await openFixture(page, "v3-unknown-codes.json");
-  await expect(page.locator(".scan-header")).toContainText("unknown platform (ios)");
+  await expect(page.locator(".details")).toContainText("unknown platform (ios)");
   const row = page.locator("table.networks tbody tr").first();
-  await expect(row.locator("td").nth(3)).toHaveText("unknown source");
-  await expect(row.locator("td").nth(8)).toHaveText("unknown source");
+  await expect(row.locator("td.col-band")).toHaveText("unknown source");
+  await expect(row.locator("td.col-mfp")).toHaveText("unknown source");
   await expect(page.locator(".notes")).toContainText("source_platform=ios, band=60, channel_source=satellite, center_source=crystal-ball, generation_basis.ie=tea-leaves, generation_basis.ignored=moon-phase, vendor_basis=guess, mfp=maybe");
 });
 
 test("a minimal record says not recorded rather than inventing values", async ({ page }) => {
   await loadPage(page);
   await openFixture(page, "v3-minimal.json");
-  const first = page.locator("table.networks tbody tr").first();
-  await expect(first.locator("td").nth(6)).toHaveText("not recorded");
-  await expect(page.locator(".notes")).toContainText("Never recorded in this file:");
+  // Only the columns some row can fill are shown; the second network's null SSID is "unknown", never a name.
+  await expect(page.locator("table.networks th")).toHaveCount(3);
+  await expect(page.locator("table.networks tbody tr").nth(1).locator("td.col-ssid")).toHaveText("unknown");
+  await expect(page.locator(".notes")).toContainText("Not present in this file: Band, Ch., Width, Signal, Security, MFP, Wi-Fi, Stations, Util., Features.");
+  await expect(page.locator(".notes")).toContainText("Never recorded in this file (field names):");
+  // Two networks, no signal in either: the strongest is unknown, not a number.
+  await expect(page.locator(".tiles")).toContainText("Strongest signalunknown");
 });

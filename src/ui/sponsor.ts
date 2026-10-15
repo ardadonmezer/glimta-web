@@ -42,8 +42,8 @@ export function sponsorBlock(cfg: SponsorConfig = config as SponsorConfig): HTML
   const link = (url: string, label: string, image: string): HTMLAnchorElement =>
     h(
       "a",
-      { href: url, rel: "sponsored noopener noreferrer", target: "_blank" },
-      h("img", { src: image, alt: label, class: "sponsor-image", width: "200", height: "80" }),
+      { href: url, rel: "sponsored noopener noreferrer", target: "_blank", class: "sponsor-link" },
+      h("img", { src: image, alt: label, class: "sponsor-image", width: "62", height: "24" }),
     );
   if (sponsor) {
     return h(
@@ -61,5 +61,6 @@ export function sponsorBlock(cfg: SponsorConfig = config as SponsorConfig): HTML
     h("p", { class: "sponsor-label" }, t("sponsor.fallback_label")),
     link(f.url, f.label, f.image),
     h("p", { class: "sponsor-text" }, f.text),
+    h("a", { href: f.url, rel: "sponsored noopener noreferrer", target: "_blank", class: "sponsor-button" }, t("app.get_glimta")),
   );
 }

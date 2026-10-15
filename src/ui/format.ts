@@ -40,3 +40,44 @@ export function signalClass(dbmValue: number): SignalClass {
 export function scannedAtText(iso: string): string {
   return iso.replace("T", " ");
 }
+
+export interface LocalTime {
+  /** `YYYY-MM-DD HH:MM:SS GMT+2` in the viewer's zone, or undefined when the stamp does not parse. */
+  local: string | undefined;
+  /** The date part of `local`, for the report header. */
+  date: string | undefined;
+}
+
+/**
+ * The file's stamp in the viewer's time zone. Built from formatToParts so
+ * the layout is the same whatever the browser locale; the zone is named by
+ * its offset. A stamp Date cannot parse gives no local time, and the page
+ * shows the stamp as written only - never a guess.
+ */
+export function localTime(iso: string, timeZone?: string): LocalTime {
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return { local: undefined, date: undefined };
+  const fmt = new Intl.DateTimeFormat("en-GB", {
+    ...(timeZone ? { timeZone } : {}),
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+    timeZoneName: "shortOffset",
+  });
+  const part: Record<string, string> = {};
+  for (const p of fmt.formatToParts(new Date(ms))) part[p.type] = p.value;
+  const date = `${part["year"]}-${part["month"]}-${part["day"]}`;
+  const hour = part["hour"] === "24" ? "00" : part["hour"];
+  return { local: `${date} ${hour}:${part["minute"]}:${part["second"]} ${part["timeZoneName"] ?? ""}`.trim(), date };
+}
+
+/** File size in SI units (kB = 1000 bytes), one decimal; bytes are exact. */
+export function fileSize(bytes: number): string {
+  if (bytes < 1000) return t("unit.bytes", { value: bytes });
+  if (bytes < 1000 * 1000) return t("unit.kb", { value: (bytes / 1000).toFixed(1) });
+  return t("unit.mb", { value: (bytes / 1000 / 1000).toFixed(1) });
+}

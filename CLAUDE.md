@@ -40,7 +40,13 @@ file is read in the browser and never sent to a server.
 - `fixtures/` - synthetic scan files the tests open.
 - `tests/unit/` (Vitest) and `tests/e2e/` (Playwright).
 - `public/` - static files copied as-is, including `_headers` (CSP) and the
-  sponsor images. `sponsors.json` at the root is bundled at build time.
+  sponsor images. `sponsors.json` and `site.json` at the root are bundled
+  at build time.
+- `src/styles/` - `tokens.css` (screen, dark) and `print-tokens.css` carry
+  every colour; a unit test checks the pairs they declare for WCAG AA.
+  `src/assets/fonts/` are the self-hosted DejaVu subsets (NOTICE).
+- `playwright-artifacts/` (ignored) - screenshots and the sample PDF with
+  its pages, written by the browser tests and uploaded by CI.
 
 ## Commands
 
@@ -48,6 +54,8 @@ file is read in the browser and never sent to a server.
 npm ci            # install
 npm test          # unit tests
 npm run build     # production build into dist/
-npm run e2e       # browser tests against the built dist/
+npm run e2e       # browser tests against the built dist/ (chromium + firefox
+                  # projects; `npx playwright install firefox` once locally;
+                  # poppler-utils for the PDF text checks, else they skip)
 npm run typecheck
 ```

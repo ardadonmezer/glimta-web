@@ -32,6 +32,6 @@ describe("the locale file", () => {
   it("fills placeholders and renders a missing key as itself", () => {
     expect(t("unit.mhz", { value: 80 })).toBe("80 MHz");
     expect(t("no.such.key")).toBe("no.such.key");
-    expect(t("app.privacy")).toBe("Your file is not sent to Glimta servers; it is read in your browser only.");
+    expect(t("app.privacy_long")).toBe("Your file is not sent to Glimta servers; it is read in your browser only.");
   });
 });
