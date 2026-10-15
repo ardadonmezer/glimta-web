@@ -15,7 +15,7 @@
      the text with it, under the 8 pt floor. */
   @page landscape {
     size: A4 landscape;
-    margin: 14mm 14mm 16mm;
+    margin: 12mm 12mm 14mm;
   }
   .table-card,
   .notes,
@@ -447,6 +447,16 @@
     overflow: visible;
     white-space: normal;
     display: inline;
+  }
+  /* The signal cell stacks the word under the number and keeps the bar
+     small, so the table has room on the page (measured, D20). */
+  .signal-word {
+    display: block;
+    font-size: 7pt;
+  }
+  .sig-bar {
+    width: 32px;
+    margin-right: 0.3rem;
   }
   .sig-track {
     fill: var(--print-rule-light);

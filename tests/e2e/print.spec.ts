@@ -91,8 +91,8 @@ test("the print view is a white report with our footer and no sponsor; the maske
 });
 
 test("in print the table has its own landscape pages and fits them without breaking a word; rows, cards and charts avoid a page break", async ({ page }) => {
-  // A4 landscape at 96 dpi is 1123 px wide; the landscape @page margins leave 1017 px (D20).
-  await page.setViewportSize({ width: 1017, height: 800 });
+  // A4 landscape at 96 dpi is 1123 px wide; the 12 mm landscape @page margins leave 1032 px (D20).
+  await page.setViewportSize({ width: 1032, height: 800 });
   await loadPage(page);
   await openFixture(page, "v3-linux.json");
   await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));

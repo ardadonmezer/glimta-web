@@ -385,7 +385,9 @@ At 8 pt with every column present (the Linux fixture) the table needs about
 does not overflow: it scales the whole page down to fit, text included, so
 the table would have printed under 8 pt. The table card, the notes and the
 footer line therefore carry `page: landscape` (`@page landscape { size: A4
-landscape }`), and only those pages turn. The charts stay portrait at the
+landscape }`, 12 mm margins), and only those pages turn; in print the
+signal cell stacks its word under the number so the table keeps about
+100 px of room (CI's Chromium measured 30 px more than the local browser). The charts stay portrait at the
 full page width. A browser test checks the named page and that the table
 fits the landscape width without a word broken.
 
