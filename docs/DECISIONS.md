@@ -754,7 +754,14 @@ on the other two, which check the print media instead (Firefox's own spec,
 and the storage test renders the print media on all three). WebKit cannot be
 started on the development machine (three system libraries are missing and
 installing them needs root), so it is exercised in CI only. A check on a
-real Safari (macOS or iOS) is still manual (docs/LAUNCH.md).
+real Safari (macOS or iOS) is still manual (docs/LAUNCH.md). Engine-specific,
+found by the suite: WebKit has no CSS named pages, so the networks table
+cannot move to landscape pages there (D20) and prints on portrait pages,
+where it is wider than the page; the landscape test skips with that reason on
+WebKit (`CSS.supports("page", "landscape")` is false). Firefox keeps no
+`@page` margin boxes (D20, unchanged). Everything else - zips through
+`DecompressionStream`, the demo, the print media, zero network, storage -
+passes on all three.
 
 **D41 Manifest, order, names, statistics (addendum 3, R4-R7).** A JSON
 object with `scans` is a section 7 bundle and one with `scan_files` a zip

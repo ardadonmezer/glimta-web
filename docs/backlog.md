@@ -36,3 +36,5 @@ is a commitment; each item moves into a phase brief (and a decision in
   appears: switching to it is `site.json` `demo.path` plus the file (D38).
 - The 2.4 GHz chart can draw several bells of near hues when their BSSIDs
   hash close (the shared rule, D26); labels and tooltips carry identity.
+- Safari / WebKit prints the networks table on portrait pages (no CSS named
+  pages); a narrower print table or a column split could make it fit there.
