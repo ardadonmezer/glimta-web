@@ -5,8 +5,8 @@ the live site, as noted; "open" means it still needs someone.
 
 | item | status | how it is checked / who |
 |---|---|---|
-| `web.glimta.app` attached as a Workers custom domain | see the Phase 2a report | `wrangler.jsonc` `routes`; post-deploy check against `https://web.glimta.app` (headers, CSP, `version.json`, 404) and the browser suite with `PW_BASE_URL` |
-| `workers.dev` turned off | see the Phase 2a report | separate change (`workers_dev: false`) after the domain is verified; the old URL must stop serving the site |
+| `web.glimta.app` attached as a Workers custom domain | done (2026-11-22, deploy of `c3ae0af`) | `wrangler.jsonc` `routes`; post-deploy check against `https://web.glimta.app` (headers, CSP, `version.json`, 404) and the browser suite with `PW_BASE_URL` |
+| `workers.dev` turned off | done with this change, verified after its deploy | separate change (`workers_dev: false`) after the domain is verified; the old URL must stop serving the site |
 | 404 page | done | `public/404.html`; `tests/e2e/notfound.spec.ts`; post-deploy check |
 | Chromium, Firefox and WebKit green | CI | `.github/workflows/ci.yml` runs the whole suite on all three |
 | Manual check on a real Safari (macOS or iOS) | open - owner: Arda | open a JSON, a zip, the demo and "Save as PDF" on a real device |
