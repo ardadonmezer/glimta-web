@@ -26,7 +26,8 @@ describe("section 6 freshness and statistics (D28)", () => {
       scan(20, [["02:00:00:00:00:01", -66, 120]]),
     ]);
     const s = summarise(b).stats[0]!;
-    expect(s.seen).toBe(4);
+    expect(s.returned).toBe(4);
+    expect(s.freshScans).toBe(3);
     expect(s.fresh).toEqual([-60, -70, -66]);
     expect([s.min, s.median, s.max]).toEqual([-70, -66, -60]);
   });
@@ -35,17 +36,17 @@ describe("section 6 freshness and statistics (D28)", () => {
     const b = bundle([scan(0, [["02:00:00:00:00:01", -50, 100]]), scan(5, [["02:00:00:00:00:01", -60, 100]]), scan(10, [["02:00:00:00:00:01", -62, 110]])], 1);
     const summary = summarise(b);
     expect(summary.counted).toBe(2);
-    expect(summary.stats[0]).toMatchObject({ seen: 2, fresh: [-62] });
+    expect(summary.stats[0]).toMatchObject({ returned: 2, freshScans: 1, fresh: [-62] });
   });
 
   it("without last_seen_boottime_s a repeat cannot be told from a sample: undecided, not used", () => {
     const b = bundle([scan(0, [["02:00:00:00:00:01", -60, undefined]]), scan(5, [["02:00:00:00:00:01", -61, undefined]])]);
-    expect(summarise(b).stats[0]).toMatchObject({ seen: 2, fresh: [-60], undecided: 1 });
+    expect(summarise(b).stats[0]).toMatchObject({ returned: 2, freshScans: 1, fresh: [-60], undecided: 1 });
   });
 
   it("a fresh sample with no signal adds no value", () => {
     const b = bundle([scan(0, [["02:00:00:00:00:01", null, 1]])]);
-    expect(summarise(b).stats[0]).toMatchObject({ seen: 1, fresh: [], min: undefined, median: undefined, max: undefined });
+    expect(summarise(b).stats[0]).toMatchObject({ returned: 1, freshScans: 1, fresh: [], min: undefined, median: undefined, max: undefined });
   });
 
   it("an invalid scan breaks the chain and is not counted; out-of-order scans are reported, not re-sorted", () => {

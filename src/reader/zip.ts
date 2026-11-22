@@ -1,0 +1,221 @@
+/**
+ * A snapshot split into files (contract section 7a; Phase 2a addendum Z1-Z6;
+ * docs/DECISIONS.md, D36): a zip with a root `manifest.json` (the section 7
+ * object with `scan_files`, the entry names in time order, instead of
+ * `scans`) and one complete section 3 record per listed entry.
+ *
+ * Read here without a library: the central directory is parsed by hand and
+ * deflate data is inflated with the browser's DecompressionStream
+ * ('deflate-raw'). Sizes in the archive are read but never trusted for the
+ * limits: every entry is counted on its real output while it inflates, and
+ * the read stops as soon as a limit is passed.
+ */
+import { ScanReadError, type ReadErrorCode } from "./types";
+
+export const ZIP_MAX_ENTRIES = 512;
+export const ZIP_MAX_ENTRY_BYTES = 8 * 1024 * 1024;
+export const ZIP_MAX_TOTAL_BYTES = 64 * 1024 * 1024;
+export const MANIFEST = "manifest.json";
+
+/** Z2: a zip is told by its local-header signature, never by name or MIME type. */
+export function isZip(bytes: Uint8Array): boolean {
+  return bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04;
+}
+
+export type ZipReason =
+  | "browser"
+  | "corrupt"
+  | "zip64"
+  | "encrypted"
+  | "method"
+  | "directory"
+  | "not_root"
+  | "nested"
+  | "duplicate"
+  | "too_many_entries"
+  | "entry_too_large"
+  | "total_too_large"
+  | "manifest_missing"
+  | "manifest_invalid"
+  | "unlisted"
+  | "missing_entry";
+
+function fail(reason: ZipReason, found?: string, problems?: string[]): never {
+  const code: ReadErrorCode = "zip";
+  throw new ScanReadError({ code, reason, ...(found === undefined ? {} : { found }), ...(problems ? { problems } : {}) });
+}
+
+interface Entry {
+  name: string;
+  flags: number;
+  method: number;
+  crc: number;
+  compressedSize: number;
+  size: number;
+  localOffset: number;
+}
+
+const SIG_LOCAL = 0x04034b50;
+const SIG_CENTRAL = 0x02014b50;
+const SIG_EOCD = 0x06054b50;
+const SIG_ZIP64_LOCATOR = 0x07064b50;
+
+/** The entry name: UTF-8 when bit 11 is set; otherwise bytes above 0x7f are read as Latin-1 (names are only compared). */
+function entryName(bytes: Uint8Array, utf8: boolean): string {
+  if (utf8) {
+    try {
+      return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    } catch {
+      fail("corrupt", "name");
+    }
+  }
+  return String.fromCharCode(...bytes);
+}
+
+/** The central directory, with every container rule of Z3 applied. */
+export function listEntries(bytes: Uint8Array): Entry[] {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const u16 = (o: number): number => view.getUint16(o, true);
+  const u32 = (o: number): number => view.getUint32(o, true);
+  // End of central directory: the last signature within the 64 KiB comment window.
+  let eocd = -1;
+  for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 22 - 0xffff); i--) {
+    if (u32(i) === SIG_EOCD) {
+      eocd = i;
+      break;
+    }
+  }
+  if (eocd < 0) fail("corrupt", "end of central directory");
+  if (eocd >= 20 && u32(eocd - 20) === SIG_ZIP64_LOCATOR) fail("zip64");
+  const disk = u16(eocd + 4);
+  const cdDisk = u16(eocd + 6);
+  const countDisk = u16(eocd + 8);
+  const count = u16(eocd + 10);
+  const cdSize = u32(eocd + 12);
+  const cdOffset = u32(eocd + 16);
+  if (count === 0xffff || countDisk === 0xffff || cdSize === 0xffffffff || cdOffset === 0xffffffff) fail("zip64");
+  if (disk !== 0 || cdDisk !== 0 || countDisk !== count) fail("corrupt", "multi-disk");
+  if (count > ZIP_MAX_ENTRIES) fail("too_many_entries", String(count));
+  if (cdOffset + cdSize > eocd) fail("corrupt", "central directory");
+
+  const entries: Entry[] = [];
+  const names = new Set<string>();
+  let p = cdOffset;
+  for (let i = 0; i < count; i++) {
+    if (p + 46 > eocd || u32(p) !== SIG_CENTRAL) fail("corrupt", "central directory");
+    const flags = u16(p + 8);
+    const method = u16(p + 10);
+    const crc = u32(p + 16);
+    const compressedSize = u32(p + 20);
+    const size = u32(p + 24);
+    const nameLen = u16(p + 28);
+    const extraLen = u16(p + 30);
+    const commentLen = u16(p + 32);
+    const localOffset = u32(p + 42);
+    const name = entryName(bytes.subarray(p + 46, p + 46 + nameLen), (flags & 0x0800) !== 0);
+    // Extra fields are ignored, except that a ZIP64 one (id 0x0001) means ZIP64.
+    for (let e = p + 46 + nameLen; e + 4 <= p + 46 + nameLen + extraLen; ) {
+      if (u16(e) === 0x0001) fail("zip64", name);
+      e += 4 + u16(e + 2);
+    }
+    if (compressedSize === 0xffffffff || size === 0xffffffff || localOffset === 0xffffffff) fail("zip64", name);
+    if (flags & 0x0001) fail("encrypted", name);
+    if (name.endsWith("/") || name.endsWith("\\")) fail("directory", name);
+    if (name.includes("/") || name.includes("\\")) fail("not_root", name);
+    if (method !== 0 && method !== 8) fail("method", name);
+    if (/\.(zip|jar|gz|tgz|7z|rar|tar)$/i.test(name)) fail("nested", name);
+    if (names.has(name)) fail("duplicate", name);
+    names.add(name);
+    entries.push({ name, flags, method, crc, compressedSize, size, localOffset });
+    p += 46 + nameLen + extraLen + commentLen;
+  }
+  return entries;
+}
+
+let crcTable: Uint32Array | undefined;
+function crc32(data: Uint8Array): number {
+  if (!crcTable) {
+    crcTable = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+      crcTable[n] = c >>> 0;
+    }
+  }
+  let c = 0xffffffff;
+  for (let i = 0; i < data.length; i++) c = crcTable[(c ^ data[i]!) & 0xff]! ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+/** Counts real output bytes against both limits while inflating. */
+class Budget {
+  total = 0;
+  take(name: string, entryBytes: number, chunk: number): void {
+    this.total += chunk;
+    if (entryBytes > ZIP_MAX_ENTRY_BYTES) fail("entry_too_large", name);
+    if (this.total > ZIP_MAX_TOTAL_BYTES) fail("total_too_large", name);
+  }
+}
+
+async function inflate(entry: Entry, data: Uint8Array, budget: Budget): Promise<Uint8Array> {
+  if (entry.method === 0) {
+    budget.take(entry.name, data.length, data.length);
+    return data;
+  }
+  if (typeof DecompressionStream === "undefined") fail("browser");
+  let stream: DecompressionStream;
+  try {
+    stream = new DecompressionStream("deflate-raw");
+  } catch {
+    fail("browser");
+  }
+  const writer = stream.writable.getWriter();
+  // Errors surface on the reader; the write side only needs to be fed and closed.
+  void writer.write(data as Uint8Array<ArrayBuffer>).catch(() => undefined);
+  void writer.close().catch(() => undefined);
+  const reader = stream.readable.getReader();
+  const chunks: Uint8Array[] = [];
+  let length = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      length += value.length;
+      budget.take(entry.name, length, value.length);
+      chunks.push(value);
+    }
+  } catch (err) {
+    void reader.cancel().catch(() => undefined);
+    if (err instanceof ScanReadError) throw err;
+    fail("corrupt", entry.name);
+  }
+  const out = new Uint8Array(length);
+  let o = 0;
+  for (const c of chunks) {
+    out.set(c, o);
+    o += c.length;
+  }
+  return out;
+}
+
+/** Every entry's bytes, by name: local headers checked, data inflated under the limits, CRC-32 compared. */
+export async function readEntries(bytes: Uint8Array): Promise<Map<string, Uint8Array>> {
+  const entries = listEntries(bytes);
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const budget = new Budget();
+  const out = new Map<string, Uint8Array>();
+  for (const entry of entries) {
+    const at = entry.localOffset;
+    if (at + 30 > bytes.length || view.getUint32(at, true) !== SIG_LOCAL) fail("corrupt", entry.name);
+    if (view.getUint16(at + 6, true) & 0x0001) fail("encrypted", entry.name);
+    const start = at + 30 + view.getUint16(at + 26, true) + view.getUint16(at + 28, true);
+    const end = start + entry.compressedSize;
+    if (end > bytes.length) fail("corrupt", entry.name);
+    const data = await inflate(entry, bytes.subarray(start, end), budget);
+    if (data.length !== entry.size || crc32(data) !== entry.crc) fail("corrupt", entry.name);
+    // Z3: no nested archives, whatever the entry is called.
+    if (data.length >= 4 && data[0] === 0x50 && data[1] === 0x4b && (data[2] === 0x03 || data[2] === 0x05) && (data[3] === 0x04 || data[3] === 0x06)) fail("nested", entry.name);
+    out.set(entry.name, data);
+  }
+  return out;
+}

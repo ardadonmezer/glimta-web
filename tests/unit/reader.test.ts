@@ -170,7 +170,8 @@ describe("bundles (section 7, D27)", () => {
   it("an object with a kind key is a bundle; other kinds and versions are refused by name", () => {
     expect(readDocument(bundle({})).kind).toBe("snapshot");
     expect(failure(JSON.stringify({ kind: "walktest", bundle_version: 1 }))).toEqual({ code: "bundle_kind", found: '"walktest"' });
-    expect(failure(bundle({}, { bundle_version: 2 }))).toEqual({ code: "bundle_version", found: "2" });
+    expect(failure(bundle({}, { bundle_version: 2 }))).toEqual({ code: "bundle_version", found: "2", version: 2 });
+    expect(failure(bundle({}, { bundle_version: "1" }))).toEqual({ code: "bundle_version", found: '"1"' });
   });
 
   it("checks the required meta fields", () => {

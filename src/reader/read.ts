@@ -23,6 +23,7 @@ import {
   coded,
   type Coded,
 } from "./enums";
+import { MANIFEST, isZip, readEntries } from "./zip";
 import { ScanReadError, type BundleScan, type Field, type NetworkRecord, type ReadError, type ScanDocument, type ScanRecord, type SnapshotBundle } from "./types";
 
 /** The schema version this reader is written against. */
@@ -86,7 +87,7 @@ const NET_OPTIONAL: Record<string, (v: unknown) => boolean> = {
   encrypted: orNull(isBool),
   security: orNull(isStr),
   generation: orNull(isInt),
-  generation_basis: orNull(isBasis),
+  generation_basis: (v) => v === null || isBasis(v),
   associated: isBool,
   vendor: orNull(isStr),
   vendor_basis: isStr,
@@ -314,12 +315,22 @@ export function readScan(text: string): ScanRecord {
 const BUNDLE_KNOWN = new Set(["kind", "bundle_version", "source_platform", "meta", "scans"]);
 const isPlace = (v: unknown): v is { id: string; name: string } => isObj(v) && isStr(v["id"]) && isStr(v["name"]);
 
-/** Section 7: a snapshot bundle. One invalid scan is marked, not fatal (D27). */
-export function readBundleData(data: Raw): SnapshotBundle {
+/** Section 7's two gates: the kind, and the bundle version ("made by a newer Glimta" above ours). */
+export function checkBundleGate(data: Raw): void {
   const kind = data["kind"];
   if (kind !== "snapshot") throw new ScanReadError({ code: "bundle_kind", found: show(kind) });
   const version = data["bundle_version"];
-  if (version !== BUNDLE_VERSION) throw new ScanReadError({ code: "bundle_version", found: show(version) });
+  if (version !== BUNDLE_VERSION) {
+    throw new ScanReadError({ code: "bundle_version", found: show(version), ...(isInt(version) && version > BUNDLE_VERSION ? { version } : {}) });
+  }
+}
+
+/** A scan entry that could not be parsed as JSON (a zip entry); read as an invalid scan, not fatal. */
+export const NOT_JSON: unique symbol = Symbol("not-json");
+
+/** Section 7: a snapshot bundle. One invalid scan is marked, not fatal (D27). */
+export function readBundleData(data: Raw): SnapshotBundle {
+  checkBundleGate(data);
 
   const problems: string[] = [];
   const meta = data["meta"];
@@ -342,8 +353,9 @@ export function readBundleData(data: Raw): SnapshotBundle {
   if (problems.length) throw new ScanReadError({ code: "bundle_invalid", problems });
 
   const warmupScans = m["warmup_scans"] as number;
-  const scans: BundleScan[] = (data["scans"] as unknown[]).map((raw, index) => {
+  const scans: BundleScan[] = (data["scans"] as unknown[]).map((raw, index): BundleScan => {
     const warmup = index < warmupScans;
+    if (raw === NOT_JSON) return { index, ok: false, error: { code: "not_json" }, warmup, scannedAt: undefined, networkCount: undefined };
     try {
       return { index, ok: true, record: readScanData(raw), warmup };
     } catch (err) {
@@ -383,6 +395,54 @@ export function readBundleData(data: Raw): SnapshotBundle {
 function describe(error: ReadError): string {
   if (error.problems?.length) return error.problems.join("; ");
   return error.version !== undefined ? `${error.code} (${error.version})` : error.code;
+}
+
+/** Bytes -> a scan record or a snapshot bundle, a zip told by its signature (addendum Z2). */
+export async function readDocumentBytes(bytes: Uint8Array): Promise<ScanDocument> {
+  if (isZip(bytes)) return { kind: "snapshot", bundle: await readZipBundle(bytes) };
+  return readDocument(new TextDecoder("utf-8").decode(bytes));
+}
+
+/** Section 7a: the manifest is the section 7 object with `scan_files` instead of `scans`. */
+export async function readZipBundle(bytes: Uint8Array): Promise<SnapshotBundle> {
+  const entries = await readEntries(bytes);
+  const manifestBytes = entries.get(MANIFEST);
+  if (!manifestBytes) throw new ScanReadError({ code: "zip", reason: "manifest_missing" });
+  let manifest: unknown;
+  try {
+    manifest = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(manifestBytes));
+  } catch {
+    throw new ScanReadError({ code: "zip", reason: "manifest_invalid", problems: ["manifest.json is not JSON"] });
+  }
+  if (!isObj(manifest)) throw new ScanReadError({ code: "zip", reason: "manifest_invalid", problems: ["manifest.json is not an object"] });
+  checkBundleGate(manifest);
+  const files = manifest["scan_files"];
+  const problems: string[] = [];
+  if ("scans" in manifest) problems.push("manifest.json carries scans; a zip lists scan_files instead");
+  if (!isStrList(files)) problems.push(`scan_files is not a list of entry names: ${show(files)}`);
+  else {
+    if (new Set(files).size !== files.length) problems.push("scan_files names an entry twice");
+    if (files.includes(MANIFEST)) problems.push("scan_files names manifest.json");
+  }
+  if (problems.length) throw new ScanReadError({ code: "zip", reason: "manifest_invalid", problems });
+  const listed = files as string[];
+  for (const name of entries.keys()) if (name !== MANIFEST && !listed.includes(name)) throw new ScanReadError({ code: "zip", reason: "unlisted", found: name });
+  for (const name of listed) if (!entries.has(name)) throw new ScanReadError({ code: "zip", reason: "missing_entry", found: name });
+  const scans = listed.map((name) => {
+    try {
+      return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(entries.get(name)!)) as unknown;
+    } catch {
+      return NOT_JSON;
+    }
+  });
+  const { scan_files: _files, ...rest } = manifest;
+  try {
+    return readBundleData({ ...rest, scans });
+  } catch (err) {
+    // The manifest's own section 7 fields: a problem there is a bad manifest.
+    if (err instanceof ScanReadError && err.error.code === "bundle_invalid") throw new ScanReadError({ code: "zip", reason: "manifest_invalid", problems: err.error.problems ?? [] });
+    throw err;
+  }
 }
 
 /** Text -> a scan record or a snapshot bundle. An object with a `kind` key is a bundle (D27). */

@@ -125,13 +125,16 @@ export type ReadErrorCode =
   | "bundle_kind"
   | "bundle_version"
   | "bundle_invalid"
-  | "bundle_no_valid_scan";
+  | "bundle_no_valid_scan"
+  | "zip";
 
 export interface ReadError {
   code: ReadErrorCode;
   version?: number;
-  /** For bundle_kind / bundle_version: the value the file carries, as text. */
+  /** For bundle_kind / bundle_version: the value the file carries, as text; for zip: the entry concerned. */
   found?: string;
+  /** For zip: which rule refused it (reader/zip.ts ZipReason). */
+  reason?: string;
   problems?: string[];
 }
 

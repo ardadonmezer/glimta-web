@@ -25,8 +25,14 @@ export interface NetworkSeries {
 export interface NetworkStats {
   bssid: string;
   first: NetworkRecord;
-  /** Non-warm-up valid scans that returned this BSS. */
-  seen: number;
+  /** Non-warm-up valid scans that returned this BSS (cache repeats included). */
+  returned: number;
+  /**
+   * Presence (section 6; addendum R2): non-warm-up scans with a fresh sample
+   * of this BSS. A BSS missing from a scan is never "gone"; a repeat is not
+   * a sample.
+   */
+  freshScans: number;
   /** Fresh samples with a signal, outside warm-up. */
   fresh: number[];
   /** Samples outside warm-up whose freshness could not be decided. */
@@ -107,7 +113,8 @@ export function summarise(bundle: SnapshotBundle): SnapshotSummary {
     return {
       bssid: s.bssid,
       first: s.first,
-      seen: counting.length,
+      returned: counting.length,
+      freshScans: counting.filter((x) => x.freshness === "fresh").length,
       fresh,
       undecided: counting.filter((x) => x.freshness === "undecided").length,
       min: fresh.length ? Math.min(...fresh) : undefined,
