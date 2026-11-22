@@ -6,7 +6,7 @@ export function fromFile(file: File, origin = "local"): OpenedFile {
     name: file.name,
     size: file.size,
     origin,
-    text: () => file.text(),
+    bytes: async () => new Uint8Array(await file.arrayBuffer()),
   };
 }
 
@@ -28,7 +28,7 @@ export function fileInput(onFile?: (file: OpenedFile) => void): HTMLInputElement
     const picker = document.createElement("input");
     picker.type = "file";
     picker.id = "file-input";
-    picker.accept = ".json,application/json";
+    picker.accept = ".json,.zip,application/json,application/zip";
     picker.className = "visually-hidden";
     picker.tabIndex = -1;
     picker.setAttribute("aria-hidden", "true");

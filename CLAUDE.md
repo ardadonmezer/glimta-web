@@ -32,12 +32,15 @@ file is read in the browser and never sent to a server.
 
 ## Repository map
 
-- `schema/` - the vendored export schema contract and OUI table, with
-  provenance (`PROVENANCE.md`). Read-only copies; update by re-vendoring.
+- `schema/` - the shared contract, the design tokens and the OUI table, byte
+  copies pinned by sha256 in `PROVENANCE.md` (checked in CI). Update by
+  re-vendoring a newly announced revision, never by editing.
 - `src/` - the application. `reader/` parses and validates scan files,
   `vendor/` looks up manufacturers, `sources/` are the file sources behind
   the `FileSource` interface, `ui/` renders, `i18n/` holds every string.
-- `fixtures/` - synthetic scan files the tests open.
+- `fixtures/` - synthetic scan files the tests open; `fixtures/handoff/` the
+  Linux and Android sample files (sha256-checked). Zip fixtures are built by
+  `scripts/make-zip-fixtures.mjs`.
 - `tests/unit/` (Vitest) and `tests/e2e/` (Playwright).
 - `public/` - static files copied as-is, including `_headers` (CSP) and the
   sponsor images. `sponsors.json` and `site.json` at the root are bundled

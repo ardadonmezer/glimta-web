@@ -1,0 +1,42 @@
+/* The 404 page (docs/DECISIONS.md, D40): the viewer's tokens, no script, no inline style. */
+:root {
+  color-scheme: dark;
+  --bg: #101216;
+  --panel: #171a20;
+  --line: #262b33;
+  --text: #d8dee9;
+  --dim: #8b949e;
+  --accent: #6fb3d2;
+}
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+.nf {
+  max-width: 30rem;
+  margin: 18vh auto 0;
+  padding: 2rem 1rem;
+  text-align: center;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.nf img {
+  height: 40px;
+  width: auto;
+}
+.nf p {
+  margin: 1rem 0 0;
+  color: var(--dim);
+}
+a {
+  color: var(--accent);
+}
+a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

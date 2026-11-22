@@ -1,32 +1,49 @@
-/** The vendor cell's words, shared by the table and the chart tooltip. */
+/** The vendor cell's words, shared by the table and the chart tooltip (contract 5.5; D24, D25). */
 import { t } from "../i18n";
-import type { NetworkRecord } from "../reader/types";
-import { resolveVendor } from "../vendor/resolve";
+import type { VendorView } from "../vendor/resolve";
+import { DASH, missingText } from "./format";
 
 export interface VendorWords {
-  /** Name and qualifier together, for one-line places (tooltip). */
+  /** The name, or the word / dash for none. */
   text: string;
-  /** The name alone. */
-  name: string;
-  /** "inferred" or "*", shown as its own chip beside the name; undefined when there is none. */
-  qualifier: string | undefined;
+  /** Whether `text` is a name. */
+  named: boolean;
+  /** Chips beside the name: "from address", "inferred". */
+  qualifiers: string[];
   title: string | undefined;
-  /** The viewer looked it up (not in the file). */
-  lookedUp: boolean;
+  /** The viewer derived it (the file carried no vendor). */
+  derived: boolean;
 }
 
-export function vendorWords(n: NetworkRecord): VendorWords {
-  const vendor = resolveVendor(n);
-  switch (vendor.kind) {
-    case "name": {
-      if (!vendor.fromFile) return { text: `${vendor.name} *`, name: vendor.name, qualifier: "*", title: t("vendor.basis.viewer"), lookedUp: true };
-      if (!vendor.basis.recognised) return { text: vendor.name, name: vendor.name, qualifier: undefined, title: t("value.unknown_source"), lookedUp: false };
-      if (vendor.basis.code === "inferred-from-bssid") return { text: `${vendor.name} (${t("vendor.inferred")})`, name: vendor.name, qualifier: t("vendor.inferred"), title: t("vendor.basis.inferred"), lookedUp: false };
-      return { text: vendor.name, name: vendor.name, qualifier: undefined, title: t("vendor.basis.oui"), lookedUp: false };
+export function vendorWords(view: VendorView): VendorWords {
+  switch (view.kind) {
+    case "file": {
+      const basis = view.basis;
+      if (basis && !basis.recognised) return { text: view.name, named: true, qualifiers: [], title: t("vendor.basis_unknown_code", { code: basis.code }), derived: false };
+      if (basis?.code === "inferred-from-bssid") return { text: view.name, named: true, qualifiers: [t("vendor.inferred")], title: t("vendor.basis.inferred"), derived: false };
+      if (!basis) return { text: view.name, named: true, qualifiers: [], title: t("vendor.basis_not_recorded"), derived: false };
+      return { text: view.name, named: true, qualifiers: [], title: t("vendor.basis.oui"), derived: false };
     }
-    case "local":
-      return { text: t("vendor.local"), name: t("vendor.local"), qualifier: undefined, title: undefined, lookedUp: false };
-    case "unknown":
-      return { text: t("value.unknown"), name: t("value.unknown"), qualifier: undefined, title: undefined, lookedUp: false };
+    case "file_listed":
+      return { text: missingText(view.state), named: false, qualifiers: [], title: undefined, derived: false };
+    case "file_unread":
+      return { text: missingText("unread"), named: false, qualifiers: [], title: view.basis?.code === "unknown" ? t("vendor.basis.unknown") : undefined, derived: false };
+    case "derived":
+      return {
+        text: view.name,
+        named: true,
+        qualifiers: view.inferred ? [t("vendor.from_address"), t("vendor.inferred")] : [t("vendor.from_address")],
+        title: view.inferred ? t("vendor.derived_inferred") : t("vendor.derived"),
+        derived: true,
+      };
+    case "derived_none":
+      return { text: DASH, named: false, qualifiers: [], title: `${missingText("not_recorded")}; ${t(`vendor.none.${view.reason}`)}`, derived: true };
   }
+}
+
+/** One line for a tooltip. */
+export function vendorLine(view: VendorView): string {
+  const w = vendorWords(view);
+  if (!w.named) return w.derived ? t(`vendor.none.${(view as Extract<VendorView, { kind: "derived_none" }>).reason}`) : w.text;
+  return w.qualifiers.length ? `${w.text} (${w.qualifiers.join(", ")})` : w.text;
 }

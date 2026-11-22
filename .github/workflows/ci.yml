@@ -24,10 +24,12 @@ jobs:
       - run: npm ci
       - name: Dependency audit (fails on high or critical)
         run: npm audit --audit-level=high
+      - name: Vendored files match their recorded sha256 (schema/PROVENANCE.md)
+        run: npm run check:provenance
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-      - run: npx playwright install --with-deps chromium firefox
+      - run: npx playwright install --with-deps chromium firefox webkit
       - name: poppler for the PDF text and page checks
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils
       - run: npm run e2e
@@ -76,4 +78,5 @@ jobs:
           wranglerVersion: "4.149.0"
           command: deploy
       - name: Post-deploy check (headers and the deployed commit)
-        run: node scripts/check-deploy.mjs "${{ steps.deploy.outputs.deployment-url }}" "${{ github.sha }}"
+        # The public host (D34); the repository variable SITE_URL overrides it.
+        run: node scripts/check-deploy.mjs "${{ vars.SITE_URL || 'https://web.glimta.app' }}" "${{ github.sha }}"

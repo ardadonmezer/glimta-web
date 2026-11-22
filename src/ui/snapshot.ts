@@ -1,0 +1,275 @@
+/**
+ * The snapshot view (contract sections 6, 7; docs/DECISIONS.md, D27-D29):
+ * the header card, the scan list, the signal of every network over the
+ * scans, and the statistics table. Warm-up scans are drawn dimmed and left
+ * out of every number.
+ */
+import { t } from "../i18n";
+import type { Masker } from "../mask";
+import type { NetworkStats, SnapshotSummary } from "../reader/snapshot";
+import type { BundleScan, ScanRecord, SnapshotBundle } from "../reader/types";
+import { bandOf, CHAR_W, LABEL_H, PAD, tooltip, yRange, type ChartLayout } from "./charts";
+import { h, s } from "./dom";
+import { dbm, durationText, localTime, missingText, utcText } from "./format";
+import { bssidHue, hueColours, normalBssid } from "./hue";
+import { icon } from "./icons";
+import { nameNode, nameText } from "./names";
+
+export interface SnapshotOptions {
+  masker: Masker;
+  masked: boolean;
+  file: { name: string; size: number } | undefined;
+}
+
+/** A local time with UTC in its tooltip; a masked report shows the stamp as written (D16). */
+function timeValue(iso: string, masked: boolean): HTMLElement {
+  if (masked) return h("span", { class: "value mono" }, iso);
+  const when = localTime(iso);
+  return h("span", { class: "value mono", title: utcText(iso) }, when.local ?? iso);
+}
+
+/** D29: site, area or "No area", started / ended, duration, scan and warm-up counts. */
+export function snapshotHeader(bundle: SnapshotBundle, summary: SnapshotSummary, { masker, masked, file }: SnapshotOptions): HTMLElement {
+  const rows: Array<[Parameters<typeof icon>[0], string, HTMLElement]> = [];
+  if (file && !masked) rows.push(["file", t("header.file"), h("span", { class: "value mono" }, file.name)]);
+  rows.push(["tag", t("snapshot.site"), h("span", { class: "value" }, masker.area(bundle.site.name))]);
+  rows.push(["tag", t("snapshot.area"), bundle.area ? h("span", { class: "value" }, masker.area(bundle.area.name)) : h("span", { class: "value dim-name" }, t("snapshot.no_area"))]);
+  rows.push(["clock", t("snapshot.started"), timeValue(bundle.startedAt, masked)]);
+  rows.push(["clock", t("snapshot.ended"), timeValue(bundle.endedAt, masked)]);
+  const duration = durationText(bundle.startedAt, bundle.endedAt);
+  if (duration) rows.push(["clock", t("snapshot.duration"), h("span", { class: "value mono" }, duration)]);
+  rows.push(["hash", t("snapshot.scans"), h("span", { class: "value mono" }, String(bundle.scans.length))]);
+  rows.push(["layers", t("snapshot.warmup"), h("span", { class: "value mono" }, String(bundle.warmupScans))]);
+  if (summary.invalid) rows.push(["hash", t("snapshot.skipped"), h("span", { class: "value mono warn-text" }, String(summary.invalid))]);
+  if (bundle.sourcePlatform) rows.push(["chip", t("header.platform"), h("span", { class: "value mono" }, bundle.sourcePlatform.recognised ? bundle.sourcePlatform.code : t("value.unknown"))]);
+  const dl = h("dl", { class: "details-grid" });
+  for (const [ic, label, value] of rows) dl.append(h("dt", {}, icon(ic), h("span", {}, label)), h("dd", {}, value));
+  const card = h("section", { class: "card details snapshot-details", "aria-labelledby": "snapshot-heading" }, h("h2", { id: "snapshot-heading" }, t("snapshot.heading")), dl);
+  if (masked) card.append(h("p", { class: "masked-note" }, t("print.masked_note_snapshot")));
+  return card;
+}
+
+/** "Scan 3" with its time. */
+export function scanTitle(entry: BundleScan, total: number): string {
+  return t("snapshot.scan_n", { n: entry.index + 1, total });
+}
+
+function scanTime(entry: BundleScan): string | undefined {
+  const iso = entry.ok ? entry.record.scannedAt : entry.scannedAt;
+  return iso === undefined ? undefined : (localTime(iso).time ?? iso);
+}
+
+/** D29: every scan with its time and network count, tagged warm-up or invalid; a valid scan opens the single-scan view. */
+export function scanList(bundle: SnapshotBundle, selected: number | undefined, onOpen: (index: number) => void): HTMLElement {
+  const list = h("ol", { class: "scan-list" });
+  for (const entry of bundle.scans) {
+    const time = scanTime(entry);
+    const count = entry.ok ? entry.record.networks.length : entry.networkCount;
+    const meta = [time, count === undefined ? undefined : count === 1 ? t("snapshot.networks_one") : t("snapshot.networks", { count })].filter(Boolean).join(" · ");
+    const tags = [
+      entry.warmup ? h("span", { class: "chip chip-warmup" }, t("snapshot.tag_warmup")) : null,
+      entry.ok ? null : h("span", { class: "chip chip-invalid" }, t("snapshot.tag_invalid")),
+      selected === entry.index ? h("span", { class: "chip chip-selected" }, t("snapshot.tag_selected")) : null,
+    ];
+    if (entry.ok) {
+      const button = h("button", { type: "button", class: "scan-open", "data-scan": entry.index }, h("span", { class: "scan-title" }, scanTitle(entry, bundle.scans.length)), h("span", { class: "scan-meta mono" }, meta), ...tags);
+      button.addEventListener("click", () => onOpen(entry.index));
+      list.append(h("li", {}, button));
+    } else {
+      const reasons = entry.error.problems?.length ? entry.error.problems : [t(`error.${entry.error.code}`, { version: entry.error.version ?? "", minimum: 3, current: 3, mb: 25 })];
+      list.append(
+        h(
+          "li",
+          { class: "scan-invalid" },
+          h("div", { class: "scan-open disabled" }, h("span", { class: "scan-title" }, scanTitle(entry, bundle.scans.length)), h("span", { class: "scan-meta mono" }, meta), ...tags),
+          h("ul", { class: "problems" }, ...reasons.map((r) => h("li", {}, r))),
+        ),
+      );
+    }
+  }
+  return h("section", { class: "card scans-card no-print", "aria-labelledby": "scans-heading" }, h("h2", { id: "scans-heading" }, t("snapshot.scan_list")), list);
+}
+
+export interface SignalChartOptions {
+  layout: ChartLayout;
+  masker: Masker;
+  print: boolean;
+  onHighlight?: (bssid: string | undefined) => void;
+}
+
+/** D29: one SVG line chart of every network's signal over the scans; x is the scan's position in the file. */
+export function signalChart(bundle: SnapshotBundle, summary: SnapshotSummary, options: SignalChartOptions): { svg: SVGSVGElement; labelsOmitted: number } {
+  const { width: W, height: H } = options.layout;
+  const { masker, print } = options;
+  const total = bundle.scans.length;
+  const labelRoom = Math.min(150, Math.round(W * 0.28));
+  const px0 = PAD.left;
+  const px1 = W - PAD.right - labelRoom;
+  const py0 = PAD.top;
+  const base = H - PAD.bottom;
+  const x = (index: number): number => (total <= 1 ? (px0 + px1) / 2 : px0 + (index / (total - 1)) * (px1 - px0));
+  const signals = summary.series.flatMap((se) => se.samples.map((x) => x.signal).filter((v): v is number => v !== undefined));
+  const range = yRange(signals);
+  const y = (v: number): number => py0 + ((range.hi - v) / (range.hi - range.lo)) * (base - py0);
+
+  const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: "spectrum signal-chart", role: "group", "aria-label": t("snapshot.chart_title") });
+  const grid = s("g", { class: "grid" });
+  // Warm-up scans: a dimmed band, labelled (D29).
+  const warm = bundle.scans.filter((e) => e.warmup);
+  if (warm.length) {
+    const half = total <= 1 ? 20 : (px1 - px0) / (total - 1) / 2;
+    const x0 = Math.max(px0 - 8, x(warm[0]!.index) - half);
+    const x1 = x(warm[warm.length - 1]!.index) + half;
+    grid.append(s("rect", { x: x0, y: py0, width: Math.max(4, x1 - x0), height: base - py0, class: "warmup-band" }));
+    grid.append(s("text", { x: (x0 + x1) / 2, y: py0 + 12, "text-anchor": "middle", class: "axis-label warmup-label" }, t("snapshot.tag_warmup")));
+  }
+  for (let v = range.lo; v <= range.hi; v += range.step) {
+    grid.append(s("line", { x1: px0, y1: y(v), x2: px1, y2: y(v), class: v === range.lo ? "axis" : "gridline" }));
+    grid.append(s("text", { x: px0 - 8, y: y(v) + 4, "text-anchor": "end", class: "tick tick-y" }, String(v)));
+  }
+  grid.append(s("text", { x: px0 - 8, y: py0 - 8, "text-anchor": "end", class: "axis-label" }, "dBm"));
+  grid.append(s("line", { x1: px0, y1: py0, x2: px0, y2: base, class: "axis" }));
+  const step = Math.max(1, Math.ceil(total / Math.max(1, Math.floor((px1 - px0) / 44))));
+  for (const entry of bundle.scans) {
+    const tx = x(entry.index);
+    grid.append(s("line", { x1: tx, y1: base, x2: tx, y2: base + 5, class: "axis" }));
+    if (entry.index % step === 0 || entry.index === total - 1) {
+      grid.append(s("text", { x: tx, y: base + 18, "text-anchor": "middle", class: "tick tick-ch" }, String(entry.index + 1)));
+      if (!entry.ok) grid.append(s("text", { x: tx, y: base + 32, "text-anchor": "middle", class: "tick tick-mhz" }, t("snapshot.tick_invalid")));
+    }
+  }
+  grid.append(s("text", { x: px0 - 8, y: base + 18, "text-anchor": "end", class: "axis-label" }, t("snapshot.axis_scan")));
+  svg.append(grid);
+
+  const lines = s("g", { class: "networks" });
+  const labels = s("g", { class: "labels" });
+  const tip = tooltip();
+  const ends: Array<{ y: number; name: string; bssid: string }> = [];
+  const statsBy = new Map(summary.stats.map((st) => [st.bssid, st]));
+  for (const series of summary.series) {
+    const hue = bssidHue(normalBssid(series.bssid));
+    const colour = hueColours.bellStroke(hue, print);
+    const name = nameText(series.first, masker);
+    const st = statsBy.get(series.bssid)!;
+    const lineText = [name, masker.ap(series.bssid), presenceText(st, summary.counted), rangeText(st)];
+    const group = s("g", { class: "net-group series", "data-bssid": series.bssid, tabindex: 0, role: "img", "aria-label": lineText.join(", ") });
+    // Lines join consecutive scans in which the BSS has a signal; a gap stays a gap.
+    let run: string[] = [];
+    let prevIndex = -2;
+    const flush = (): void => {
+      if (run.length > 1) group.append(s("polyline", { points: run.join(" "), class: "net series-line", stroke: colour, fill: "none" }));
+      run = [];
+    };
+    for (const sample of series.samples) {
+      if (sample.signal === undefined) {
+        flush();
+        prevIndex = -2;
+        continue;
+      }
+      if (sample.scanIndex !== prevIndex + 1) flush();
+      run.push(`${x(sample.scanIndex).toFixed(1)},${y(sample.signal).toFixed(1)}`);
+      prevIndex = sample.scanIndex;
+    }
+    flush();
+    for (const sample of series.samples) {
+      if (sample.signal === undefined) continue;
+      // Fresh samples filled, cache repeats as rings (section 6); warm-up dimmed.
+      const cls = `point point-${sample.freshness}${sample.warmup ? " point-warmup" : ""}`;
+      group.append(s("circle", { cx: x(sample.scanIndex), cy: y(sample.signal), r: 3.2, class: cls, stroke: colour, ...(sample.freshness === "fresh" ? { fill: colour } : {}) }));
+    }
+    group.append(s("title", {}, lineText.join(", ")));
+    const last = [...series.samples].reverse().find((x) => x.signal !== undefined);
+    const anchorY = last ? y(last.signal!) : base;
+    const show = (): void => {
+      tip.show(lineText, last ? x(last.scanIndex) : px0, anchorY, W, H);
+      group.classList.add("hl");
+      options.onHighlight?.(series.bssid);
+    };
+    const hide = (): void => {
+      tip.hide();
+      group.classList.remove("hl");
+      options.onHighlight?.(undefined);
+    };
+    group.addEventListener("mouseenter", show);
+    group.addEventListener("mouseleave", hide);
+    group.addEventListener("focus", show);
+    group.addEventListener("blur", hide);
+    lines.append(group);
+    if (last) ends.push({ y: anchorY, name, bssid: series.bssid });
+  }
+  // End labels in the right gutter, nudged down to avoid each other; those that do not fit are left to the table.
+  let labelsOmitted = 0;
+  let floor = py0;
+  for (const end of ends.sort((a, b) => a.y - b.y)) {
+    const ly = Math.max(end.y + 4, floor + LABEL_H);
+    const text = end.name.length * CHAR_W > labelRoom - 10 ? end.name.slice(0, Math.max(3, Math.floor((labelRoom - 10) / CHAR_W) - 1)) + "…" : end.name;
+    if (ly > base + 4) {
+      labelsOmitted += 1;
+      continue;
+    }
+    floor = ly;
+    labels.append(s("text", { x: px1 + 10, y: ly, class: "net-label", "data-bssid": end.bssid }, text));
+  }
+  svg.append(lines, labels, tip.group);
+  return { svg, labelsOmitted };
+}
+
+/** Section 6 presence: fresh in x of N scans (addendum R2). */
+export function presenceText(st: NetworkStats, counted: number): string {
+  return t("snapshot.presence", { x: st.freshScans, n: counted });
+}
+
+/** min / mean / max over fresh samples (section 6); one value is one value; none is a sentence (section 6). */
+export function rangeText(st: NetworkStats): string {
+  if (st.fresh.length === 0) return t("snapshot.no_fresh_signal");
+  if (st.fresh.length === 1) return t("snapshot.one_value", { value: dbm(st.fresh[0]!) });
+  return t("snapshot.range", { min: dbm(st.min!), mean: dbm(st.mean!), max: dbm(st.max!) });
+}
+
+/** D29/D37: per network, presence and min / mean / max. */
+export function statsTable(summary: SnapshotSummary, masker: Masker, print: boolean): HTMLElement {
+  const head = h("tr", {}, ...["network", "bssid", "band", "channel", "presence", "min", "mean", "max"].map((c) => h("th", { scope: "col", class: `col-${c}${["min", "mean", "max"].includes(c) ? " num" : ""}` }, t(`snapshot.col_${c}`))));
+  const rows = [...summary.stats]
+    .sort((a, b) => (b.mean ?? -Infinity) - (a.mean ?? -Infinity))
+    .map((st) => {
+      const n = st.first;
+      const hue = bssidHue(normalBssid(st.bssid));
+      const dot = s("svg", { viewBox: "0 0 10 10", width: 10, height: 10, class: "hue-dot", "aria-hidden": "true", focusable: "false" });
+      dot.append(s("circle", { cx: 5, cy: 5, r: 4, fill: hueColours.swatch(hue, print) }));
+      const cells: HTMLTableCellElement[] = [
+        h("td", { class: "col-network wrap" }, dot, nameNode(n, masker)),
+        h("td", { class: "col-bssid mono" }, masker.ap(st.bssid)),
+        h("td", { class: "col-band" }, bandOf(n) ? t("unit.ghz_band", { band: bandOf(n)! }) : n.band.kind === "value" ? t("value.unknown") : missingText(n.band.kind)),
+        h("td", { class: "col-channel num" }, n.channel.kind === "value" ? String(n.channel.value) : missingText(n.channel.kind)),
+        h("td", { class: "col-presence", title: st.undecided ? t("snapshot.undecided", { count: st.undecided }) : undefined }, presenceText(st, summary.counted), st.undecided ? h("span", { class: "secondary" }, t("snapshot.undecided", { count: st.undecided })) : null),
+      ];
+      if (st.fresh.length >= 2) cells.push(h("td", { class: "num mono" }, dbm(st.min!)), h("td", { class: "num mono" }, dbm(st.mean!)), h("td", { class: "num mono" }, dbm(st.max!)));
+      else cells.push(h("td", { class: "stat-merged", colspan: 3 }, rangeText(st)));
+      return h("tr", { "data-bssid": st.bssid }, ...cells);
+    });
+  const table = h("table", { class: "networks stats" }, h("caption", { class: "visually-hidden" }, t("snapshot.stats_caption", { count: summary.stats.length, n: summary.counted })), h("thead", {}, head), h("tbody", {}, ...rows));
+  return h("div", { class: "table-wrap", tabindex: "0", role: "region", "aria-labelledby": "stats-heading" }, table);
+}
+
+/** The notes of a snapshot: warm-up excluded, invalid scans, order, freshness (D27-D29). */
+export function snapshotNoteItems(bundle: SnapshotBundle, summary: SnapshotSummary): string[] {
+  const items: string[] = [t("snapshot.note_freshness")];
+  items.push(bundle.warmupScans ? t("snapshot.note_warmup", { count: summary.warmup }) : t("snapshot.note_no_warmup"));
+  if (summary.warmupExceeds) items.push(t("snapshot.note_warmup_exceeds", { warmup: bundle.warmupScans, scans: bundle.scans.length }));
+  if (summary.invalid) items.push(t("snapshot.note_invalid", { count: summary.invalid }));
+  if (summary.outOfOrder.length) items.push(t("snapshot.note_order", { scans: summary.outOfOrder.map((i) => i + 1).join(", ") }));
+  if (summary.stats.some((st) => st.undecided)) items.push(t("snapshot.note_undecided"));
+  if (bundle.unknownKeys.length) items.push(t("notes.unknown_keys", { keys: bundle.unknownKeys.join(", ") }));
+  return items;
+}
+
+/** The record of a selected scan, if it is valid. */
+export function scanRecord(bundle: SnapshotBundle, index: number | undefined): ScanRecord | undefined {
+  const entry = index === undefined ? undefined : bundle.scans[index];
+  return entry?.ok ? entry.record : undefined;
+}
+
+/** The scan a snapshot PDF reports by default: the first valid scan outside warm-up, else the first valid one. */
+export function defaultScan(bundle: SnapshotBundle): number {
+  return (bundle.scans.find((e) => e.ok && !e.warmup) ?? bundle.scans.find((e) => e.ok))!.index;
+}

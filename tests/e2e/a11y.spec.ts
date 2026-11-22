@@ -31,3 +31,13 @@ test("the error view passes axe", async ({ page }) => {
   const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
   expect(results.violations).toEqual([]);
 });
+
+test("the snapshot overview and a snapshot scan pass axe", async ({ page }) => {
+  await loadPage(page);
+  await openFixture(page, "handoff/linux/contract-snapshot.json");
+  await expect(page.locator("svg.signal-chart")).toBeVisible();
+  expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze()).violations).toEqual([]);
+  await page.locator('button.scan-open[data-scan="1"]').click();
+  await expect(page.locator("#scan-heading")).toBeVisible();
+  expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze()).violations).toEqual([]);
+});

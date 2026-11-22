@@ -1,22 +1,21 @@
-/** The network table (docs/DECISIONS.md, D19). Every cell is text; see dom.ts. */
+/** The network table (docs/DECISIONS.md, D19, D25). Every cell is text; see dom.ts. */
 import { t } from "../i18n";
 import type { Masker } from "../mask";
 import type { Coded } from "../reader/enums";
+import { nullLabelReason } from "../reader/security";
 import type { Field, NetworkRecord } from "../reader/types";
-import { bandOf, nameOf } from "./charts";
+import type { VendorView } from "../vendor/resolve";
+import { bandOf } from "./charts";
 import { h, s } from "./dom";
-import { codeText, dbm, fieldText, generationText, mhz, missingText, signalClass, utilisationPercent, yesNo } from "./format";
-import { resolveVendor } from "../vendor/resolve";
+import { codeText, fieldText, generationText, mhz, missingCell, missingText, signalClass, suiteText, utilisationPercent, dbm, barsText } from "./format";
+import { hueColours } from "./hue";
+import { nameIsDash, nameNode } from "./names";
 import { vendorWords } from "./vendor";
 
 export type SortKey = "signal" | "ssid" | "channel" | "bssid";
 export const SORT_KEYS: SortKey[] = ["signal", "ssid", "channel", "bssid"];
 
 const num = (f: Field<number>): number | undefined => (f.kind === "value" ? f.value : undefined);
-
-/** A coded field as text, or the word for its missing state. */
-const codeOrMissing = (f: Field<Coded>): string => (f.kind === "value" ? codeText(f.value) : missingText(f.kind));
-const listOrMissing = (f: Field<string[]>): string => (f.kind === "value" ? f.value.join(", ") : missingText(f.kind));
 
 /** Unknown values sort last whichever key is chosen. */
 export function sortNetworks(networks: NetworkRecord[], key: SortKey): NetworkRecord[] {
@@ -46,39 +45,58 @@ export function sortNetworks(networks: NetworkRecord[], key: SortKey): NetworkRe
   }
 }
 
-export type ColumnKey = "ssid" | "bssid" | "vendor" | "band" | "channel" | "width" | "signal" | "security" | "mfp" | "generation" | "stations" | "utilisation" | "features";
-export const COLUMNS: ColumnKey[] = ["ssid", "bssid", "vendor", "band", "channel", "width", "signal", "security", "mfp", "generation", "stations", "utilisation", "features"];
+export type ColumnKey = "ssid" | "bssid" | "vendor" | "band" | "channel" | "width" | "signal" | "security" | "mfp" | "generation" | "stations" | "utilisation" | "features" | "mld";
+export const COLUMNS: ColumnKey[] = ["ssid", "bssid", "vendor", "band", "channel", "width", "signal", "security", "mfp", "generation", "stations", "utilisation", "features", "mld"];
 
 const hasValue = (f: Field<unknown>): boolean => f.kind === "value";
 
 /** Whether at least one row has something to show in the column (D19). */
-const COLUMN_HAS_DATA: Record<ColumnKey, (n: NetworkRecord) => boolean> = {
-  ssid: () => true,
-  bssid: () => true,
-  vendor: (n) => resolveVendor(n).kind !== "unknown",
-  band: (n) => hasValue(n.band) || hasValue(n.freqMhz),
-  channel: (n) => hasValue(n.channel),
-  width: (n) => hasValue(n.widthMhz),
-  signal: (n) => hasValue(n.signalDbm),
-  security: (n) => hasValue(n.security) || (n.encrypted.kind === "value" && n.encrypted.value),
-  mfp: (n) => hasValue(n.mfp),
-  generation: (n) => hasValue(n.generation),
-  stations: (n) => hasValue(n.stationCount),
-  utilisation: (n) => hasValue(n.channelUtilisation),
-  features: (n) => hasValue(n.wps) || hasValue(n.rmNeighborReport) || hasValue(n.bssTransition) || hasValue(n.ft),
-};
+function columnHasData(key: ColumnKey, n: NetworkRecord, vendors: Map<NetworkRecord, VendorView>): boolean {
+  switch (key) {
+    case "ssid":
+    case "bssid":
+      return true;
+    case "vendor": {
+      const v = vendors.get(n);
+      return v?.kind === "file" || v?.kind === "derived";
+    }
+    case "band":
+      return hasValue(n.band) || hasValue(n.freqMhz);
+    case "channel":
+      return hasValue(n.channel);
+    case "width":
+      return hasValue(n.widthMhz);
+    case "signal":
+      return hasValue(n.signalDbm);
+    case "security":
+      return hasValue(n.security) || (n.encrypted.kind === "value" && n.encrypted.value);
+    case "mfp":
+      return hasValue(n.mfp);
+    case "generation":
+      return hasValue(n.generation);
+    case "stations":
+      return hasValue(n.stationCount);
+    case "utilisation":
+      return hasValue(n.channelUtilisation);
+    case "features":
+      return hasValue(n.wps) || hasValue(n.rmNeighborReport) || hasValue(n.bssTransition) || hasValue(n.ft);
+    case "mld":
+      return hasValue(n.mldAddress) || hasValue(n.mloLinkId);
+  }
+}
 
 export interface ColumnPlan {
   shown: ColumnKey[];
   hidden: ColumnKey[];
 }
 
-/** Columns with a value in at least one row stay; the rest are named in the notes. */
-export function planColumns(networks: NetworkRecord[]): ColumnPlan {
+/** Columns with a value in at least one row stay; the rest are named in the notes. A masked report drops the vendor (D30). */
+export function planColumns(networks: NetworkRecord[], vendors: Map<NetworkRecord, VendorView>, masked = false): ColumnPlan {
   const shown: ColumnKey[] = [];
   const hidden: ColumnKey[] = [];
   for (const key of COLUMNS) {
-    if (!networks.length || networks.some((n) => COLUMN_HAS_DATA[key](n))) shown.push(key);
+    if (masked && key === "vendor") continue;
+    if (!networks.length || networks.some((n) => columnHasData(key, n, vendors))) shown.push(key);
     else hidden.push(key);
   }
   return { shown, hidden };
@@ -88,98 +106,147 @@ export const columnTitle = (key: ColumnKey): string => t(`table.${key}`);
 
 export interface TableOptions {
   masker: Masker;
-  /** Collects the BSSIDs whose vendor the viewer looked up, for the notes. */
-  lookedUp?: Set<string>;
+  vendors: Map<NetworkRecord, VendorView>;
+  /** The colour each BSSID was drawn in, for the table dot. */
+  hues: Map<string, number>;
   columns: ColumnKey[];
   /** The count before the band filter, for the caption. */
   total?: number;
+  print: boolean;
+  linux010: boolean;
 }
 
 const NUMERIC = new Set<ColumnKey>(["channel", "width", "stations", "utilisation"]);
 
-export function networkTable(networks: NetworkRecord[], options: TableOptions): HTMLTableElement {
+export interface TableResult {
+  table: HTMLTableElement;
+  /** Whether any cell shows the em dash for "not recorded" (the legend is shown then). */
+  dashes: boolean;
+}
+
+export function networkTable(networks: NetworkRecord[], options: TableOptions): TableResult {
   const head = h("tr", {}, ...options.columns.map((c) => h("th", { scope: "col", class: `col-${c}${NUMERIC.has(c) ? " num" : ""}` }, columnTitle(c))));
-  const body = h("tbody", {}, ...networks.map((n) => row(n, options)));
+  const state = { dashes: false };
+  const body = h("tbody", {}, ...networks.map((n) => row(n, options, state)));
   const total = options.total ?? networks.length;
   const caption = total === networks.length ? t("table.caption", { count: networks.length }) : t("table.caption_filtered", { shown: networks.length, count: total });
-  return h("table", { class: "networks" }, h("caption", { class: "visually-hidden" }, caption), h("thead", {}, head), body);
+  return { table: h("table", { class: "networks" }, h("caption", { class: "visually-hidden" }, caption), h("thead", {}, head), body), dashes: state.dashes };
 }
 
-function cell(text: string, attrs?: Record<string, string | undefined>): HTMLTableCellElement {
-  return h("td", attrs, text);
+function chip(text: string, cls: string, title?: string): HTMLElement {
+  return h("span", { class: `chip ${cls}`, title }, text);
 }
 
-function chip(text: string, cls: string): HTMLElement {
-  return h("span", { class: `chip ${cls}` }, text);
-}
-
-/** A small decorative bar beside the number; the number and the word carry the meaning. */
-function signalBar(value: number, cls: string): SVGSVGElement {
-  const fraction = Math.max(0.06, Math.min(1, (value + 95) / 65));
-  const svg = s("svg", { viewBox: "0 0 48 6", width: 48, height: 6, class: `sig-bar sig-${cls}`, "aria-hidden": "true", focusable: "false" });
-  svg.append(s("rect", { x: 0, y: 0, width: 48, height: 6, rx: 3, class: "sig-track" }), s("rect", { x: 0, y: 0, width: (48 * fraction).toFixed(1), height: 6, rx: 3, class: "sig-fill" }));
+/** Four bars, `bars` of them filled in the class tone (tokens `signal.shared_class`); the count is the second cue. */
+export function signalBars(value: number): SVGSVGElement {
+  const c = signalClass(value);
+  const svg = s("svg", { viewBox: "0 0 19 12", width: 19, height: 12, class: `sig-bars sig-${c.tone}`, role: "img", "aria-label": barsText(c), focusable: "false" });
+  for (let i = 0; i < 4; i++) svg.append(s("rect", { x: i * 5, y: 9 - i * 3, width: 3.5, height: 3 + i * 3, rx: 0.5, class: i < c.bars ? "bar-on" : "bar-off" }));
+  svg.append(s("title", {}, barsText(c)));
   return svg;
 }
 
-function row(n: NetworkRecord, { masker, lookedUp, columns }: TableOptions): HTMLTableRowElement {
+function row(n: NetworkRecord, options: TableOptions, state: { dashes: boolean }): HTMLTableRowElement {
+  const { masker, columns } = options;
   const cells: Partial<Record<ColumnKey, HTMLTableCellElement>> = {};
+  /** A cell for a missing value: the word, or the em dash for not recorded (D25). */
+  const missing = (kind: Exclude<Field<unknown>["kind"], "value">, cls: string): HTMLTableCellElement => {
+    const m = missingCell(kind);
+    if (kind === "not_recorded") state.dashes = true;
+    return h("td", { class: `${cls} missing`, title: m.title }, m.text);
+  };
+  const valueCell = <T>(f: Field<T>, cls: string, format: (v: T) => string, title?: string): HTMLTableCellElement =>
+    f.kind === "value" ? h("td", { class: cls, title }, format(f.value)) : missing(f.kind, cls);
 
-  const name = nameOf(n, masker);
-  const ssidCell = h("td", { class: n.hidden ? "col-ssid hidden-ssid wrap" : "col-ssid wrap" }, h("span", { class: "net-name" }, name));
+  // The table dot: the hue the network was drawn in (decorative; the name is the cue).
+  const hue = options.hues.get(n.bssid);
+  const dot =
+    hue === undefined
+      ? null
+      : (() => {
+          const svg = s("svg", { viewBox: "0 0 10 10", width: 10, height: 10, class: "hue-dot", "aria-hidden": "true", focusable: "false" });
+          svg.append(s("circle", { cx: 5, cy: 5, r: 4, fill: hueColours.swatch(hue, options.print) }));
+          return svg;
+        })();
+  const ssidCell = h("td", { class: "col-ssid wrap" }, dot, nameNode(n, masker, options.linux010));
+  if (nameIsDash(n, masker)) state.dashes = true;
   if (n.associated.kind === "value" && n.associated.value) ssidCell.append(" ", chip(t("table.associated"), "chip-connected"));
   cells.ssid = ssidCell;
 
-  cells.bssid = cell(masker.mac(n.bssid), { class: "col-bssid mono" });
+  cells.bssid = h("td", { class: "col-bssid mono" }, masker.ap(n.bssid));
 
-  const vendor = vendorWords(n);
-  if (vendor.lookedUp) lookedUp?.add(n.bssid);
-  // The qualifier ("inferred", "*") is the honesty marker: it stays outside the ellipsised name.
-  const vendorCell = h("td", { class: "col-vendor" }, h("span", { class: "ellipsis", title: vendor.title ? `${vendor.name} - ${vendor.title}` : vendor.name }, vendor.name));
-  if (vendor.qualifier) vendorCell.append(" ", h("span", { class: "chip chip-qualifier", title: vendor.title }, vendor.qualifier));
-  cells.vendor = vendorCell;
+  if (columns.includes("vendor")) {
+    const w = vendorWords(options.vendors.get(n)!);
+    if (!w.named && w.text.length === 1) state.dashes = true;
+    const vendorCell = h("td", { class: w.named ? "col-vendor" : "col-vendor missing", title: w.named ? undefined : w.title }, h("span", { class: "ellipsis", title: w.named ? (w.title ? `${w.text} - ${w.title}` : w.text) : undefined }, w.text));
+    for (const q of w.qualifiers) vendorCell.append(" ", chip(q, "chip-qualifier", w.title));
+    cells.vendor = vendorCell;
+  }
 
   const bandCode = bandOf(n);
-  cells.band = h("td", { class: "col-band" }, n.band.kind === "value" && !n.band.value.recognised ? t("value.unknown_source") : bandCode ? chip(t("unit.ghz_band", { band: bandCode }), `chip-band chip-band-${bandCode.replace(".", "-")}`) : fieldText(n.band, () => ""));
+  if (n.band.kind === "value") cells.band = h("td", { class: "col-band" }, n.band.value.recognised ? chip(t("unit.ghz_band", { band: n.band.value.code }), `chip-band chip-band-${n.band.value.code.replace(".", "-")}`) : t("value.unknown"));
+  else {
+    cells.band = missing(n.band.kind, "col-band");
+    if (bandCode) cells.band.title = [cells.band.title, t("table.band_from_freq", { band: bandCode })].filter(Boolean).join(". ");
+  }
 
-  const channelTitle = n.channelSource.kind === "value" ? t("table.channel_source", { source: codeText(n.channelSource.value) }) : undefined;
-  cells.channel = cell(fieldText(n.channel, String), { class: "col-channel num", title: channelTitle });
+  cells.channel = valueCell(n.channel, "col-channel num", String, n.channelSource.kind === "value" ? t("table.channel_source", { source: n.channelSource.value.recognised ? t(`source.channel.${n.channelSource.value.code}`) : t("value.unknown") }) : undefined);
 
-  const widthTitle = n.centerFreqMhz.kind === "value" ? t("table.centre", { centre: mhz(n.centerFreqMhz.value), source: codeOrMissing(n.centerSource) }) : undefined;
-  cells.width = cell(fieldText(n.widthMhz, mhz), { class: "col-width num", title: widthTitle });
+  const centre = n.centerFreqMhz.kind === "value" ? n.centerFreqMhz.value : undefined;
+  const centre2 = n.centerFreq2Mhz.kind === "value" ? n.centerFreq2Mhz.value : undefined;
+  const sourceWord = n.centerSource.kind === "value" ? (n.centerSource.value.recognised ? t(`source.center.${n.centerSource.value.code}`) : t("value.unknown")) : missingText(n.centerSource.kind);
+  const widthTitle = centre !== undefined ? (centre2 !== undefined ? t("table.centre2", { centre: mhz(centre), centre2: mhz(centre2), source: sourceWord }) : t("table.centre", { centre: mhz(centre), source: sourceWord })) : undefined;
+  cells.width = valueCell(n.widthMhz, "col-width num", mhz, widthTitle);
 
-  const signalCls = n.signalDbm.kind === "value" ? signalClass(n.signalDbm.value) : undefined;
-  const signalCell = h("td", { class: signalCls ? `col-signal signal signal-${signalCls}` : "col-signal signal" });
-  if (n.signalDbm.kind === "value" && signalCls) {
-    signalCell.append(signalBar(n.signalDbm.value, signalCls), h("span", { class: "sig-num mono" }, dbm(n.signalDbm.value)), " ", h("span", { class: "signal-word" }, t(`signal.${signalCls}`)));
-  } else signalCell.append(fieldText(n.signalDbm, dbm));
-  cells.signal = signalCell;
+  if (n.signalDbm.kind === "value") {
+    const signalCell = h("td", { class: "col-signal signal" });
+    signalCell.append(signalBars(n.signalDbm.value), " ", h("span", { class: "sig-num mono" }, dbm(n.signalDbm.value)));
+    cells.signal = signalCell;
+  } else cells.signal = missing(n.signalDbm.kind, "col-signal signal");
 
-  let security: string;
-  if (n.security.kind === "value") security = n.security.value;
-  else if (n.security.kind === "unknown" && n.encrypted.kind === "value" && n.encrypted.value) security = t("value.encrypted_type_unknown");
-  else security = fieldText(n.security, String);
-  const securityTitle = n.akmSuites.kind === "value" && n.akmSuites.value.length ? t("table.suites", { akm: n.akmSuites.value.join(", "), pairwise: listOrMissing(n.pairwiseCiphers) }) : undefined;
-  cells.security = h("td", { class: "col-security", title: securityTitle }, n.security.kind === "value" ? chip(security, "chip-security") : security);
+  cells.security = securityCell(n, missing);
+  cells.mfp = valueCell(n.mfp, "col-mfp", codeText);
 
-  cells.mfp = cell(fieldText(n.mfp, codeText), { class: "col-mfp" });
+  const generationTitle = n.generationIe.kind === "value" ? t("table.generation_basis", { ie: n.generationIe.value.recognised ? t(`source.generation.${n.generationIe.value.code}`) : t("value.unknown") }) : undefined;
+  const ignored = n.generationIgnored.kind === "value" ? (n.generationIgnored.value.recognised ? t(`source.ignored.${n.generationIgnored.value.code}`) : t("value.unknown")) : undefined;
+  const genTitle = [generationTitle, ignored].filter(Boolean).join(" ") || undefined;
+  cells.generation = n.generation.kind === "value" ? h("td", { class: "col-generation", title: genTitle }, n.generation.value.recognised ? chip(generationText(n.generation.value), "chip-generation") : t("value.unknown")) : (() => {
+    const c = missing(n.generation.kind, "col-generation");
+    if (genTitle) c.title = c.title ? `${c.title}. ${genTitle}` : genTitle;
+    return c;
+  })();
 
-  const generationTitle = n.generationIe.kind === "value" ? t("table.generation_basis", { ie: codeText(n.generationIe.value) }) : undefined;
-  cells.generation = h("td", { class: "col-generation", title: generationTitle }, n.generation.kind === "value" ? chip(generationText(n.generation.value), "chip-generation") : fieldText(n.generation, generationText));
-
-  cells.stations = cell(fieldText(n.stationCount, String), { class: "col-stations num" });
-
-  const utilisation = n.channelUtilisation.kind === "value" ? t("unit.percent", { value: utilisationPercent(n.channelUtilisation.value) }) : missingText(n.channelUtilisation.kind);
-  cells.utilisation = cell(utilisation, { class: "col-utilisation num", title: n.channelUtilisation.kind === "value" ? `${n.channelUtilisation.value}/255` : undefined });
+  cells.stations = valueCell(n.stationCount, "col-stations num", String);
+  cells.utilisation = valueCell(n.channelUtilisation, "col-utilisation num", (v) => t("unit.percent", { value: utilisationPercent(v) }), n.channelUtilisation.kind === "value" ? `${n.channelUtilisation.value}/255` : undefined);
 
   const features: string[] = [];
   if (n.wps.kind === "value" && n.wps.value) features.push(t("table.flag_wps"));
   if (n.rmNeighborReport.kind === "value" && n.rmNeighborReport.value) features.push("802.11k");
   if (n.bssTransition.kind === "value" && n.bssTransition.value) features.push("802.11v");
   if (n.ft.kind === "value" && n.ft.value) features.push("802.11r");
-  const featuresText = features.length ? features.join(", ") : n.wps.kind === "value" ? t("table.flags_none") : missingText(n.wps.kind);
-  cells.features = cell(featuresText, { class: "col-features wrap" });
+  cells.features = features.length ? h("td", { class: "col-features wrap" }, features.join(", ")) : n.wps.kind === "value" ? h("td", { class: "col-features wrap" }, t("table.flags_none")) : missing(n.wps.kind, "col-features wrap");
+
+  // MLO (4.3): the MLD address (masked mld_<n>) and the link id.
+  if (n.mldAddress.kind === "value") {
+    const link = n.mloLinkId.kind === "value" ? t("table.mlo_link", { id: n.mloLinkId.value }) : t("table.mlo_link_missing", { state: missingText(n.mloLinkId.kind) });
+    cells.mld = h("td", { class: "col-mld mono" }, masker.mld(n.mldAddress.value), h("span", { class: "secondary-inline" }, ` · ${link}`));
+  } else cells.mld = missing(n.mldAddress.kind, "col-mld");
 
   return h("tr", { "data-bssid": n.bssid }, ...columns.map((c) => cells[c]!));
 }
 
-export { yesNo };
+/** 5.3: the label as written; a null label beside encrypted is "encrypted, type unknown", explained by 5.3a. */
+function securityCell(n: NetworkRecord, missing: (kind: Exclude<Field<unknown>["kind"], "value">, cls: string) => HTMLTableCellElement): HTMLTableCellElement {
+  const suites = (f: Field<Coded[]>): string => (f.kind === "value" ? (f.value.length ? f.value.map(suiteText).join(", ") : t("table.suites_none")) : missingText(f.kind));
+  const groupCipher = n.groupCipher.kind === "value" ? suiteText(n.groupCipher.value) : missingText(n.groupCipher.kind);
+  const title = n.akmSuites.kind === "value" ? t("table.suites", { akm: suites(n.akmSuites), pairwise: suites(n.pairwiseCiphers), group: groupCipher }) : undefined;
+  if (n.security.kind === "value") {
+    return h("td", { class: "col-security", title }, n.security.value.recognised ? chip(n.security.value.code, "chip-security") : t("value.unknown"));
+  }
+  if (n.security.kind === "unread" && n.encrypted.kind === "value" && n.encrypted.value) {
+    const reason = nullLabelReason(n);
+    const why = reason ? t(`security.null_${reason}`) : undefined;
+    return h("td", { class: "col-security", title: [why, title].filter(Boolean).join(" ") || undefined }, t("value.encrypted_type_unknown"));
+  }
+  return missing(n.security.kind, "col-security");
+}

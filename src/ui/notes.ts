@@ -1,14 +1,17 @@
 /**
  * The notes under a scan: what the file does not carry and why, which codes
  * the viewer did not recognise, where vendor names came from. Said plainly
- * rather than guessed (the contract's section 4).
+ * rather than guessed (contract principle 2, section 4; D23, D25).
  */
 import ouiMeta from "../../schema/oui-meta.json";
 import { t } from "../i18n";
 import type { Coded } from "../reader/enums";
-import type { Field, NetworkRecord, ScanRecord } from "../reader/types";
 import { CURRENT_SCHEMA } from "../reader/read";
+import type { Field, NetworkRecord, ScanRecord } from "../reader/types";
+import type { VendorView } from "../vendor/resolve";
 import { h } from "./dom";
+import { normalBssid } from "./hue";
+import { looksEscaped, nameHasControl } from "./names";
 import { columnTitle, type ColumnKey } from "./table";
 
 const NETWORK_FIELDS: Array<[string, (n: NetworkRecord) => Field<unknown>]> = [
@@ -27,6 +30,8 @@ const NETWORK_FIELDS: Array<[string, (n: NetworkRecord) => Field<unknown>]> = [
   ["signal_dbm", (n) => n.signalDbm],
   ["width_mhz", (n) => n.widthMhz],
   ["generation", (n) => n.generation],
+  ["mld_address", (n) => n.mldAddress],
+  ["mlo_link_id", (n) => n.mloLinkId],
 ];
 
 const CODED_FIELDS: Array<[string, (n: NetworkRecord) => Field<Coded>]> = [
@@ -37,6 +42,8 @@ const CODED_FIELDS: Array<[string, (n: NetworkRecord) => Field<Coded>]> = [
   ["generation_basis.ignored", (n) => n.generationIgnored],
   ["vendor_basis", (n) => n.vendorBasis],
   ["mfp", (n) => n.mfp],
+  ["security", (n) => n.security],
+  ["group_cipher", (n) => n.groupCipher],
 ];
 
 /** Fields absent from every network (and not explained by a list). */
@@ -54,6 +61,10 @@ export function unknownCodes(record: ScanRecord): string[] {
       const f = get(n);
       if (f.kind === "value" && !f.value.recognised) seen.add(`${name}=${f.value.code}`);
     }
+    if (n.generation.kind === "value" && !n.generation.value.recognised) seen.add(`generation=${n.generation.value.n}`);
+    for (const [name, f] of [["akm_suites", n.akmSuites], ["pairwise_ciphers", n.pairwiseCiphers]] as const) {
+      if (f.kind === "value") for (const c of f.value) if (!c.recognised) seen.add(`${name}=${c.code}`);
+    }
   }
   return [...seen];
 }
@@ -63,29 +74,49 @@ export interface NotesExtras {
   hiddenColumns?: ColumnKey[];
   /** Chart labels left off to avoid overlap (D18). */
   labelsOmitted?: number;
-  /** Networks without a known frequency, not drawn. */
+  /** Networks not drawn: no signal or no frequency. */
   notDrawn?: number;
+  vendors?: Map<NetworkRecord, VendorView>;
+  masked?: boolean;
 }
 
-export function notesSection(record: ScanRecord, lookedUp: ReadonlySet<string>, extras: NotesExtras = {}): HTMLElement {
+export function noteItems(record: ScanRecord, extras: NotesExtras = {}): string[] {
   const items: string[] = [];
-  if (record.originalSchemaVersion !== CURRENT_SCHEMA) {
-    items.push(t("notes.upgraded", { original: record.originalSchemaVersion, current: CURRENT_SCHEMA }));
-  }
+  if (record.originalSchemaVersion !== CURRENT_SCHEMA) items.push(t("notes.upgraded", { original: record.originalSchemaVersion, current: CURRENT_SCHEMA }));
   if (extras.hiddenColumns?.length) items.push(t("notes.columns_hidden", { columns: extras.hiddenColumns.map(columnTitle).join(", ") }));
   if (record.notAvailable.length) items.push(t("notes.not_available", { fields: record.notAvailable.join(", ") }));
   const notApplicable = new Set(record.notApplicable);
   for (const n of record.networks) for (const f of n.notApplicable) notApplicable.add(f);
   if (notApplicable.size) items.push(t("notes.not_applicable", { fields: [...notApplicable].join(", ") }));
-  const never = neverRecorded(record).filter((f) => !record.notAvailable.includes(f) && !notApplicable.has(f));
+  // A vendor the viewer derived (5.5) is said in the vendor note below, not as a gap.
+  const derived = extras.vendors && [...extras.vendors.values()].some((v) => v.kind === "derived" || v.kind === "derived_none");
+  const never = neverRecorded(record).filter((f) => !record.notAvailable.includes(f) && !notApplicable.has(f) && !(f === "vendor" && derived));
   if (never.length) items.push(t("notes.not_recorded", { fields: never.join(", ") }));
   const codes = unknownCodes(record);
   if (codes.length) items.push(t("notes.unknown_codes", { codes: codes.join(", ") }));
+  const keys = new Set(record.unknownKeys);
+  for (const n of record.networks) for (const k of n.unknownKeys) keys.add(k);
+  if (keys.size) items.push(t("notes.unknown_keys", { keys: [...keys].join(", ") }));
   if (extras.notDrawn) items.push(t("chart.not_drawn", { count: extras.notDrawn }));
   if (extras.labelsOmitted) items.push(t("chart.labels_omitted", { count: extras.labelsOmitted }));
-  if (lookedUp.size) items.push(t("notes.vendor_viewer", { count: lookedUp.size, date: ouiMeta.source_fetched_utc.slice(0, 10) }));
-  else if (record.networks.length) items.push(t("notes.vendor_file"));
-  if (!items.length) items.push(t("notes.none"));
+  if (record.networks.some(nameHasControl) && !extras.masked) items.push(t("notes.control_characters"));
+  // Section 9: words for files as Linux 0.1.0 writes them (D23).
+  if (record.linux010) {
+    if (record.networks.some((n) => n.hidden)) items.push(t("notes.linux010_hidden"));
+    if (record.networks.some(looksEscaped) && !extras.masked) items.push(t("notes.linux010_escape"));
+  }
+  if (record.networks.some((n) => normalBssid(n.bssid) !== n.bssid) && !extras.masked) items.push(t("notes.bssid_form"));
+  // Vendor provenance; a masked report shows no vendor at all (D30).
+  if (extras.vendors && !extras.masked && record.networks.length) {
+    const views = [...extras.vendors.values()];
+    if (views.some((v) => v.kind === "derived" || v.kind === "derived_none")) items.push(t("notes.vendor_derived", { date: ouiMeta.source_fetched_utc.slice(0, 10) }));
+    if (views.some((v) => v.kind === "file" || v.kind === "file_unread")) items.push(t("notes.vendor_file"));
+  }
+  return items;
+}
 
-  return h("section", { class: "card notes", "aria-labelledby": "notes-heading" }, h("h2", { id: "notes-heading" }, t("notes.heading")), h("ul", {}, ...items.map((text) => h("li", {}, text))));
+export function notesSection(record: ScanRecord, extras: NotesExtras = {}, headingId = "notes-heading"): HTMLElement {
+  const items = noteItems(record, extras);
+  if (!items.length) items.push(t("notes.none"));
+  return h("section", { class: "card notes", "aria-labelledby": headingId }, h("h2", { id: headingId }, t("notes.heading")), h("ul", {}, ...items.map((text) => h("li", {}, text))));
 }

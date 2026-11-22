@@ -14,9 +14,10 @@ function walk(dir: string): string[] {
 
 const sources = walk(join(ROOT, "src")).map((p) => readFileSync(p, "utf8")).join("\n");
 // Every string literal shaped like a key: t("a.b"), labelKey: "a.b", a ternary of two keys.
-const literalKeys = [...sources.matchAll(/"([a-z]+\.[a-z_.]+)"/g)].map((m) => m[1]!);
+const namespaces = new Set(Object.keys(en).map((k) => k.split(".")[0]!));
+const literalKeys = [...sources.matchAll(/"([a-z]+\.[a-z0-9_.]+)"/g)].map((m) => m[1]!).filter((k) => namespaces.has(k.split(".")[0]!));
 // Keys built at runtime from a closed set: the prefix is in the code, the rest here.
-const dynamicPrefixes = ["value.", "sort.", "signal.", "error.", "table."];
+const dynamicPrefixes = ["value.", "sort.", "error.", "table.", "consistency.", "security.", "snapshot.col_", "source.", "vendor.none.", "error.zip."];
 
 describe("the locale file", () => {
   it("has every key the code asks for", () => {

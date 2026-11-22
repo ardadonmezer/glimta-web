@@ -1,35 +1,39 @@
 /**
- * The spectrum chart (docs/DECISIONS.md, D18): one SVG per band, every
- * network a rounded dome over the frequencies it occupies, height by
- * signal. Built from SVG elements with attributes and classes only - no
- * style attributes, so it works under `style-src 'self'` - and bundled, no
- * CDN (D4). Signal strength is carried by the stroke pattern AND the legend
- * text, never by colour alone (D10).
+ * The spectrum chart (docs/DECISIONS.md, D18, D26): one SVG per band, every
+ * network a rounded bell over the frequencies it occupies, height by
+ * signal. A network's colour identifies its BSSID (the shared hue rule,
+ * ui/hue.ts) and never its signal; its name label and tooltip are the second
+ * cue. Built from SVG elements with attributes only - no style attributes,
+ * so it works under `style-src 'self'` - and bundled, no CDN (D4).
  */
 import { t } from "../i18n";
 import type { Masker } from "../mask";
 import type { NetworkRecord } from "../reader/types";
+import type { VendorView } from "../vendor/resolve";
 import { s } from "./dom";
-import { dbm, mhz, missingText, signalClass, type SignalClass } from "./format";
-import { vendorWords } from "./vendor";
+import { barsText, dbm, mhz, signalClass } from "./format";
+import { bssidHue, hueColours, normalBssid, spreadBells, type BellKey, type Spread } from "./hue";
+import { nameText } from "./names";
+import { vendorLine } from "./vendor";
 
 /** Band order on the page. Object key order would put "5" and "6" before "2.4". */
 export const BANDS_IN_ORDER = ["2.4", "5", "6"] as const;
 export type Band = (typeof BANDS_IN_ORDER)[number];
+/** Contract 5.1a: band limits, inclusive. */
 export const BAND_RANGES: Record<string, [number, number]> = {
-  "2.4": [2400, 2500],
-  "5": [5150, 5900],
+  "2.4": [2401, 2495],
+  "5": [5150, 5924],
   "6": [5925, 7125],
 };
 
-/** Channel number from a centre frequency, per band (D18). */
+/** Channel number from a centre frequency, per band (D18; 5.1a's special cases 2484 -> 14 and 5935 -> 2). */
 export function channelOf(band: string, f: number): number {
   if (band === "2.4") return f === 2484 ? 14 : (f - 2407) / 5;
   if (band === "5") return (f - 5000) / 5;
-  return (f - 5950) / 5;
+  return f === 5935 ? 2 : (f - 5950) / 5;
 }
 
-/** Which band a network belongs to: the band field, else its frequency. */
+/** Which band a network belongs to: the band field, else its frequency by 5.1a. */
 export function bandOf(network: NetworkRecord): string | undefined {
   if (network.band.kind === "value" && network.band.value.recognised) return network.band.value.code;
   if (network.freqMhz.kind === "value") {
@@ -39,12 +43,6 @@ export function bandOf(network: NetworkRecord): string | undefined {
     }
   }
   return undefined;
-}
-
-export function nameOf(network: NetworkRecord, masker: Masker): string {
-  if (network.hidden) return t("value.hidden");
-  if (network.ssid.kind !== "value") return missingText(network.ssid.kind);
-  return masker.ssid(network.ssid.value);
 }
 
 /* ---------- layout ---------- */
@@ -72,43 +70,42 @@ export function chartLayout(containerWidth: number, print: boolean): ChartLayout
   return { width, height: Math.max(MIN_HEIGHT, Math.round(width * ratio)) };
 }
 
-const PAD = { top: 22, right: 18, bottom: 56, left: 64 };
+export const PAD = { top: 22, right: 18, bottom: 56, left: 64 };
 const FONT = 11;
-const CHAR_W = 7;
-const LABEL_H = 13;
+export const CHAR_W = 7;
+export const LABEL_H = 13;
 const LIFT = 14;
 const MIN_DOME = 10;
 const BREAK_PX = 26;
 const GAP_FOR_BREAK = 150;
 const MIN_TICK_GAP = 40;
 
-const DASH: Record<SignalClass | "unknown", string | undefined> = {
-  strong: undefined,
-  fair: "6 3",
-  weak: "2 3",
-  unknown: "1 4",
-};
-
 interface Drawn {
   network: NetworkRecord;
   segments: Array<{ from: number; to: number }>;
-  /** Primary frequency marker when the width is unknown. */
+  /** Primary frequency marker when the width is unread: a stem with a ring. */
   marker?: number;
-  signal: number | undefined;
+  signal: number;
 }
 
+/**
+ * What can be drawn: a bell needs a centre, a width and a signal; a stem
+ * needs the primary frequency and a signal. A BSS without a signal is
+ * listed in the table but not drawn (as Linux does; the notes count it).
+ */
 function geometry(network: NetworkRecord): Drawn | undefined {
   const centre = network.centerFreqMhz.kind === "value" ? network.centerFreqMhz.value : undefined;
   const primary = network.freqMhz.kind === "value" ? network.freqMhz.value : undefined;
   const width = network.widthMhz.kind === "value" ? network.widthMhz.value : undefined;
   const signal = network.signalDbm.kind === "value" ? network.signalDbm.value : undefined;
+  if (signal === undefined) return undefined;
   if (centre !== undefined && width !== undefined) {
     const segments = [{ from: centre - width / 2, to: centre + width / 2 }];
-    // 80+80: the second segment is its own 80 MHz block.
+    // 80+80: two 80 MHz blocks.
     if (network.centerFreq2Mhz.kind === "value") {
       const c2 = network.centerFreq2Mhz.value;
-      segments.push({ from: c2 - 40, to: c2 + 40 });
       segments[0] = { from: centre - 40, to: centre + 40 };
+      segments.push({ from: c2 - 40, to: c2 + 40 });
     }
     return { network, segments, signal };
   }
@@ -123,7 +120,7 @@ interface Interval {
 
 /** Channel edge grid and limits per band: edges fall every 20 MHz from `edge0`. */
 const GRID: Record<string, { edge0: number; lo: number; hi: number; centre0: number }> = {
-  "5": { edge0: 5170, lo: 5150, hi: 5895, centre0: 5180 },
+  "5": { edge0: 5170, lo: 5150, hi: 5925, centre0: 5180 },
   "6": { edge0: 5945, lo: 5925, hi: 7125, centre0: 5955 },
 };
 
@@ -245,6 +242,10 @@ function domePath(x0: number, x1: number, top: number, base: number): string {
 
 export interface ChartOptions {
   layout: ChartLayout;
+  masker: Masker;
+  vendors: Map<NetworkRecord, VendorView>;
+  /** Print colours (darker strokes on white). */
+  print: boolean;
   /** Called with the BSSID under the pointer or focus, or undefined when it leaves. */
   onHighlight?: (bssid: string | undefined) => void;
 }
@@ -252,9 +253,12 @@ export interface ChartOptions {
 export interface ChartResult {
   svg: SVGSVGElement;
   drawn: number;
+  /** Networks in this band that could not be drawn (no signal, or no frequency). */
   skipped: number;
   labelsOmitted: number;
   strongest: number | undefined;
+  /** The colour each BSSID was drawn in (the spread hue for an overlap group), for the table dot. */
+  hues: Map<string, number>;
 }
 
 interface Box {
@@ -266,8 +270,20 @@ interface Box {
 
 const overlaps = (a: Box, b: Box): boolean => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
 
-export function spectrumChart(band: string, networks: NetworkRecord[], masker: Masker, options: ChartOptions): ChartResult {
+/** Tooltip lines for one network: name, address, vendor (never when masked, D30), channel and width, signal. */
+export function tooltipLines(n: NetworkRecord, options: Pick<ChartOptions, "masker" | "vendors">): string[] {
+  const { masker } = options;
+  const lines = [nameText(n, masker), masker.ap(n.bssid)];
+  if (!masker.masked) lines.push(t("chart.tip_vendor", { vendor: vendorLine(options.vendors.get(n)!) }));
+  lines.push(t("chart.tip_channel", { channel: n.channel.kind === "value" ? n.channel.value : t(`value.${n.channel.kind}`), width: n.widthMhz.kind === "value" ? mhz(n.widthMhz.value) : t("chart.tip_width_missing", { state: t(`value.${n.widthMhz.kind}`) }) }));
+  if (n.signalDbm.kind === "value") lines.push(`${dbm(n.signalDbm.value)} · ${barsText(signalClass(n.signalDbm.value))}`);
+  else lines.push(t("chart.tip_signal", { signal: t(`value.${n.signalDbm.kind}`) }));
+  return lines;
+}
+
+export function spectrumChart(band: string, networks: NetworkRecord[], options: ChartOptions): ChartResult {
   const { width: W, height: H } = options.layout;
+  const { masker, print } = options;
   const px0 = PAD.left;
   const px1 = W - PAD.right;
   const py0 = PAD.top;
@@ -278,8 +294,7 @@ export function spectrumChart(band: string, networks: NetworkRecord[], masker: M
   const skipped = items.length - drawnItems.length;
   const intervals = visibleIntervals(band, drawnItems);
   const { x, breaks } = xScale(intervals, px0, px1);
-  const signals = drawnItems.map((d) => d.signal).filter((v): v is number => v !== undefined);
-  const range = yRange(signals);
+  const range = yRange(drawnItems.map((d) => d.signal));
   const y = (v: number): number => py0 + ((range.hi - Math.max(range.lo, Math.min(range.hi, v))) / (range.hi - range.lo)) * (base - py0);
 
   const svg = s("svg", {
@@ -291,21 +306,6 @@ export function spectrumChart(band: string, networks: NetworkRecord[], masker: M
     "aria-label": t("chart.band_title", { band }),
     "data-band": band,
   });
-
-  // Gradients and the glow filter, one set per chart (ids carry the band).
-  const defs = s("defs");
-  for (const cls of ["strong", "fair", "weak", "unknown"]) {
-    const grad = s("linearGradient", { id: `grad-${band}-${cls}`, x1: 0, y1: 0, x2: 0, y2: 1, class: `grad grad-${cls}` });
-    grad.append(s("stop", { offset: "0%", class: "g0" }), s("stop", { offset: "100%", class: "g1" }));
-    defs.append(grad);
-  }
-  const glow = s("filter", { id: `glow-${band}`, x: "-10%", y: "-20%", width: "120%", height: "140%" });
-  glow.append(s("feGaussianBlur", { in: "SourceGraphic", stdDeviation: 4, result: "blur" }));
-  const merge = s("feMerge");
-  merge.append(s("feMergeNode", { in: "blur" }), s("feMergeNode", { in: "SourceGraphic" }));
-  glow.append(merge);
-  defs.append(glow);
-  svg.append(defs);
 
   // Grid and axes.
   const grid = s("g", { class: "grid" });
@@ -345,37 +345,42 @@ export function spectrumChart(band: string, networks: NetworkRecord[], masker: M
   grid.append(s("text", { x: px0 - 8, y: base + 32, "text-anchor": "end", class: "axis-label" }, t("chart.axis_mhz")));
   svg.append(grid);
 
+  // The overlap spread is per band panel, over bells only (stems are never spread).
+  const bellKeys: BellKey[] = [];
+  const segmentId = new Map<Drawn, number[]>();
+  let nextId = 0;
+  for (const item of drawnItems) {
+    const ids: number[] = [];
+    for (const seg of item.segments) {
+      ids.push(nextId);
+      bellKeys.push({ id: nextId++, bssid: item.network.bssid, low: seg.from, high: seg.to, signal: item.signal });
+    }
+    segmentId.set(item, ids);
+  }
+  const spread = spreadBells(bellKeys);
+  const hues = new Map<string, number>();
+
   // Shapes weak first (strong on top); labels strongest first (they get the best spots).
   const shapes = s("g", { class: "networks" });
   const labels = s("g", { class: "labels" });
   // Leader lines sit under every label, so a line to a lifted label never crosses the text of a lower one.
   const leaders = s("g", { class: "leaders" });
-  const bySignalDesc = [...drawnItems].sort((a, b) => (b.signal ?? -Infinity) - (a.signal ?? -Infinity));
+  const bySignalDesc = [...drawnItems].sort((a, b) => b.signal - a.signal);
   const placed: Box[] = [];
   let labelsOmitted = 0;
   const tip = tooltip();
   let strongest: number | undefined;
 
-  const shapeInfo = new Map<Drawn, { cx: number; top: number; name: string; cls: SignalClass | "unknown" }>();
+  const shapeInfo = new Map<Drawn, { cx: number; top: number; name: string }>();
   for (const item of [...bySignalDesc].reverse()) {
     const n = item.network;
-    const name = nameOf(n, masker);
-    const cls: SignalClass | "unknown" = item.signal === undefined ? "unknown" : signalClass(item.signal);
-    if (item.signal !== undefined && (strongest === undefined || item.signal > strongest)) strongest = item.signal;
-    const rawTop = item.signal === undefined ? base - 14 : y(item.signal);
-    const top = Math.min(rawTop, base - MIN_DOME);
+    const name = nameText(n, masker);
+    if (strongest === undefined || item.signal > strongest) strongest = item.signal;
+    const top = Math.min(y(item.signal), base - MIN_DOME);
     const connected = n.associated.kind === "value" && n.associated.value;
-    const classes = `net net-${cls}${connected ? " net-connected" : ""}`;
-    const vendor = vendorWords(n);
-    const lines = [
-      name,
-      masker.mac(n.bssid),
-      t("chart.tip_vendor", { vendor: vendor.text }),
-      t("chart.tip_channel", { channel: n.channel.kind === "value" ? n.channel.value : t("value.unknown"), width: n.widthMhz.kind === "value" ? mhz(n.widthMhz.value) : t("chart.width_unknown") }),
-      item.signal === undefined ? t("value.unknown") : `${dbm(item.signal)} · ${t(`signal.${cls}`)}`,
-    ];
+    const classes = `net${connected ? " net-connected" : ""}`;
+    const lines = tooltipLines(n, options);
     const describe = lines.join(", ");
-    const dash = DASH[cls];
     const attach = (el: SVGElement, cx: number, anchorTop: number): void => {
       el.setAttribute("data-bssid", n.bssid);
       el.setAttribute("tabindex", "0");
@@ -398,36 +403,44 @@ export function spectrumChart(band: string, networks: NetworkRecord[], masker: M
     };
 
     if (item.marker !== undefined) {
+      // Unknown width: a dashed stem with a ring, in the BSSID's own hue (never spread).
+      const hue = bssidHue(normalBssid(n.bssid));
+      hues.set(n.bssid, hue);
       const mx = x(item.marker);
-      const line = s("line", { x1: mx, y1: base, x2: mx, y2: top, class: `${classes} net-marker`, ...(dash ? { "stroke-dasharray": dash } : {}) });
-      const dot = s("circle", { cx: mx, cy: top, r: 4, class: `${classes} net-marker-dot` });
+      const ring = hueColours.stemRing(hue, print);
+      const line = s("line", { x1: mx, y1: base, x2: mx, y2: top, class: `${classes} net-marker`, stroke: ring, "stroke-dasharray": "3 3" });
+      const dot = s("circle", { cx: mx, cy: top, r: 4, class: `${classes} net-marker-dot`, stroke: ring });
       const group = s("g", { class: "net-group" }, line, dot);
-      group.append(s("title", {}, `${describe} (${t("chart.width_unknown")})`));
+      group.append(s("title", {}, `${describe} (${t("chart.stem_title")})`));
       attach(group, mx, top);
       shapes.append(group);
-      shapeInfo.set(item, { cx: mx, top, name, cls });
+      shapeInfo.set(item, { cx: mx, top, name });
     } else {
       const group = s("g", { class: "net-group" });
       let cxSum = 0;
-      for (const seg of item.segments) {
+      item.segments.forEach((seg, i) => {
+        const look: Spread = spread.get(segmentId.get(item)![i]!)!;
+        // The table dot takes the last segment's hue (a known 0.2.0 weakness, kept for parity).
+        hues.set(n.bssid, look.hue);
         const x0 = x(seg.from);
         const x1 = x(seg.to);
         const path = s("path", {
           d: domePath(x0, x1, top, base),
           class: classes,
-          fill: `url(#grad-${band}-${cls})`,
-          ...(cls === "strong" ? { filter: `url(#glow-${band})` } : {}),
-          ...(dash ? { "stroke-dasharray": dash } : {}),
+          fill: hueColours.bellFill(look.hue),
+          "fill-opacity": hueColours.bellFillOpacity(look.dash !== undefined),
+          stroke: hueColours.bellStroke(look.hue, print),
+          ...(look.dash ? { "stroke-dasharray": look.dash.array, "stroke-dashoffset": look.dash.offset } : {}),
         });
         group.append(path);
         cxSum += (x0 + x1) / 2;
-      }
+      });
       const cx = cxSum / item.segments.length;
       if (connected) group.append(s("circle", { cx, cy: top, r: 4.5, class: "connected-dot" }));
       group.append(s("title", {}, describe));
       attach(group, cx, top);
       shapes.append(group);
-      shapeInfo.set(item, { cx, top, name, cls });
+      shapeInfo.set(item, { cx, top, name });
     }
   }
 
@@ -455,15 +468,15 @@ export function spectrumChart(band: string, networks: NetworkRecord[], masker: M
       continue;
     }
     if (lifted) leaders.append(s("line", { x1: info.cx, y1: info.top - 2, x2: info.cx, y2: ly + 3, class: "leader" }));
-    labels.append(s("text", { x: lx, y: ly, "text-anchor": "middle", class: `net-label label-${info.cls}`, "data-bssid": item.network.bssid }, info.name));
+    labels.append(s("text", { x: lx, y: ly, "text-anchor": "middle", class: "net-label", "data-bssid": item.network.bssid }, info.name));
   }
 
   svg.append(shapes, leaders, labels, tip.group);
-  return { svg, drawn: drawnItems.length, skipped, labelsOmitted, strongest };
+  return { svg, drawn: drawnItems.length, skipped, labelsOmitted, strongest, hues };
 }
 
 /** The tooltip layer: a rect and text lines, positioned with attributes only. */
-function tooltip(): { group: SVGGElement; show(lines: string[], cx: number, top: number, W: number, H: number): void; hide(): void } {
+export function tooltip(): { group: SVGGElement; show(lines: string[], cx: number, top: number, W: number, H: number): void; hide(): void } {
   const rect = s("rect", { class: "tip-box", rx: 4 });
   const group = s("g", { class: "tip", visibility: "hidden", "aria-hidden": "true" }, rect);
   const texts: SVGTextElement[] = [];

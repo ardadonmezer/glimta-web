@@ -1,6 +1,6 @@
 /*
  * The print stylesheet (docs/DECISIONS.md, D10, D20): a white page, dark
- * text, teal only as rules and chip borders, meaning by labels and line
+ * text, the accent only as rules and chip borders, meaning by labels and line
  * styles. Only tokens from print-tokens.css are used; a unit test refuses a
  * colour literal here.
  */
@@ -54,13 +54,13 @@
     display: block;
   }
 
-  /* The cover header: logo, title and date over a teal rule. */
+  /* The cover header: logo, title and date over an accent rule. */
   .print-header {
     display: flex !important;
     align-items: flex-end;
     justify-content: space-between;
     gap: 12pt;
-    border-bottom: 1.5pt solid var(--print-rule-teal);
+    border-bottom: 1.5pt solid var(--print-rule-accent);
     padding-bottom: 6pt;
     margin-bottom: 10pt;
     break-after: avoid;
@@ -93,7 +93,7 @@
     font-size: 11pt;
     margin: 0 0 5pt;
     padding-bottom: 2pt;
-    border-bottom: 0.75pt solid var(--print-rule-teal);
+    border-bottom: 0.75pt solid var(--print-rule-accent);
   }
   h3 {
     font-size: 9pt;
@@ -127,7 +127,7 @@
     color: var(--print-ink-muted);
   }
   .details-grid dt .icon {
-    color: var(--print-ink-teal);
+    color: var(--print-ink-accent);
   }
   .details-grid .value {
     color: var(--print-ink-text);
@@ -173,7 +173,7 @@
     grid-column: span 2;
   }
   .tile-connected {
-    border-color: var(--print-ink-teal);
+    border-color: var(--print-ink-accent);
   }
   .tile-value {
     font-size: 13pt;
@@ -193,19 +193,19 @@
   }
   svg.dist .pat-0 .pat-bg,
   .pill-key.seg-0 .pat-bg {
-    fill: var(--print-ink-teal);
+    fill: var(--print-ink-accent);
   }
   .pat-7 .pat-bg {
     fill: var(--print-rule-light);
   }
   svg.dist .pat-fg,
   .pill-key .pat-fg {
-    stroke: var(--print-ink-teal);
+    stroke: var(--print-ink-accent);
     stroke-width: 1.5;
   }
   svg.dist .pat-dot,
   .pill-key .pat-dot {
-    fill: var(--print-ink-teal);
+    fill: var(--print-ink-accent);
     stroke: none;
   }
   .pat-3 .pat-fg,
@@ -214,7 +214,7 @@
   }
   svg.dist .seg-edge,
   .pill-key .seg-edge {
-    stroke: var(--print-ink-teal);
+    stroke: var(--print-ink-accent);
     stroke-width: 0.75;
   }
   /* No halo in print: a white page needs none, and a stroked text run is
@@ -237,12 +237,12 @@
   .chip {
     background: var(--print-bg);
     color: var(--print-ink-text);
-    border: 0.75pt solid var(--print-ink-teal);
+    border: 0.75pt solid var(--print-ink-accent);
     font-size: 7.5pt;
   }
   .chip-ok,
   .chip-connected {
-    color: var(--print-ink-teal);
+    color: var(--print-ink-accent);
     font-weight: 700;
   }
 
@@ -290,53 +290,14 @@
   svg.spectrum .net {
     filter: none;
   }
-  svg.spectrum .net-strong {
-    stroke: var(--print-ink-strong);
-    stroke-width: 2;
-  }
-  svg.spectrum .net-fair {
-    stroke: var(--print-ink-fair);
-    stroke-width: 1.5;
-  }
-  svg.spectrum .net-weak,
-  svg.spectrum .net-unknown {
-    stroke: var(--print-ink-weak);
-    stroke-width: 1.25;
-  }
   svg.spectrum .net-connected {
     stroke-width: 3;
-  }
-  svg.spectrum .grad-strong .g0 {
-    stop-color: var(--print-ink-strong);
-    stop-opacity: 0.18;
-  }
-  svg.spectrum .grad-strong .g1 {
-    stop-color: var(--print-ink-strong);
-    stop-opacity: 0.02;
-  }
-  svg.spectrum .grad-fair .g0 {
-    stop-color: var(--print-ink-fair);
-    stop-opacity: 0.12;
-  }
-  svg.spectrum .grad-fair .g1 {
-    stop-color: var(--print-ink-fair);
-    stop-opacity: 0.02;
-  }
-  svg.spectrum .grad-weak .g0,
-  svg.spectrum .grad-unknown .g0 {
-    stop-color: var(--print-ink-weak);
-    stop-opacity: 0.1;
-  }
-  svg.spectrum .grad-weak .g1,
-  svg.spectrum .grad-unknown .g1 {
-    stop-color: var(--print-ink-weak);
-    stop-opacity: 0.02;
   }
   svg.spectrum .net-marker-dot {
     fill: var(--print-bg);
   }
   svg.spectrum .connected-dot {
-    fill: var(--print-ink-teal);
+    fill: var(--print-ink-accent);
     stroke: var(--print-bg);
   }
   svg.spectrum .net-label {
@@ -350,16 +311,13 @@
     max-width: none;
     margin-bottom: 8pt;
   }
-  .legend .swatch-strong,
-  .legend .swatch-connected {
-    border-top-color: var(--print-ink-strong);
+  .legend .swatch-spread,
+  .legend .swatch-ring {
+    border-color: var(--print-ink-axis);
   }
-  .legend .swatch-fair {
-    border-top-color: var(--print-ink-fair);
-  }
-  .legend .swatch-weak,
-  .legend .swatch-unknown {
-    border-top-color: var(--print-ink-weak);
+  .legend .swatch-connected,
+  .legend .swatch-point {
+    background: var(--print-ink-axis);
   }
   .legend .swatch-marker {
     border-left-color: var(--print-ink-axis);
@@ -400,7 +358,7 @@
   }
   table.networks th {
     color: var(--print-ink-muted);
-    border-bottom: 1pt solid var(--print-ink-teal);
+    border-bottom: 1pt solid var(--print-ink-accent);
   }
   /* Cells wrap at spaces only; a word is never broken. An SSID (up to 32
      characters, possibly without a space) is the one exception, as the last
@@ -439,25 +397,48 @@
   }
   /* The signal cell stacks the word under the number and keeps the bar
      small, so the table has room on the page (measured, D20). */
-  .signal-word {
-    display: block;
-    font-size: 7pt;
-  }
-  .sig-bar {
-    width: 32px;
-    margin-right: 0.3rem;
-  }
-  .sig-track {
+  .sig-bars .bar-off {
     fill: var(--print-rule-light);
   }
-  .sig-strong .sig-fill {
-    fill: var(--print-ink-strong);
+  .sig-ok .bar-on {
+    fill: var(--print-ink-ok);
   }
-  .sig-fair .sig-fill {
-    fill: var(--print-ink-fair);
+  .sig-warn .bar-on {
+    fill: var(--print-ink-warn);
   }
-  .sig-weak .sig-fill {
-    fill: var(--print-ink-weak);
+  .sig-bad .bar-on {
+    fill: var(--print-ink-bad);
+  }
+  td.missing,
+  .dim-name,
+  .stat-merged,
+  .secondary-inline,
+  .table-legend {
+    color: var(--print-ink-muted);
+  }
+  .hidden-name,
+  .chip-hidden,
+  .ctl-code,
+  .warn-text {
+    color: var(--print-ink-warn);
+    border-color: var(--print-ink-warn);
+  }
+  svg.signal-chart .point-repeat,
+  svg.signal-chart .point-undecided {
+    fill: var(--print-bg);
+  }
+  svg.signal-chart .warmup-band {
+    fill: var(--print-ink-muted);
+    fill-opacity: 0.12;
+  }
+  /* A snapshot PDF: the summary, then the selected scan's report on a new page (E2). */
+  .scan-report {
+    break-before: page;
+  }
+  .scan-report > h2 {
+    font-size: 12pt;
+    margin: 0 0 6pt;
+    color: var(--print-ink-text);
   }
 
   .notes {
@@ -473,7 +454,7 @@
   }
   .print-footer {
     margin: 6pt 0 0;
-    border-top: 0.75pt solid var(--print-rule-teal);
+    border-top: 0.75pt solid var(--print-rule-accent);
     padding-top: 3pt;
     color: var(--print-ink-muted);
     font-size: 8pt;

@@ -1,0 +1,429 @@
+{
+  "name": "glimta-design-tokens",
+  "version": 1,
+  "revision": 2,
+  "source": {
+    "platform": "linux",
+    "app_version": "0.1.0 (pre-tag)",
+    "commit": "47d9923577b288da8bce74ea5679bd709e8a2dc9",
+    "file": "glimta/web/static/index.html (whole web UI; CSS lines 7-868, :root lines 10-21)",
+    "read": "SEMA-V1j (two passes), 2026-10-22, read-only; spectrum hue rule: SEMA-V1k, 2026-11-10, read-only (9fb0756)"
+  },
+  "status": "Describes the Linux UI as it is. Values marked decided=true are recorded design decisions; the rest are current practice, not decisions. No visual change is planned before Linux 0.1.0.",
+  "planned_changes": "none before 0.1.0. Sections marked 'agreed' are shared Linux/Android rules (2026-11-10); Linux adopts them in 0.2.0, Android applies them now.",
+  "theme": {
+    "modes": [
+      "dark"
+    ],
+    "light_theme": "none, not planned before 0.1.0",
+    "css_color_scheme": "dark",
+    "desktop_window_background": "#101216 (= bg, shown before the page loads; decided)"
+  },
+  "tokens": {
+    "bg": {
+      "hex": "#101216",
+      "role": "page surface; text on accent-filled buttons; art cut-outs"
+    },
+    "panel": {
+      "hex": "#171a20",
+      "role": "raised surface: panels, page intro, chart hover box"
+    },
+    "line": {
+      "hex": "#262b33",
+      "role": "every hairline/separator/border, table rules, grid lines, disabled hover border"
+    },
+    "text": {
+      "hex": "#d8dee9",
+      "role": "body and control text, current nav item"
+    },
+    "dim": {
+      "hex": "#8b949e",
+      "role": "secondary text: meta, table headers, notes, legends, footer, neutral status (stopped), walk-test unknown cell; chart grid text; drawings"
+    },
+    "accent": {
+      "hex": "#6fb3d2",
+      "role": "interactive and current: focus ring, hover borders, pressed/primary button fill, checked chip, nav underline, running/on status, RSSI and walk-test signal lines, links in Hedy"
+    },
+    "warn": {
+      "hex": "#d7a65a",
+      "role": "caution: MOCK badge, stale note, hidden network, same-channel tag, interrupted status, broken record rows, walk-test worst-signal cell, reconnect marker"
+    },
+    "bad": {
+      "hex": "#d1615d",
+      "role": "failure: danger button, aborted/unreadable/off status, outage/drop, walk-test drops"
+    },
+    "ok": {
+      "hex": "#7fc48f",
+      "role": "rare: completed status, splash >= -60 dBm icon"
+    }
+  },
+  "literal_colours": {
+    "_note": "Hard-coded in the CSS/JS, not tokens in Linux. Android decides whether to make them tokens.",
+    "control_surface": {
+      "hex": "#1f242c",
+      "role": "button / select / input / chip / download link fill"
+    },
+    "chip_checked_bg": {
+      "hex": "#1d2a33",
+      "role": "checked chip fill (accent text and border on it)"
+    },
+    "row_hover": {
+      "hex": "#1d222a",
+      "role": "table row hover / highlight"
+    },
+    "code_box": {
+      "hex": "#12151a",
+      "role": "verbatim boxes (payload preview)"
+    },
+    "muted_text": {
+      "hex": "#5c646f",
+      "role": "unknown '-' cell in network/vendor tables; minor axis labels",
+      "caveat": "contrast on bg not measured, likely below 4.5:1"
+    },
+    "same_channel_row": {
+      "hex": "#1b2028",
+      "role": "row tint for networks on the same channel"
+    },
+    "grid_minor": {
+      "hex": "#1e232a",
+      "role": "minor grid lines in charts"
+    },
+    "on_accent_number": {
+      "hex": "#0f1216",
+      "role": "number text on accent circles (near bg, not equal)"
+    },
+    "result_strip": {
+      "hex": "#7fb58a",
+      "alpha_bg": "rgba(127,181,138,.12)",
+      "role": "positive result strip (near ok, NOT equal)"
+    },
+    "error_box": {
+      "border": "#a4514f",
+      "background": "#241a1a",
+      "role": "error box; text in text colour"
+    },
+    "ap_family_tints": {
+      "values": [
+        "hsl(200 70% 55% / .06)",
+        "hsl(200 70% 55% / .13)",
+        "hsl(200 70% 55% / .20)",
+        "hsl(200 70% 55% / .27)"
+      ],
+      "role": "vendor table: rows of the same AP family, adjacent families differ",
+      "decided": true
+    },
+    "walktest_area_colours": {
+      "values": [
+        "#6fb3d2",
+        "#8fbf6f",
+        "#b48ede",
+        "#d7a65a",
+        "#e08fb8",
+        "#5fc9b5",
+        "#c9c56a",
+        "#9aa7e8"
+      ],
+      "role": "one per area, cycles after 8"
+    },
+    "walktest_area_gap": {
+      "hex": "#0c0e11",
+      "role": "gap between areas in the site chart"
+    },
+    "spectrum_bssid_hue": {
+      "rule": "hue = int(sha1(utf8(bssid)).hexdigest()[0:4], 16) mod 360",
+      "input": "the bssid string exactly as stored, lower case with colons (schema 3.2); no other transform. Upper case, no colons or trailing space give a different hue, so normalise first.",
+      "test_vectors": {
+        "02:00:00:00:00:01": 159,
+        "02:00:00:00:00:02": 143,
+        "02:00:00:00:00:03": 131,
+        "02:00:00:00:00:04": 201,
+        "02:00:00:00:00:05": 208,
+        "02:00:00:00:00:0a": 65
+      },
+      "overlap_spread": {
+        "group_key": "(low edge, high edge, signal_dbm) exactly equal; Linux compares plot coordinates rounded to 2 decimals, MHz edges are equivalent. Partial overlap or touching edges is not a group; -60 equals -60.0. Built per panel (band); no chaining.",
+        "order": "members sorted by bssid string, ordinal (case-sensitive)",
+        "hue": "base = first member's own hue; step = 360 div n (integer); hue_i = (base + i * step) mod 360. Example: 01, 02, 03 grouped -> 159, 279, 39",
+        "dash": "array [u, u*(n-1)], offset u*i, u = 9",
+        "ungrouped": "own hue; stems (unknown width) are never spread",
+        "table_dot": "uses the spread hue (one value per bssid)",
+        "known_weaknesses_0_2_0": "overlap is not a real intersection; a spread hue can land near an ungrouped bell's hue; on 80+80 the table dot takes the last segment's hue. Do not reproduce fixes before a joint 0.2.0 change."
+      },
+      "bell_fill": "hsl(h 70% 55% / .13), .06 when overlapped",
+      "bell_stroke": "hsl(h 75% 66%)",
+      "stem_ring": "hsl(h 70% 66%)",
+      "swatch": "hsl(h 70% 62%)",
+      "role": "identifies a BSSID; not a signal colour",
+      "status": "agreed 2026-11-10 = Linux 0.1.0 behaviour (parity)"
+    }
+  },
+  "alpha_rules": {
+    "stale": "opacity .45 on stale panels/tables",
+    "disabled": "opacity .5",
+    "page_drawings": "opacity .8 (decided)",
+    "scan_band": "dim fill-opacity .14 (.24 ongoing)",
+    "outage": "bad stroke-opacity .5",
+    "spectrum_hover_others": "opacity .18",
+    "primary_hover": "brightness(1.12)"
+  },
+  "brand": {
+    "teal": {
+      "hex": "#30d5c8",
+      "role": "brand only: logo 'i', range rings, radar trail; NOT the UI accent (#6fb3d2)"
+    },
+    "wordmark_on_dark": "letters #ffffff, 'i' #30d5c8",
+    "wordmark_on_light": "letters default black, 'i' #30d5c8",
+    "app_icon_installed": "icon-teal: rounded square #30d5c8, i-mark #ffffff",
+    "icon_dark": "rounded square #141414, i-mark #30d5c8",
+    "typeface": "wordmark letters based on Figtree (SIL OFL 1.1); not used as a UI font"
+  },
+  "signal": {
+    "_note": "Linux has no weak-signal class in any table, chart or legend: signal is shown as a number; strip and lines are accent. Two places colour by dBm, with different thresholds.",
+    "splash_icons": {
+      "decorative": true,
+      "rule": ">= -60 ok (3 arcs); >= -70 accent (2); >= -77 warn (1); else bad (1); lower bounds inclusive",
+      "decided": "splash colours by signal class (kararlar 3101); thresholds not recorded as a decision"
+    },
+    "walktest_worst_cell": {
+      "rule": "min_dbm < -80 (strict) -> warn, value shown as number",
+      "threshold_source": "server WEAK_SIGNAL_DBM = -80"
+    },
+    "rule_engine_constants_non_visual": {
+      "floor": -82,
+      "strong": -67,
+      "adequate": -67,
+      "usable": -72,
+      "weak": -80,
+      "drop_prone": -75,
+      "late_roam": -75,
+      "alt_band": -70,
+      "weak_high_band": -75
+    },
+    "shared_class": {
+      "status": "agreed 2026-11-10 (Arda approved); Android now, Linux 0.2.0",
+      "rule": "s >= -60 -> 4 bars, ok; s >= -70 -> 3 bars, ok; s >= -77 -> 2 bars, warn; else 1 bar, bad; null -> no bars, no class",
+      "number": "always shown, in text colour",
+      "accent": "never a class colour (splash icons stay decorative)",
+      "linux_0_2_0": "walk-test worst cell moves from '< -80 warn' to this rule"
+    }
+  },
+  "states": {
+    "unknown_value": {
+      "text": "-",
+      "key": "cell.unknown",
+      "colour": "muted_text #5c646f in network/vendor tables and link panel; dim in walk-test cells",
+      "italic": false,
+      "decided": true
+    },
+    "stale_results": {
+      "style": "old results stay at opacity .45; above them a note in warn text with a 2px warn left bar",
+      "per_row_freshness": "none in the UI"
+    },
+    "hidden_network": {
+      "text": "hidden (cell.hidden)",
+      "colour": "warn",
+      "italic": false,
+      "second_cue": "the word itself",
+      "decided": true
+    },
+    "disconnected": {
+      "status_off": "bad",
+      "status_on": "accent",
+      "rssi_outage": "bad line at .5"
+    },
+    "error_box": {
+      "border": "1px #a4514f",
+      "background": "#241a1a",
+      "radius_px": 4,
+      "text": "text"
+    },
+    "disabled": {
+      "opacity": 0.5,
+      "cursor": "not-allowed"
+    },
+    "mock_badge": {
+      "text": "MOCK",
+      "border": "1px warn",
+      "colour": "warn",
+      "size_rem": 0.75,
+      "letter_spacing_em": 0.08,
+      "radius_px": 3
+    },
+    "locked_chip": "checked look (accent on #1d2a33), tick replaced by a lock icon",
+    "status_badge": {
+      "shape": "pill radius 999px, 1px currentColor border, .75rem",
+      "completed": "ok",
+      "running": "accent",
+      "on": "accent",
+      "interrupted": "warn",
+      "aborted": "bad",
+      "unreadable": "bad",
+      "off": "bad",
+      "stopped": "dim (neutral on purpose, decided)"
+    },
+    "loading": "the word plus animated dots; one pulse dot; no spinner; static under prefers-reduced-motion",
+    "reduced_motion": "animations stop or become static",
+    "not_freshly_heard": "snapshot/walk-test rows of an AP seen in the scan table but heard 0 times: one dim note cell across the signal columns ('seen in the scan table, no current signal reading'); no number is invented. The live networks table has no per-row freshness style.",
+    "encrypted_unknown": "security cell 'encrypted?' with a title explaining the privacy bit is set but no security IE is present"
+  },
+  "no_value_kinds": {
+    "linux_0_1_0": {
+      "summary": "Linux does not tell the kinds apart. Every unknown value is '-' (decided). On read, an absent core key becomes null, so 'not recorded' and 'could not be read' look the same; not_available / not_applicable lists are kept in the imported file but never reach the UI.",
+      "security_details": "mfp, ciphers, AKM, WPS, 11k/v/r are recorded but not displayed anywhere in the UI.",
+      "field_specific": {
+        "security": "'encrypted?' + title when encrypted without a security IE",
+        "width": "'-' + title 'width could not be derived'; spectrum draws a dashed stem with a ring instead of a bell (legend explains); a 'Networks with unknown width' list",
+        "generation": "'-' + title naming the basis (e.g. no HT/VHT/HE IE)",
+        "vendor": "'-' + title naming the basis",
+        "bss_load": "'-' when absent; a real 0 stays 0",
+        "walktest_environment": "'not measured in this mode' / 'failed'",
+        "detection_rate_without_last_seen": "a sentence instead of a number",
+        "generic_dash": "no tooltip or legend explains a plain '-'"
+      },
+      "csv": "empty cell (a dash is presentation)"
+    },
+    "shared_rule": "The contract separates null, key absent, not_available and not_applicable (principle 2, section 4); the words below are fixed for both sides.",
+    "shared_words": {
+      "status": "agreed 2026-11-10; Android now, Linux 0.2.0",
+      "null": "unread",
+      "key_absent": "not recorded (em dash in dense tables)",
+      "not_available": "not collected",
+      "not_applicable": "not applicable",
+      "also_used": [
+        "from AP",
+        "phone view",
+        "encrypted, type unknown"
+      ]
+    }
+  },
+  "ssid_display": {
+    "status": "agreed 2026-11-10 (Arda approved); fills schema 3.3 'Display' / section 11 item 5; Android now, Linux 0.2.0",
+    "file": "the stored value never changes; neutralising happens on display",
+    "characters": "Unicode Cc (U+0000-001F, U+007F, U+0080-009F), U+202A-202E, U+2066-2069, U+2028, U+2029, U+200E, U+200F, U+061C. ZWJ/ZWNJ and other Cf are shown as they are.",
+    "screen": "each such character as a boxed code, e.g. 'U+202E', in the monospace font",
+    "edge_spaces": "a leading or trailing space as a faint U+2420",
+    "note": "name contains control characters",
+    "plain_text": "terminal, CSV, log: '<U+202E>'",
+    "linux_0_1_0": "unchanged (schema L9-21)"
+  },
+  "colour_alone": {
+    "shared_rule": "Meaning is never carried by colour alone: every coloured state also has a word, number or icon.",
+    "linux_0_1_0_with_second_cue": "hidden (word), MOCK (word), status badges (word), connected/disconnected (sentence), same-channel rows (tag), drops (count), stale (note), error/result/broken rows (sentence), checked chip (tick), locked chip/delete (lock icon), current nav (underline), RSSI outage and scan band (legend), splash (arcs + number)",
+    "linux_0_1_0_colour_only": [
+      "vendor table AP-family row tints",
+      "spectrum bell/stem hue and swatch dots (which curve is which network; hover/title only)",
+      "walk-test worst cell warn = below -80 dBm (number shown, meaning by colour)",
+      "walk-test roam vs reconnect markers: same dashed line, accent vs warn (labels only on labelled charts)",
+      "pressed buttons (band filter / mode)",
+      "current Hedy conversation",
+      "current walk-test area step",
+      "user's Hedy message bar (plus position)",
+      "row hover/highlight tints (transient)"
+    ],
+    "note": "The colour-only places are Linux 0.1.0 deviations from the shared rule; Android should not copy them. Fixes are Linux 0.2.0 work."
+  },
+  "typography": {
+    "family": "ui-monospace, \"DejaVu Sans Mono\", Menlo, monospace (one stack for everything; no sans-serif)",
+    "body": "14px, line-height 1.55",
+    "rem_base_note": "no html font-size rule: 1rem = 16px",
+    "scale": [
+      {
+        "rem": 0.82,
+        "px": 13.1,
+        "use": "controls, tables, meta, nav"
+      },
+      {
+        "rem": 0.78,
+        "px": 12.5,
+        "use": "legend, notes, footer, pre"
+      },
+      {
+        "rem": 0.75,
+        "px": 12,
+        "use": "badges, small notes"
+      },
+      {
+        "rem": 0.8,
+        "px": 12.8,
+        "use": "panel count, unknown, steps"
+      },
+      {
+        "rem": 0.9,
+        "px": 14.4,
+        "use": "h3"
+      },
+      {
+        "rem": 0.95,
+        "px": 15.2,
+        "use": "h2"
+      },
+      {
+        "rem": 1.25,
+        "px": 20,
+        "use": "page/subpage titles"
+      },
+      {
+        "rem": 1.3,
+        "px": 20.8,
+        "use": "h1"
+      },
+      {
+        "rem": 1.5,
+        "px": 24,
+        "use": "walk-test clock"
+      },
+      {
+        "rem": 1.6,
+        "px": 25.6,
+        "use": "walk-test current area"
+      },
+      {
+        "rem": 0.72,
+        "px": 11.5,
+        "use": "tag"
+      },
+      {
+        "rem": 0.66,
+        "px": 10.6,
+        "use": "edition label"
+      }
+    ],
+    "weights": "600 for headings, table headers, primary button, names; h1/h3 browser bold",
+    "letter_spacing": {
+      "h1": ".04em",
+      "badge": ".08em",
+      "edition": ".14em uppercase"
+    },
+    "italic": "none",
+    "numbers": "tabular-nums on time scrubber",
+    "charts": "11px text at every width, values and area names 12px, never scaled (decided)",
+    "bundled_fonts": "none"
+  },
+  "shape": {
+    "radius_px": {
+      "controls_badges_tags": 3,
+      "panels_boxes": 4,
+      "status_pill": 999,
+      "dots": "50%",
+      "progress_bar": 2
+    },
+    "borders": "1px solid hairlines; 2px for nav underline and left bars (stale note, result strip, user message)",
+    "spacing_px": {
+      "heading_to_content": 6.4,
+      "blocks": 14.4,
+      "sections": 22.4,
+      "decided": true
+    },
+    "padding": {
+      "controls": ".3rem .7rem",
+      "inputs": ".28rem .5rem",
+      "cells": ".28rem .55rem",
+      "boxes": ".7rem .9rem",
+      "panel": ".8rem .9rem"
+    },
+    "focus_ring": "outline 2px solid accent, offset 2px, on every control (decided)",
+    "shadows": "none"
+  },
+  "decided_rules_refs": "docs/kararlar.md 731-736, 767-779, 2614, 2637, 2666-2667, 2682-2683, 2689, 2692, 2694, 2702, 2705, 2708, 2711, 2956, 3101, 3109",
+  "change_rule": "Changed only by notification with a new revision and sha256."
+}

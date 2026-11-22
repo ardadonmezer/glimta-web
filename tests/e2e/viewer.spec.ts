@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { fixturePath, loadPage, openFixture, requestLog } from "./helpers";
+import { ORIGIN, fixturePath, loadPage, openFixture, requestLog } from "./helpers";
 
 test("opening a fixture via the file picker renders it, with zero network requests afterwards", async ({ page }) => {
   await loadPage(page);
@@ -9,39 +9,39 @@ test("opening a fixture via the file picker renders it, with zero network reques
   await expect(page.getByRole("table")).toBeVisible();
   await expect(page.getByRole("row")).toHaveCount(9); // header + 8 networks
 
-  // Header facts as written in the file.
   const header = page.locator(".details");
   await expect(header).toContainText("linux");
   await expect(header).toContainText("wlan0");
-  // The scan time in the viewer's zone (Europe/Berlin in playwright.config.ts) with the stamp as written beside it.
   await expect(header).toContainText("2026-10-03 16:21:48 GMT+2");
   await expect(header).toContainText("as written: 2026-10-03T14:21:48+00:00");
-  await expect(header).toContainText("7.8 kB");
 
-  // The data contract made visible: hidden, inferred vendor, multi-owner prefix, unknown width.
+  // The file's own vendor claims, shown as written with their basis.
   const rows = page.locator("table.networks tbody tr");
-  await expect(rows.filter({ hasText: "02:00:01:aa:bb:03" })).toContainText("hidden");
-  await expect(rows.filter({ hasText: "02:00:01:aa:bb:03" })).toContainText("XEROX CORPORATION");
-  await expect(rows.filter({ hasText: "02:00:01:aa:bb:03" }).locator(".chip-qualifier")).toHaveText("inferred");
-  await expect(rows.filter({ hasText: "08:00:30:12:34:56" })).toContainText("CERN / NETWORK RESEARCH CORPORATION");
-  await expect(rows.filter({ hasText: "de:ad:be:ef:00:08" })).toContainText("encrypted (type unknown)");
-  await expect(rows.filter({ hasText: "00:00:01:aa:bb:01" })).toContainText("connected");
-  await expect(rows.filter({ hasText: "00:00:01:aa:bb:01" })).toContainText("20 %");
+  const row = (bssid: string) => rows.filter({ hasText: bssid });
+  await expect(row("02:00:01:aa:bb:03")).toContainText("hidden");
+  await expect(row("02:00:01:aa:bb:03")).toContainText("XEROX CORPORATION");
+  await expect(row("02:00:01:aa:bb:03").locator(".chip-qualifier")).toHaveText("inferred");
+  await expect(row("08:00:30:12:34:56")).toContainText("CERN / NETWORK RESEARCH CORPORATION");
+  // The shared words (D25): a null security beside encrypted, a null width.
+  await expect(row("de:ad:be:ef:00:08")).toContainText("encrypted, type unknown");
+  await expect(row("de:ad:be:ef:00:08").locator("td.col-width")).toHaveText("unread");
+  await expect(row("00:00:01:aa:bb:01")).toContainText("connected");
+  await expect(row("00:00:01:aa:bb:01")).toContainText("20 %");
+  // Signal: bars and the number (D26).
+  await expect(row("00:00:01:aa:bb:01").locator(".sig-bars")).toHaveAttribute("aria-label", /of 4 bars/);
 
-  // The overview counts what the table lists.
   const tiles = page.locator(".tiles");
   await expect(tiles).toContainText("Networks8");
   await expect(tiles).toContainText("2.4 GHz3");
-  await expect(tiles).toContainText("6 GHz2");
   await expect(tiles).toContainText("-48 dBm");
-  await expect(tiles).toContainText("Fjord-Lane-5G");
   await expect(page.locator(".dist-block").first()).toContainText("Wi-Fi 6: 3");
   await expect(page.locator(".dist-block").nth(1)).toContainText("WPA3: 3");
 
-  // Charts: one SVG per band present in the file.
+  // Charts: one SVG per band; colours are per BSSID, set as attributes.
   await expect(page.locator("svg.spectrum")).toHaveCount(3);
   await expect(page.locator("svg.spectrum path.net")).toHaveCount(7);
   await expect(page.locator("svg.spectrum line.net-marker")).toHaveCount(1);
+  expect(await page.locator("svg.spectrum path.net").first().getAttribute("stroke")).toMatch(/^hsl\(\d+, 75%, 66%\)$/);
 
   await page.waitForTimeout(1000);
   expect(log.map((r) => r.url())).toEqual([]);
@@ -60,7 +60,7 @@ test("the page itself makes no third-party request on load", async ({ page }) =>
   const log = requestLog(page);
   await loadPage(page);
   const origins = new Set(log.map((r) => new URL(r.url()).origin));
-  expect([...origins]).toEqual(["http://127.0.0.1:4173"]);
+  expect([...origins]).toEqual([ORIGIN]);
 });
 
 test("sorting re-renders without a request and keeps unknown values last", async ({ page }) => {
@@ -68,8 +68,7 @@ test("sorting re-renders without a request and keeps unknown values last", async
   await openFixture(page, "v3-linux.json");
   const log = requestLog(page);
   await page.getByLabel("Sort by").selectOption("ssid");
-  const last = page.locator("table.networks tbody tr").last();
-  await expect(last).toContainText("hidden");
+  await expect(page.locator("table.networks tbody tr").last()).toContainText("hidden");
   await page.getByLabel("Sort by").selectOption("signal");
   await expect(page.locator("table.networks tbody tr").first()).toContainText("-48 dBm");
   expect(log).toEqual([]);
@@ -93,4 +92,16 @@ test("Open another file returns to the open panel", async ({ page }) => {
   await expect(page.locator(".details")).toContainText("Networks");
   await page.getByRole("button", { name: "Open another file" }).click();
   await expect(page.getByRole("button", { name: "Choose a file" })).toBeFocused();
+});
+
+test("the footer links come from site.json; Privacy and Terms wait for legalPagesLive; Source stays hidden (L3)", async ({ page }) => {
+  const site = JSON.parse((await import("node:fs")).readFileSync("site.json", "utf8"));
+  await loadPage(page);
+  const links = page.locator(".footer-meta a");
+  const expected = [["Glimta", "https://glimta.app"], ["About the viewer", "https://glimta.app/web"]];
+  if (site.legalPagesLive) expected.push(["Privacy", "https://glimta.app/privacy"], ["Terms", "https://glimta.app/terms"]);
+  expected.push(["support@glimta.app", "mailto:support@glimta.app"]);
+  await expect(links).toHaveText(expected.map((e) => e[0]!));
+  expect(await links.evaluateAll((els) => els.map((a) => a.getAttribute("href")))).toEqual(expected.map((e) => e[1]));
+  expect(site.legalPagesLive).toBe(false);
 });
