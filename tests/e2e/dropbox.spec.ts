@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { loadPage, openFixture, requestLog } from "./helpers";
+import { ORIGIN, loadPage, openFixture, requestLog } from "./helpers";
 
 const isDropbox = (url: string): boolean => /(^|\.)dropbox\.com$|dropboxusercontent\.com$/.test(new URL(url).hostname);
 
@@ -26,7 +26,7 @@ test("clicking the button loads dropins.js from www.dropbox.com with the app key
   await expect(page.locator("#status")).toHaveText("Cancelled.");
   expect(fetched).toEqual(["https://www.dropbox.com/static/api/2/dropins.js"]);
   expect(await page.locator("script#dropboxjs").getAttribute("data-app-key")).toBe("hs1zdu1e369ggsr");
-  const thirdParty = log.map((r) => r.url()).filter((u) => !u.startsWith("http://127.0.0.1"));
+  const thirdParty = log.map((r) => r.url()).filter((u) => !u.startsWith(ORIGIN));
   expect(thirdParty).toEqual(["https://www.dropbox.com/static/api/2/dropins.js"]);
 });
 

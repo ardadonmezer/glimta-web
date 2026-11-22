@@ -10,6 +10,9 @@ export const fixturePath = (name: string): string => resolve(ROOT, "fixtures", n
 export const ARTIFACTS = resolve(ROOT, "playwright-artifacts");
 mkdirSync(ARTIFACTS, { recursive: true });
 
+/** The origin under test: the local server, or the live site with PW_BASE_URL. */
+export const ORIGIN = new URL(process.env.PW_BASE_URL ?? "http://127.0.0.1:4173").origin;
+
 /** Load the page and wait until nothing is in flight. */
 export async function loadPage(page: Page): Promise<void> {
   await page.goto("/", { waitUntil: "networkidle" });

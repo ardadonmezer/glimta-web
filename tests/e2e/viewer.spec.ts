@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { fixturePath, loadPage, openFixture, requestLog } from "./helpers";
+import { ORIGIN, fixturePath, loadPage, openFixture, requestLog } from "./helpers";
 
 test("opening a fixture via the file picker renders it, with zero network requests afterwards", async ({ page }) => {
   await loadPage(page);
@@ -60,7 +60,7 @@ test("the page itself makes no third-party request on load", async ({ page }) =>
   const log = requestLog(page);
   await loadPage(page);
   const origins = new Set(log.map((r) => new URL(r.url()).origin));
-  expect([...origins]).toEqual(["http://127.0.0.1:4173"]);
+  expect([...origins]).toEqual([ORIGIN]);
 });
 
 test("sorting re-renders without a request and keeps unknown values last", async ({ page }) => {

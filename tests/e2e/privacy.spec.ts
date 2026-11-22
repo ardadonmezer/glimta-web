@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { zipFixtures } from "../../scripts/make-zip-fixtures.mjs";
-import { loadPage, openBytes, openFixture } from "./helpers";
+import { ORIGIN, loadPage, openBytes, openFixture } from "./helpers";
 
 /** Everything the viewer's own origin could keep (D33, G1). */
 async function storage(page: Page) {
@@ -11,7 +11,7 @@ async function storage(page: Page) {
     idb: "databases" in indexedDB ? (await indexedDB.databases()).length : 0,
     caches: "caches" in window ? (await caches.keys()).length : 0,
   }));
-  const cookies = await page.context().cookies("http://127.0.0.1:4173");
+  const cookies = await page.context().cookies(ORIGIN);
   return { ...inPage, cookies: cookies.length };
 }
 const EMPTY = { local: 0, session: 0, cookie: "", idb: 0, caches: 0, cookies: 0 };

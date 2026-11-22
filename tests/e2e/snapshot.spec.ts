@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { zipFixtures } from "../../scripts/make-zip-fixtures.mjs";
-import { loadPage, openBytes, openFixture, requestLog } from "./helpers";
+import { ORIGIN, loadPage, openBytes, openFixture, requestLog } from "./helpers";
 
 test("a snapshot bundle opens on its overview: header, scan list, signal chart, statistics, notes (D29)", async ({ page }) => {
   await loadPage(page);
@@ -107,7 +107,7 @@ test("Try a demo and /?demo open the configured same-origin demo; nothing else i
   // Every demo address is locally administered: no vendor is shown at all (L6).
   await page.locator('button.scan-open[data-scan="1"]').click();
   await expect(page.locator("th.col-vendor")).toHaveCount(0);
-  expect(direct.filter((r) => !r.url().startsWith("http://127.0.0.1:4173/"))).toEqual([]);
+  expect(direct.filter((r) => !r.url().startsWith(`${ORIGIN}/`))).toEqual([]);
 });
 
 test("scans keep the order the producer received them, even when scanned_at says otherwise (R5)", async ({ page }) => {
