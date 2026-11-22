@@ -9,7 +9,8 @@ export interface OpenedFile {
   size: number;
   /** Which source produced it: "local", "dropbox", ... (a code, not a sentence). */
   origin: string;
-  text(): Promise<string>;
+  /** The raw bytes: a zip is told by its signature, never by name or type (addendum Z2). */
+  bytes(): Promise<Uint8Array>;
 }
 
 export interface FileSource {
@@ -18,6 +19,8 @@ export interface FileSource {
   labelKey: string;
   /** Locale key of a short note under the button, if any. */
   noteKey?: string;
+  /** Locale key of a one-line hint under the note, if any. */
+  hintKey?: string;
   /** Resolve the chosen file, or null when the user cancelled. Called from a click handler. */
   open(): Promise<OpenedFile | null>;
 }

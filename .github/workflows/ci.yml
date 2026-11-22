@@ -78,4 +78,6 @@ jobs:
           wranglerVersion: "4.149.0"
           command: deploy
       - name: Post-deploy check (headers and the deployed commit)
-        run: node scripts/check-deploy.mjs "${{ steps.deploy.outputs.deployment-url }}" "${{ github.sha }}"
+        # SITE_URL (a repository variable) names the public host once a custom
+        # domain is attached; until then the deployment's own URL is checked (D34).
+        run: node scripts/check-deploy.mjs "${{ vars.SITE_URL || steps.deploy.outputs.deployment-url }}" "${{ github.sha }}"

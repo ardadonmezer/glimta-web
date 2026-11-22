@@ -1,45 +1,49 @@
 /*
- * Screen tokens (docs/DECISIONS.md, D14): the Glimta application's dark
- * palette, with the brand teal as the one accent. tests/unit/contrast checks
- * every pair declared in the comment block below for WCAG AA, so a token
- * added here is added there too.
+ * Screen tokens: the shared design tokens, revision 2
+ * (schema/design-tokens-v1.json; docs/DECISIONS.md, D26). The UI accent is
+ * the tokens' --accent; the brand teal lives only in the logo files.
+ * tests/unit/contrast checks every pair declared in the comment block below
+ * for WCAG AA, so a token added here is added there too.
  *
  * contrast-pairs:
  *   --text on --bg --panel --raised
  *   --dim on --bg --panel --raised
- *   --teal on --bg --panel --raised
- *   --warn on --bg --panel
+ *   --accent on --bg --panel --raised --chip-checked
+ *   --warn on --bg --panel --raised
  *   --bad on --bg --panel
- *   --ok on --bg --panel
- *   --on-teal on --teal
- *   --on-badge on --badge-bg
- *   --on-teal on --teal
+ *   --ok on --bg --panel --raised
+ *   --on-accent on --accent
  *
- * non-text-pairs (3:1, component boundaries):
+ * non-text-pairs (3:1, component boundaries and signal bars):
  *   --control-border on --bg --panel --raised
+ *   --ok on --panel
+ *   --warn on --panel
+ *   --bad on --panel
+ *   --bar-off on --panel
  */
 :root {
   color-scheme: dark;
+  /* tokens */
   --bg: #101216;
   --panel: #171a20;
-  --raised: #1f242c;
   --line: #262b33;
-  --line-strong: #343b45;
-  --control-border: #6b7684;
   --text: #d8dee9;
   --dim: #8b949e;
-  --teal: #30d5c8;
-  --teal-deep: #0f766e;
-  --on-teal: #0b2d2a;
+  --accent: #6fb3d2;
   --warn: #d7a65a;
   --bad: #d1615d;
   --ok: #7fc48f;
-  --badge-bg: #16302f;
-  --on-badge: #8fe8df;
-  --focus: #30d5c8;
-  --strong: #30d5c8;
-  --fair: #d7a65a;
-  --weak: #8b949e;
+  /* the tokens' literal colours */
+  --raised: #1f242c;
+  --chip-checked: #1d2a33;
+  --row-hover: #1d222a;
+  /* text on an accent fill is the page surface (tokens: bg "text on accent-filled buttons") */
+  --on-accent: #101216;
+  /* viewer additions, recorded in D14/D26 */
+  --line-strong: #343b45;
+  --control-border: #6b7684;
+  --bar-off: #6b7684;
+  --focus: #6fb3d2;
 
   --font-sans: "DejaVu Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: "DejaVu Sans Mono", ui-monospace, Menlo, Consolas, monospace;
@@ -54,6 +58,6 @@
   --space-5: 1.5rem;
   --space-6: 2.25rem;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 8px 24px rgba(0, 0, 0, 0.25);
-  --glow: 0 0 0 1px rgba(48, 213, 200, 0.25), 0 0 18px rgba(48, 213, 200, 0.18);
+  --glow: 0 0 0 1px rgba(111, 179, 210, 0.25), 0 0 18px rgba(111, 179, 210, 0.16);
   --ease: 160ms ease-out;
 }

@@ -60,7 +60,7 @@ function opened(file: ChooserFile): OpenedFile {
     name: file.name,
     size: file.bytes,
     origin: "dropbox",
-    async text() {
+    async bytes() {
       let response: Response;
       try {
         response = await fetch(file.link);
@@ -72,7 +72,7 @@ function opened(file: ChooserFile): OpenedFile {
       if (Number.isFinite(declared) && declared > 0) checkSize(declared);
       const blob = await response.blob();
       checkSize(blob.size);
-      return blob.text();
+      return new Uint8Array(await blob.arrayBuffer());
     },
   };
 }
@@ -81,6 +81,7 @@ export const dropboxSource: FileSource = {
   id: "dropbox",
   labelKey: "open.dropbox",
   noteKey: "open.dropbox_note",
+  hintKey: "open.dropbox_hint",
   async open() {
     await loadDropins();
     const dropbox = window.Dropbox;
@@ -89,7 +90,7 @@ export const dropboxSource: FileSource = {
       dropbox.choose({
         linkType: "direct",
         multiselect: false,
-        extensions: [".json"],
+        extensions: [".json", ".zip"],
         success: (files) => resolve(files[0] ? opened(files[0]) : null),
         cancel: () => resolve(null),
       });

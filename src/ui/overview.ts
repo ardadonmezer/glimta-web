@@ -1,15 +1,18 @@
 /**
- * The scan info section (docs/DECISIONS.md, D16, D17): the details card,
- * the overview tiles and the two distribution bars. Everything shown is a
- * field of the file or a count of its networks; nothing is inferred.
+ * The scan info section (docs/DECISIONS.md, D16, D17, D23): the details
+ * card, the overview tiles and the two distribution bars. Everything shown
+ * is a field of the file, a count of its networks, or what the contract lets
+ * a reader derive (5.3c); nothing is inferred.
  */
 import { t } from "../i18n";
 import type { Masker } from "../mask";
+import { securityConsistency } from "../reader/security";
 import type { NetworkRecord, ScanRecord } from "../reader/types";
-import { BANDS_IN_ORDER, bandOf, nameOf } from "./charts";
+import { BANDS_IN_ORDER, bandOf } from "./charts";
 import { h, s } from "./dom";
-import { dbm, fileSize, localTime, signalClass } from "./format";
+import { barsText, dbm, fileSize, localTime, missingText, signalClass } from "./format";
 import { icon } from "./icons";
+import { nameText } from "./names";
 
 export interface DetailsOptions {
   masker: Masker;
@@ -34,7 +37,7 @@ export function detailsCard(record: ScanRecord, { masker, masked, file }: Detail
   rows.push({
     icon: "chip",
     label: t("header.platform"),
-    value: record.sourcePlatform.recognised ? record.sourcePlatform.code : t("header.platform_unknown", { code: record.sourcePlatform.code }),
+    value: record.sourcePlatform.recognised ? record.sourcePlatform.code : t("value.unknown"),
     mono: true,
   });
   rows.push({
@@ -48,10 +51,10 @@ export function detailsCard(record: ScanRecord, { masker, masked, file }: Detail
     badge: t("header.schema_supported"),
   });
   if (record.interface.kind !== "not_recorded") {
-    rows.push({ icon: "radio", label: t("header.interface"), value: record.interface.kind === "value" ? masker.text(record.interface.value) : t(`value.${record.interface.kind}`), mono: true });
+    rows.push({ icon: "radio", label: t("header.interface"), value: record.interface.kind === "value" ? masker.card(record.interface.value) : missingText(record.interface.kind), mono: true });
   }
   if (record.source.kind !== "not_recorded") {
-    rows.push({ icon: "tag", label: t("header.source"), value: record.source.kind === "value" ? masker.text(record.source.value) : t(`value.${record.source.kind}`), mono: true });
+    rows.push({ icon: "tag", label: t("header.source"), value: record.source.kind === "value" ? masker.source(record.source.value) : missingText(record.source.kind), mono: true });
   }
   rows.push({ icon: "hash", label: t("header.networks"), value: String(record.networks.length), mono: true });
 
@@ -75,10 +78,10 @@ export function detailsCard(record: ScanRecord, { masker, masked, file }: Detail
 
 const signalOf = (n: NetworkRecord): number | undefined => (n.signalDbm.kind === "value" ? n.signalDbm.value : undefined);
 
-/** The stat tiles: counts and two facts straight from the networks. */
+/** The stat tiles: counts and facts straight from the networks. */
 export function overviewTiles(record: ScanRecord, masker: Masker): HTMLElement {
   const nets = record.networks;
-  const tile = (label: string, value: string, detail?: string, cls = ""): HTMLElement =>
+  const tile = (label: string, value: string | Node, detail?: string | Node, cls = ""): HTMLElement =>
     h("div", { class: `tile ${cls}`.trim() }, h("span", { class: "tile-label" }, label), h("span", { class: "tile-value" }, value), detail ? h("span", { class: "tile-detail" }, detail) : null);
 
   const tiles = h("div", { class: "tiles" }, tile(t("overview.total"), String(nets.length)));
@@ -92,24 +95,34 @@ export function overviewTiles(record: ScanRecord, masker: Masker): HTMLElement {
   }
   if (strongest) {
     const v = signalOf(strongest)!;
-    tiles.append(tile(t("overview.strongest"), dbm(v), `${nameOf(strongest, masker)} · ${t(`signal.${signalClass(v)}`)}`, "tile-wide"));
+    tiles.append(tile(t("overview.strongest"), dbm(v), `${nameText(strongest, masker)} · ${barsText(signalClass(v))}`, "tile-wide"));
   } else if (nets.length) {
-    tiles.append(tile(t("overview.strongest"), t("value.unknown")));
+    tiles.append(tile(t("overview.strongest"), t("overview.no_signal")));
   }
-  const connected = nets.find((n) => n.associated.kind === "value" && n.associated.value);
-  if (connected) {
-    const band = bandOf(connected);
-    const channel = connected.channel.kind === "value" ? String(connected.channel.value) : t("value.unknown");
-    const sig = signalOf(connected);
-    tiles.append(
-      tile(
-        t("overview.connected"),
-        nameOf(connected, masker),
-        t("overview.connected_detail", { band: band ?? t("value.unknown"), channel, signal: sig === undefined ? t("value.unknown") : dbm(sig) }),
-        "tile-wide tile-connected",
-      ),
-    );
+  // Several BSSes may be associated (MLO links, 3.2): every one is listed.
+  const connected = nets.filter((n) => n.associated.kind === "value" && n.associated.value);
+  if (connected.length) {
+    const links = connected.map((n) => {
+      const sig = signalOf(n);
+      return t("overview.connected_detail", {
+        band: bandOf(n) ?? missingText(n.band.kind === "value" ? "unread" : n.band.kind),
+        channel: n.channel.kind === "value" ? String(n.channel.value) : missingText(n.channel.kind),
+        signal: sig === undefined ? missingText(n.signalDbm.kind === "value" ? "unread" : n.signalDbm.kind) : dbm(sig),
+      });
+    });
+    const names = [...new Set(connected.map((n) => nameText(n, masker)))].join(", ");
+    const detail = h("span", {}, ...links.flatMap((l, i) => (i ? [h("br"), l] : [l])));
+    tiles.append(tile(connected.length > 1 ? t("overview.connected_links", { count: connected.length }) : t("overview.connected"), names, detail, "tile-wide tile-connected"));
   }
+  // 5.3c, derived when reading: is the own network's security the same on every BSS?
+  const c = securityConsistency(record);
+  const consistency =
+    c.result === "unknown"
+      ? t(`consistency.${c.reason}`)
+      : c.result === "inconsistent"
+        ? t("consistency.inconsistent_detail", { common: c.common ?? missingText("unread"), count: c.differing.length })
+        : t(`consistency.${c.result}_detail`, { count: c.group.length });
+  if (connected.length) tiles.append(tile(t("overview.consistency"), t(`consistency.${c.result}`), consistency, `tile-wide tile-consistency tile-${c.result}`));
   return h("section", { class: "overview", "aria-labelledby": "overview-heading" }, h("h2", { id: "overview-heading" }, t("overview.heading")), tiles);
 }
 
@@ -123,8 +136,8 @@ export function generationSegments(nets: NetworkRecord[]): Segment[] {
   const counts = new Map<string, number>();
   const bump = (k: string): void => void counts.set(k, (counts.get(k) ?? 0) + 1);
   for (const n of nets) {
-    if (n.generation.kind === "value") bump(t("unit.generation", { n: n.generation.value }));
-    else bump(t(`value.${n.generation.kind}`));
+    if (n.generation.kind === "value") bump(n.generation.value.recognised ? t("unit.generation", { n: n.generation.value.n }) : t("value.unknown"));
+    else bump(missingText(n.generation.kind));
   }
   const order = (k: string): number => {
     const m = /(\d+)$/.exec(k);
@@ -138,9 +151,9 @@ export function securitySegments(nets: NetworkRecord[]): Segment[] {
   const counts = new Map<string, number>();
   for (const n of nets) {
     let k: string;
-    if (n.security.kind === "value") k = n.security.value;
-    else if (n.security.kind === "unknown" && n.encrypted.kind === "value" && n.encrypted.value) k = t("value.encrypted_type_unknown");
-    else k = t(`value.${n.security.kind}`);
+    if (n.security.kind === "value") k = n.security.value.recognised ? n.security.value.code : t("value.unknown");
+    else if (n.security.kind === "unread" && n.encrypted.kind === "value" && n.encrypted.value) k = t("value.encrypted_type_unknown");
+    else k = missingText(n.security.kind);
     counts.set(k, (counts.get(k) ?? 0) + 1);
   }
   return [...counts].map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));

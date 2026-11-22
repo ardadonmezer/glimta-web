@@ -41,7 +41,17 @@ export function poppler(tool: "pdftotext" | "pdftoppm" | "pdfinfo", args: string
   }
 }
 
-/** Every SSID, BSSID and the file name of fixtures/v3-linux.json: none may reach a masked PDF. */
+/** Open bytes through the file picker's input under any name and type: a zip is told by its signature. */
+export async function openBytes(page: Page, name: string, buffer: Buffer, mimeType = "application/octet-stream"): Promise<void> {
+  await page.locator("#file-input").setInputFiles({ name, mimeType, buffer });
+}
+
+/** The vendor prefix (first three octets) of an address. */
+export const oui = (bssid: string): string => bssid.split(":").slice(0, 3).join(":");
+
+const V3_LINUX_BSSIDS = ["00:00:01:aa:bb:01", "00:00:01:aa:bb:02", "02:00:01:aa:bb:03", "08:00:30:12:34:56", "00:01:01:00:00:07", "de:ad:be:ef:00:08", "00:1b:c5:00:0a:09", "00:1b:c5:00:0a:0a"];
+
+/** Everything in fixtures/v3-linux.json that names a network, a device, a vendor or the file: none may reach a masked PDF (E3). */
 export const LINUX_FIXTURE_SECRETS = [
   "Fjord-Lane-5G",
   "Fjord-Lane-6G",
@@ -50,13 +60,12 @@ export const LINUX_FIXTURE_SECRETS = [
   "Workshop-Enterprise",
   "Legacy-Printer",
   "Atelier-7",
-  "00:00:01:aa:bb:01",
-  "00:00:01:aa:bb:02",
-  "02:00:01:aa:bb:03",
-  "08:00:30:12:34:56",
-  "00:01:01:00:00:07",
-  "de:ad:be:ef:00:08",
-  "00:1b:c5:00:0a:09",
-  "00:1b:c5:00:0a:0a",
+  ...V3_LINUX_BSSIDS,
+  ...V3_LINUX_BSSIDS.map(oui),
+  "XEROX",
+  "CERN",
+  "Converging Systems",
+  "Private",
+  "wlan0",
   "v3-linux.json",
 ];

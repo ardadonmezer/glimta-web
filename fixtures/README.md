@@ -16,3 +16,8 @@ that appear are those registry entries (`schema/oui.tsv`), not observations. Non
 | `v3-empty.json` | a scan with no networks |
 | `v2-unsupported.json`, `v4-newer.json` | the version gate |
 | `invalid-shape.json`, `no-schema-version.json`, `not-an-object.json`, `not-json.txt` | friendly errors |
+| `v3-synthetic-showcase.json` | an Android-style record with raw IEs, locally administered addresses only (no vendor prefix): MLO links over three bands, 320 MHz, hidden, OWE, Enterprise, unread width. The screenshots use it (D35, I2) |
+| `handoff/` | the Linux and Android sample files, byte copies with sha256 (`handoff/PROVENANCE.md`) |
+
+Zip fixtures are not stored: `scripts/make-zip-fixtures.mjs` builds them from
+the handoff Linux bundles in the tests.

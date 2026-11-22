@@ -17,6 +17,7 @@ describe("chart layout (D18)", () => {
     expect(channelOf("2.4", 2484)).toBe(14);
     expect(channelOf("5", 5180)).toBe(36);
     expect(channelOf("6", 5955)).toBe(1);
+    expect(channelOf("6", 5935)).toBe(2); // 5.1a's special case
   });
 
   it("fits the y axis to the data with round padding, not a fixed window", () => {
@@ -33,7 +34,7 @@ describe("chart layout (D18)", () => {
         .map((n) => ({
           network: n,
           segments: n.centerFreqMhz.kind === "value" && n.widthMhz.kind === "value" ? [{ from: n.centerFreqMhz.value - n.widthMhz.value / 2, to: n.centerFreqMhz.value + n.widthMhz.value / 2 }] : [],
-          signal: undefined,
+          signal: -60,
         }));
     expect(visibleIntervals("2.4", drawnFor("2.4"))).toEqual([{ from: 2400, to: 2485 }]);
     // 5180/80 MHz (5170-5250) and 5510/40 MHz (5490-5530): 240 MHz apart, so two intervals.
@@ -50,10 +51,18 @@ describe("chart layout (D18)", () => {
 
   it("can start the 6 GHz range at 5925 MHz and never drops below 120 MHz", () => {
     const n = readScan(fixture("v3-linux.json")).networks[0]!;
-    const one = visibleIntervals("6", [{ network: n, segments: [{ from: 5945, to: 5965 }], signal: undefined }]);
+    const one = visibleIntervals("6", [{ network: n, segments: [{ from: 5945, to: 5965 }], signal: -60 }]);
     expect(one[0]!.from).toBe(5925);
     expect(one[0]!.to - one[0]!.from).toBeGreaterThanOrEqual(120);
     const empty = visibleIntervals("5", []);
     expect(empty[0]!.to - empty[0]!.from).toBe(120);
+  });
+});
+
+describe("bands (5.1a)", () => {
+  it("falls back to the frequency with the contract's inclusive limits", async () => {
+    const { bandOf } = await import("../../src/ui/charts");
+    const at = (freq_mhz: number) => bandOf(readScan(JSON.stringify({ schema_version: 3, scanned_at: "x", source_platform: "linux", networks: [{ bssid: "02:00:00:00:00:01", freq_mhz }] })).networks[0]!);
+    expect([at(2401), at(2495), at(2400), at(4920), at(5150), at(5924), at(5925), at(7125), at(7126)]).toEqual(["2.4", "2.4", undefined, undefined, "5", "5", "6", "6", undefined]);
   });
 });

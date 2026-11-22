@@ -66,6 +66,28 @@ test("after a Dropbox file, Open another file reloads the page so no third-party
   expect(await page.locator("script#dropboxjs").count()).toBe(0);
 });
 
+test("the Chooser offers .json and .zip, with the Android hint beside the button (F3, Z2)", async ({ page }) => {
+  await page.route("https://www.dropbox.com/**", (route) =>
+    route.fulfill({ status: 200, contentType: "text/javascript", body: "window.Dropbox = { choose(o) { window.__ext = o.extensions; o.cancel(); } };" }),
+  );
+  await loadPage(page);
+  await expect(page.locator(".source-hint")).toHaveText("Glimta for Android saves to Apps/Glimta in your Dropbox.");
+  await page.getByRole("button", { name: "Open from Dropbox" }).click();
+  await expect(page.locator("#status")).toHaveText("Cancelled.");
+  expect(await page.evaluate(() => (window as unknown as { __ext: string[] }).__ext)).toEqual([".json", ".zip"]);
+});
+
+test("a zip from Dropbox (application/octet-stream) is read by its signature", async ({ page }) => {
+  const { zipFixtures } = await import("../../scripts/make-zip-fixtures.mjs");
+  await page.route("https://www.dropbox.com/**", (route) =>
+    route.fulfill({ status: 200, contentType: "text/javascript", body: `window.Dropbox = { choose(o) { o.success([{ name: "glimta-snapshot.zip", bytes: 7000, link: "https://uc1234.dl.dropboxusercontent.com/cd/0/get/s.zip" }]); } };` }),
+  );
+  await page.route("https://*.dropboxusercontent.com/**", (route) => route.fulfill({ status: 200, contentType: "application/octet-stream", body: zipFixtures()["valid-descriptor-utf8.zip"]! }));
+  await loadPage(page);
+  await page.getByRole("button", { name: "Open from Dropbox" }).click();
+  await expect(page.locator(".snapshot-details")).toContainText("glimta-snapshot.zip");
+});
+
 test("a failed dropins.js load is reported, not fatal", async ({ page }) => {
   await page.route("https://www.dropbox.com/**", (route) => route.abort());
   await loadPage(page);

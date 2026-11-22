@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { ARTIFACTS, loadPage, openFixture } from "./helpers";
+import { readFileSync } from "node:fs";
+import { ARTIFACTS, ROOT, loadPage, openFixture } from "./helpers";
 
 interface Box {
   x: number;
@@ -29,7 +30,7 @@ for (const [width, ratio, tolerance] of [
   test(`at ${width} px the charts keep their ratio, text size and label spacing, and a screenshot is written`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await loadPage(page);
-    await openFixture(page, "v3-linux.json");
+    await openFixture(page, "v3-synthetic-showcase.json");
     await expect(page.getByRole("table")).toBeVisible();
     await page.waitForTimeout(200);
 
@@ -73,9 +74,29 @@ for (const [width, ratio, tolerance] of [
     // No sideways scroll of the page itself.
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 
-    await page.screenshot({ path: resolve(ARTIFACTS, `screen-${width}.png`), fullPage: true });
+    await page.screenshot({ path: resolve(ARTIFACTS, `single-scan-${width}.png`), fullPage: true });
+
+    // The snapshot overview and one of its scans (synthetic Android bundle; I2, I3).
+    await page.getByRole("button", { name: "Open another file" }).click();
+    await openFixture(page, "handoff/android/glimta-snapshot-20261114T210005Z.json");
+    await expect(page.locator("svg.signal-chart")).toBeVisible();
+    await page.waitForTimeout(200);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.screenshot({ path: resolve(ARTIFACTS, `snapshot-overview-${width}.png`), fullPage: true });
+    await page.locator('button.scan-open[data-scan="1"]').click();
+    await expect(page.locator("#scan-heading")).toBeVisible();
+    await page.waitForTimeout(200);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.screenshot({ path: resolve(ARTIFACTS, `snapshot-scan-${width}.png`), fullPage: true });
   });
 }
+
+test("no screenshot, demo or document uses the Android sample derived from a real scan, or a file with real vendor prefixes (I1, I2)", () => {
+  const read = (p: string) => readFileSync(resolve(ROOT, p), "utf8");
+  for (const p of ["site.json", "tests/e2e/design.spec.ts", "README.md", "docs/DECISIONS.md"]) expect(read(p), p).not.toContain(["02", "single", "scan", "with", "ies"].join("-"));
+  const shots = read("tests/e2e/design.spec.ts").split("test(\"no screenshot")[0]!;
+  for (const name of ["v3-linux.json", "handoff/linux/"]) expect(shots, name).not.toContain(name);
+});
 
 test("the open view at both widths is captured too", async ({ page }) => {
   for (const width of [1280, 390]) {
@@ -96,7 +117,7 @@ test("hover and focus show a tooltip and highlight the table row; a row highligh
   await expect(tip).toContainText("00:00:01:aa:bb:02");
   await expect(tip).toContainText("XEROX CORPORATION");
   await expect(tip).toContainText("Channel 6, 20 MHz");
-  await expect(tip).toContainText("-55 dBm · strong");
+  await expect(tip).toContainText("-55 dBm · 4 of 4 bars");
   await expect(page.locator('tr[data-bssid="00:00:01:aa:bb:02"]')).toHaveClass(/hl-row/);
   await page.mouse.move(0, 0);
   await expect(tip).toHaveAttribute("visibility", "hidden");
@@ -130,7 +151,7 @@ test("the header, toolbar and footer are the compact pieces the brief names", as
   expect(await page.locator(".sponsor-image").evaluate((el) => el.getBoundingClientRect().height)).toBeLessThanOrEqual(24);
   await expect(page.locator(".sponsor")).toContainText("From the makers of Glimta");
   await expect(page.locator(".sponsor .sponsor-button")).toHaveText("Get Glimta");
-  await expect(page.locator(".footer-meta a")).toHaveCount(0); // site.json has no source URL yet
+  await expect(page.locator(".footer-meta a", { hasText: "Source" })).toHaveCount(0); // site.json has no source URL yet
   await openFixture(page, "v3-linux.json");
   const toolbar = page.locator(".toolbar");
   await expect(toolbar.getByLabel("Sort by")).toBeVisible();
@@ -143,6 +164,7 @@ test("every fact on the page comes from the file: an empty scan shows counts of 
   await loadPage(page);
   await openFixture(page, "v3-empty.json");
   await expect(page.locator(".tiles .tile")).toHaveCount(4);
+  await expect(page.locator(".tile-consistency")).toHaveCount(0);
   await expect(page.locator(".tiles")).toContainText("Networks0");
   await expect(page.locator(".distributions")).toHaveCount(0);
   await expect(page.locator("svg.spectrum")).toHaveCount(0);

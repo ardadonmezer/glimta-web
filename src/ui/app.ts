@@ -1,19 +1,23 @@
 /**
  * The page: one state object, one render. Everything the user sees is built
- * from the typed ScanRecord through dom.ts; nothing from a file is ever
- * markup.
+ * from the typed document through dom.ts; nothing from a file is ever
+ * markup. A document is one scan record or a snapshot (a JSON bundle or a
+ * section 7a zip); a snapshot has an overview and one view per scan.
  */
 import site from "../../site.json";
 import wordmarkDark from "../assets/wordmark-on-dark.svg?inline";
 import wordmarkLight from "../assets/wordmark-on-light.svg?inline";
 import { t } from "../i18n";
 import { createMasker, unmasked, type Masker } from "../mask";
-import { MAX_FILE_BYTES, checkSize, readScan } from "../reader/read";
-import { ScanReadError, type ReadError, type ScanRecord } from "../reader/types";
+import { MAX_FILE_BYTES, checkSize, readDocumentBytes } from "../reader/read";
+import { summarise, type SnapshotSummary } from "../reader/snapshot";
+import { ScanReadError, type ReadError, type ScanDocument, type ScanRecord, type SnapshotBundle } from "../reader/types";
 import { DropboxDownloadError, DropboxScriptError } from "../sources/dropbox";
 import { sources } from "../sources";
 import { fileInput, fromFile } from "../sources/local";
 import type { FileSource, OpenedFile } from "../sources/types";
+import { resolveVendors, type VendorView } from "../vendor/resolve";
+import type { NetworkRecord } from "../reader/types";
 import { BANDS_IN_ORDER, bandOf, chartLayout, spectrumChart, type ChartLayout } from "./charts";
 import { clear, h } from "./dom";
 import { dbm, localTime } from "./format";
@@ -21,6 +25,7 @@ import { icon } from "./icons";
 import { notesSection } from "./notes";
 import { PRINT_BAR_WIDTH, detailsCard, distributionSection, overviewTiles } from "./overview";
 import { removePageFooter, setPageFooter, setupPrint } from "./print";
+import { defaultScan, scanList, scanTitle, signalChart, snapshotHeader, snapshotNoteItems, statsTable } from "./snapshot";
 import { sponsorBlock } from "./sponsor";
 import { SORT_KEYS, networkTable, planColumns, sortNetworks, type SortKey } from "./table";
 
@@ -28,7 +33,11 @@ type BandFilter = "all" | (typeof BANDS_IN_ORDER)[number];
 
 interface State {
   file: { name: string; size: number; origin: string } | undefined;
-  record: ScanRecord | undefined;
+  doc: ScanDocument | undefined;
+  /** Snapshot only: the overview, or the index of the scan on screen. */
+  view: "overview" | number;
+  /** Snapshot only: the scan a snapshot PDF reports after the summary (the last one opened). */
+  selected: number | undefined;
   error: ReadError | undefined;
   masked: boolean;
   maskWanted: boolean;
@@ -40,7 +49,9 @@ interface State {
 
 const state: State = {
   file: undefined,
-  record: undefined,
+  doc: undefined,
+  view: "overview",
+  selected: undefined,
   error: undefined,
   masked: false,
   maskWanted: true,
@@ -53,10 +64,11 @@ const state: State = {
 let root: HTMLElement;
 let statusEl: HTMLElement;
 let resultsEl: HTMLElement | undefined;
-let chartsEl: HTMLElement | undefined;
-let lastLayout: ChartLayout | undefined;
+let lastWidth = 0;
 let footerRule: number | undefined;
 let masker: Masker = unmasked;
+let summary: SnapshotSummary | undefined;
+const vendorCache = new WeakMap<ScanRecord, Map<NetworkRecord, VendorView>>();
 
 const printer = setupPrint({
   setPrinting(printing, masked) {
@@ -67,6 +79,22 @@ const printer = setupPrint({
   maskWanted: () => state.maskWanted,
 });
 
+const vendorsOf = (record: ScanRecord): Map<NetworkRecord, VendorView> => {
+  let v = vendorCache.get(record);
+  if (!v) vendorCache.set(record, (v = resolveVendors(record)));
+  return v;
+};
+
+/** The scan record on screen (or in the PDF's scan report), if any. */
+function currentRecord(): ScanRecord | undefined {
+  const doc = state.doc;
+  if (!doc) return undefined;
+  if (doc.kind === "scan") return doc.record;
+  const index = state.printing ? state.selected : state.view === "overview" ? undefined : state.view;
+  const entry = index === undefined ? undefined : doc.bundle.scans[index];
+  return entry?.ok ? entry.record : undefined;
+}
+
 export function mount(container: HTMLElement): void {
   root = container;
   document.title = t("app.title");
@@ -74,7 +102,7 @@ export function mount(container: HTMLElement): void {
   if (skip) skip.textContent = t("app.skip");
   fileInput((file) => void load(file));
   render();
-  // The charts are laid out for their container; re-render them when its width changes.
+  // The charts are laid out for their container; re-render the results when its width changes.
   if ("ResizeObserver" in window) {
     let pending: number | undefined;
     new ResizeObserver(() => {
@@ -82,23 +110,21 @@ export function mount(container: HTMLElement): void {
       pending = requestAnimationFrame(() => {
         pending = undefined;
         if (state.printing || !resultsEl) return;
-        if (lastLayout && chartsEl && currentLayout().width !== lastLayout.width) renderCharts();
-        renderDistributions();
-        const wrap = resultsEl.querySelector<HTMLElement>(".table-wrap");
-        if (wrap) wrap.classList.toggle("scrolls", wrap.scrollWidth > wrap.clientWidth + 1 && wrap.scrollLeft + wrap.clientWidth < wrap.scrollWidth - 1);
+        if (resultsEl.clientWidth !== lastWidth) renderResults();
       });
     }).observe(root);
   }
+  // `/?demo` opens the demo directly (D31).
+  if (new URLSearchParams(location.search).has("demo")) void openDemo();
 }
 
 function setStatus(text: string): void {
   statusEl.textContent = text;
 }
 
-function currentLayout(): ChartLayout {
+function layoutFor(width: number): ChartLayout {
   // The chart card's inner width: the results column minus the card's padding and border.
-  const width = (resultsEl?.clientWidth ?? root.clientWidth) - 34;
-  return chartLayout(width, state.printing);
+  return chartLayout(width - 34, state.printing);
 }
 
 function render(): void {
@@ -117,37 +143,55 @@ function render(): void {
     h("p", { class: "pill privacy", title: t("app.privacy_long") }, icon("lock"), h("span", {}, t("app.privacy"))),
   );
   const main = h("main", { id: "main", tabindex: "-1" });
-  if (state.record) {
+  if (state.doc) {
     main.append(toolbar());
     resultsEl = h("div", { class: "results" });
     main.append(resultsEl);
-    renderResults();
   } else {
     main.append(openPanel());
     resultsEl = undefined;
-    chartsEl = undefined;
   }
   main.append(statusEl);
   if (state.error) main.append(errorBox(state.error));
 
+  // Footer links from site.json; an empty value hides its link (D32).
+  const link = (url: string, key: string): HTMLElement | null => (url ? h("a", { href: url, rel: "noopener noreferrer", target: "_blank" }, t(key)) : null);
   const meta = h(
     "p",
     { class: "footer-meta no-print" },
     h("img", { src: wordmarkDark, alt: t("app.title"), class: "footer-logo", width: "52", height: "20" }),
-    h("span", {}, t("app.licence")),
+    link(site.glimtaUrl, "app.footer_glimta"),
+    link(site.privacyUrl, "app.footer_privacy"),
+    link(site.termsUrl, "app.footer_terms"),
     site.sourceUrl ? h("a", { href: site.sourceUrl, rel: "noopener noreferrer", target: "_blank" }, icon("link"), " ", t("app.source")) : null,
+    h("span", {}, t("app.licence")),
     h("span", { class: "build" }, t("app.version", { commit: __COMMIT__.slice(0, 7) })),
   );
   const footer = h("footer", { class: "site-footer" }, sponsorBlock(), meta, h("p", { class: "print-only print-footer" }, printFooterText()));
   root.append(header, main, footer);
+  if (resultsEl) renderResults();
+}
+
+/** The date a report is about: the scan's, or the snapshot's start. */
+function reportIso(): string | undefined {
+  const doc = state.doc;
+  if (!doc) return undefined;
+  return doc.kind === "scan" ? doc.record.scannedAt : doc.bundle.startedAt;
+}
+
+function reportDate(): string {
+  const iso = reportIso();
+  return iso ? (localTime(iso).date ?? iso.slice(0, 10)) : "";
 }
 
 function printFooterText(): string {
-  const date = state.record ? (localTime(state.record.scannedAt).date ?? state.record.scannedAt.slice(0, 10)) : "";
+  const date = reportDate();
   return date ? `${t("print.footer")} · ${t("print.scan_date", { date })}` : t("print.footer");
 }
 
 function openPanel(): HTMLElement {
+  const demo = h("button", { type: "button", class: "demo-button", id: "demo" }, t("open.demo"));
+  demo.addEventListener("click", () => void openDemo());
   const zone = h(
     "section",
     { class: "open no-print", "aria-labelledby": "open-heading" },
@@ -156,6 +200,7 @@ function openPanel(): HTMLElement {
     h("p", { class: "drop-hint" }, t("open.drop")),
     h("div", { class: "source-buttons" }, ...sources.map((source) => sourceButton(source))),
     h("p", { class: "small" }, t("open.size_limit", { mb: Math.round(MAX_FILE_BYTES / 1024 / 1024) })),
+    site.demo.path ? h("div", { class: "demo-row" }, demo, h("span", { class: "small" }, t("open.demo_note"))) : null,
   );
   zone.addEventListener("dragover", (event) => {
     event.preventDefault();
@@ -177,7 +222,26 @@ function sourceButton(source: FileSource): HTMLElement {
   button.addEventListener("click", () => void openFrom(source));
   const wrap = h("div", { class: "source" }, button);
   if (source.noteKey) wrap.append(h("p", { class: "small" }, t(source.noteKey)));
+  if (source.hintKey) wrap.append(h("p", { class: "small source-hint" }, t(source.hintKey)));
   return wrap;
+}
+
+/** The demo: a same-origin static file named in site.json (D31). */
+async function openDemo(): Promise<void> {
+  if (state.busy) return;
+  state.busy = true;
+  try {
+    const response = await fetch(site.demo.path, { cache: "no-store" });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const blob = await response.blob();
+    checkSize(blob.size);
+    await load({ name: site.demo.name, size: blob.size, origin: "demo", bytes: async () => new Uint8Array(await blob.arrayBuffer()) });
+  } catch (err) {
+    if (err instanceof ScanReadError) showError(err.error);
+    else setStatus(t("status.demo_failed"));
+  } finally {
+    state.busy = false;
+  }
 }
 
 async function openFrom(source: FileSource): Promise<void> {
@@ -206,12 +270,16 @@ async function load(opened: OpenedFile): Promise<void> {
   setStatus(t(opened.origin === "dropbox" ? "status.downloading" : "status.opening", { name: opened.name }));
   try {
     checkSize(opened.size);
-    const text = await opened.text();
-    const record = readScan(text);
-    state.record = record;
+    const bytes = await opened.bytes();
+    checkSize(bytes.length);
+    const doc = await readDocumentBytes(bytes);
+    state.doc = doc;
     state.file = { name: opened.name, size: opened.size, origin: opened.origin };
     state.masked = false;
     state.bandFilter = "all";
+    state.view = "overview";
+    summary = doc.kind === "snapshot" ? summarise(doc.bundle) : undefined;
+    state.selected = doc.kind === "snapshot" ? defaultScan(doc.bundle) : undefined;
     render();
     setStatus("");
     document.getElementById("main")?.focus();
@@ -224,7 +292,7 @@ async function load(opened: OpenedFile): Promise<void> {
 
 function showError(error: ReadError): void {
   state.error = error;
-  state.record = undefined;
+  state.doc = undefined;
   state.file = undefined;
   render();
   setStatus("");
@@ -232,8 +300,9 @@ function showError(error: ReadError): void {
 }
 
 function errorBox(error: ReadError): HTMLElement {
-  const params = { version: error.version ?? "", minimum: 3, current: 3, mb: Math.round(MAX_FILE_BYTES / 1024 / 1024) };
-  const box = h("section", { class: "error", role: "alert", tabindex: "-1" }, h("h2", {}, t("error.title")), h("p", {}, t(`error.${error.code}`, params)));
+  const params = { version: error.version ?? "", found: error.found ?? "", minimum: 3, current: 3, bundle: 1, mb: Math.round(MAX_FILE_BYTES / 1024 / 1024) };
+  const key = error.code === "zip" ? `error.zip.${error.reason}` : error.code === "bundle_version" && error.version !== undefined ? "error.bundle_version_newer" : `error.${error.code}`;
+  const box = h("section", { class: "error", role: "alert", tabindex: "-1" }, h("h2", {}, t("error.title")), h("p", {}, t(key, params)));
   if (error.problems?.length) box.append(h("ul", { class: "problems" }, ...error.problems.map((p) => h("li", {}, p))));
   return box;
 }
@@ -242,7 +311,7 @@ function toolbar(): HTMLElement {
   const sort = h("select", { id: "sort" }, ...SORT_KEYS.map((key) => h("option", { value: key, selected: key === state.sortKey }, t(`sort.${key}`))));
   sort.addEventListener("change", () => {
     state.sortKey = sort.value as SortKey;
-    renderTable();
+    renderResults();
   });
   const band = h(
     "select",
@@ -252,7 +321,7 @@ function toolbar(): HTMLElement {
   );
   band.addEventListener("change", () => {
     state.bandFilter = band.value as BandFilter;
-    renderTable();
+    renderResults();
   });
   const mask = h("input", { type: "checkbox", id: "mask", checked: state.maskWanted });
   mask.addEventListener("change", () => {
@@ -269,17 +338,20 @@ function toolbar(): HTMLElement {
       location.reload();
       return;
     }
-    state.record = undefined;
+    state.doc = undefined;
     state.file = undefined;
     state.error = undefined;
+    summary = undefined;
     render();
     document.querySelector<HTMLElement>("[data-source]")?.focus();
   });
+  // Sort and band filter act on a scan's table; the snapshot overview has none.
+  const onOverview = state.doc?.kind === "snapshot" && state.view === "overview";
   return h(
     "div",
     { class: "toolbar no-print", role: "group", "aria-label": t("toolbar.label") },
-    h("label", { for: "sort", class: "field" }, h("span", {}, t("table.sort")), sort),
-    h("label", { for: "band-filter", class: "field" }, h("span", {}, t("toolbar.band")), band),
+    h("label", { for: "sort", class: "field", hidden: onOverview }, h("span", {}, t("table.sort")), sort),
+    h("label", { for: "band-filter", class: "field", hidden: onOverview }, h("span", {}, t("toolbar.band")), band),
     h("span", { class: "spacer" }),
     h("div", { class: "print-group" }, h("label", { for: "mask", class: "check" }, mask, " ", t("print.mask")), h("span", { class: "print-tip small" }, t("toolbar.print_tip"))),
     printButton,
@@ -293,80 +365,9 @@ function highlight(bssid: string | undefined): void {
   for (const el of resultsEl.querySelectorAll(".hl-row")) el.classList.remove("hl-row");
   for (const el of resultsEl.querySelectorAll(".net-group.hl, .net-label.hl")) el.classList.remove("hl");
   if (!bssid) return;
-  for (const el of resultsEl.querySelectorAll(`tr[data-bssid="${CSS.escape(bssid)}"]`)) el.classList.add("hl-row");
-  for (const el of resultsEl.querySelectorAll(`.net-group[data-bssid="${CSS.escape(bssid)}"], .net-label[data-bssid="${CSS.escape(bssid)}"]`)) el.classList.add("hl");
-}
-
-let tableEl: HTMLElement | undefined;
-let notesEl: HTMLElement | undefined;
-let lookedUp = new Set<string>();
-let chartNotes = { labelsOmitted: 0, notDrawn: 0 };
-
-function renderResults(): void {
-  const record = state.record;
-  if (!record || !resultsEl) return;
-  clear(resultsEl);
-  lookedUp = new Set<string>();
-  // One masker for the whole render, so a token names the same network in
-  // the tiles, the charts and the table alike (mask.ts).
-  masker = state.masked ? createMasker() : unmasked;
-
-  const when = localTime(record.scannedAt);
-  const date = when.date ?? record.scannedAt.slice(0, 10);
-  const printHeader = h(
-    "div",
-    { class: "print-header print-only" },
-    h("img", { src: wordmarkLight, alt: t("app.title"), class: "print-logo", width: "67", height: "26" }),
-    h("div", { class: "print-title" }, h("span", { class: "print-title-main" }, t("print.title")), h("span", { class: "print-title-date" }, t("print.scan_date", { date }))),
-  );
-  // The footer rule carries this file's date: replaced on every render. Where
-  // the engine keeps the margin box (Chromium 131+), the in-flow footer line
-  // is not needed too.
-  const sheet = firstSheet();
-  if (footerRule !== undefined) removePageFooter(sheet, footerRule);
-  footerRule = setPageFooter(sheet, `${t("print.footer")} · ${t("print.scan_date", { date })} · ${t("print.page")} `, t("print.of"));
-  document.body.classList.toggle("margin-boxes", footerRule !== undefined);
-
-  const details = detailsCard(record, { masker, masked: state.masked, file: state.file });
-  overviewEl = overviewTiles(record, masker);
-
-  chartsEl = h("section", { class: "charts", "aria-labelledby": "charts-heading" }, h("h2", { id: "charts-heading" }, t("chart.heading")));
-  tableEl = h("section", { class: "card table-card", "aria-labelledby": "table-heading" });
-  notesEl = h("div");
-  resultsEl.append(printHeader, details, overviewEl, chartsEl, tableEl, notesEl);
-  renderDistributions();
-  renderCharts();
-  renderTable();
-}
-
-let overviewEl: HTMLElement | undefined;
-let lastBarWidth = 0;
-
-/**
- * The distribution bars are drawn at their container's width so their text
- * is 11 px whatever the column; measured after the tiles are in the page,
- * fixed to the half-page width in print.
- */
-function renderDistributions(): void {
-  const record = state.record;
-  if (!record || !overviewEl) return;
-  let width = PRINT_BAR_WIDTH;
-  if (!state.printing) {
-    const existing = overviewEl.querySelector<HTMLElement>(".dist-block svg");
-    const probe = existing?.parentElement?.clientWidth;
-    if (probe) width = probe - 2 * 16;
-    else {
-      // Not laid out yet: the grid gives two columns above 48 rem, one below.
-      const column = overviewEl.clientWidth || root.clientWidth - 32;
-      width = (column >= 768 ? (column - 16) / 2 : column) - 2 * 16 - 2;
-    }
-  }
-  width = Math.max(120, Math.floor(width));
-  if (width === lastBarWidth && overviewEl.querySelector(".distributions")) return;
-  lastBarWidth = width;
-  overviewEl.querySelector(".distributions")?.remove();
-  const dist = distributionSection(record, width);
-  if (dist) overviewEl.append(dist);
+  const q = CSS.escape(bssid);
+  for (const el of resultsEl.querySelectorAll(`tr[data-bssid="${q}"]`)) el.classList.add("hl-row");
+  for (const el of resultsEl.querySelectorAll(`.net-group[data-bssid="${q}"], .net-label[data-bssid="${q}"]`)) el.classList.add("hl");
 }
 
 function firstSheet(): CSSStyleSheet | undefined {
@@ -381,20 +382,149 @@ function firstSheet(): CSSStyleSheet | undefined {
   return undefined;
 }
 
-function renderCharts(): void {
-  const record = state.record;
-  if (!record || !chartsEl) return;
-  const layout = currentLayout();
-  lastLayout = layout;
-  for (const el of chartsEl.querySelectorAll(".chart-card, .legend")) el.remove();
+/** Everything under the toolbar, for the screen or the printed page. */
+function renderResults(): void {
+  const doc = state.doc;
+  if (!doc || !resultsEl) return;
+  clear(resultsEl);
+  lastWidth = resultsEl.clientWidth;
+  // One masker for the whole document, seeded in file order so a token names
+  // the same thing in every section and every scan (D30).
+  if (state.masked) {
+    const m = createMasker();
+    if (doc.kind === "snapshot") m.seedBundle(doc.bundle);
+    else m.seedRecord(doc.record);
+    masker = m;
+  } else masker = unmasked;
+
+  const date = reportDate();
+  const title = doc.kind === "snapshot" ? t("print.title_snapshot") : t("print.title");
+  resultsEl.append(
+    h(
+      "div",
+      { class: "print-header print-only" },
+      h("img", { src: wordmarkLight, alt: t("app.title"), class: "print-logo", width: "67", height: "26" }),
+      h("div", { class: "print-title" }, h("span", { class: "print-title-main" }, title), h("span", { class: "print-title-date" }, t("print.scan_date", { date }))),
+    ),
+  );
+  // The footer rule carries this document's date: replaced on every render.
+  const sheet = firstSheet();
+  if (footerRule !== undefined) removePageFooter(sheet, footerRule);
+  footerRule = setPageFooter(sheet, `${t("print.footer")} · ${t("print.scan_date", { date })} · ${t("print.page")} `, t("print.of"));
+  document.body.classList.toggle("margin-boxes", footerRule !== undefined);
+
+  if (doc.kind === "scan") {
+    renderScan(resultsEl, doc.record, "");
+    return;
+  }
+  const bundle = doc.bundle;
+  if (state.printing) {
+    // E2: the snapshot summary, then the selected scan's report.
+    renderSnapshotSummary(resultsEl, bundle);
+    const record = currentRecord();
+    if (record && state.selected !== undefined) {
+      const section = h("section", { class: "scan-report", "aria-labelledby": "scan-report-heading" }, h("h2", { id: "scan-report-heading", class: "report-break" }, t("snapshot.scan_report", { scan: scanTitle(bundle.scans[state.selected]!, bundle.scans.length) })));
+      resultsEl.append(section);
+      renderScan(section, record, "");
+    }
+    return;
+  }
+  if (state.view === "overview") {
+    renderSnapshotSummary(resultsEl, bundle);
+    return;
+  }
+  const record = currentRecord();
+  const entry = bundle.scans[state.view]!;
+  const back = h("button", { type: "button", class: "back", id: "back-overview" }, t("snapshot.back"));
+  back.addEventListener("click", () => {
+    state.view = "overview";
+    render();
+    document.getElementById("snapshot-heading")?.focus();
+  });
+  const nav = h("nav", { class: "scan-nav no-print", "aria-label": t("snapshot.nav") }, back);
+  for (const [delta, key] of [[-1, "snapshot.previous"], [1, "snapshot.next"]] as const) {
+    let i = (state.view as number) + delta;
+    while (bundle.scans[i] && !bundle.scans[i]!.ok) i += delta;
+    if (!bundle.scans[i]) continue;
+    const target = i;
+    const b = h("button", { type: "button", class: "scan-step" }, t(key));
+    b.addEventListener("click", () => openScan(target));
+    nav.append(b);
+  }
+  resultsEl.append(nav, h("h2", { class: "scan-heading", id: "scan-heading", tabindex: "-1" }, scanTitle(entry, bundle.scans.length), entry.warmup ? h("span", { class: "chip chip-warmup" }, t("snapshot.tag_warmup")) : null));
+  if (record) renderScan(resultsEl, record, "");
+}
+
+function openScan(index: number): void {
+  state.view = index;
+  state.selected = index;
+  render();
+  document.getElementById("scan-heading")?.focus();
+}
+
+/** D29: header card, scan list, the signal chart, the statistics table, the notes. */
+function renderSnapshotSummary(container: HTMLElement, bundle: SnapshotBundle): void {
+  const s = summary ?? summarise(bundle);
+  container.append(snapshotHeader(bundle, s, { masker, masked: state.masked, file: state.file }));
+  if (!state.printing) container.append(scanList(bundle, state.selected, openScan));
+  const layout = layoutFor(container.clientWidth || root.clientWidth);
+  const chart = signalChart(bundle, s, { layout, masker, print: state.printing, onHighlight: highlight });
+  container.append(
+    h(
+      "section",
+      { class: "charts", "aria-labelledby": "signal-heading" },
+      h("h2", { id: "signal-heading" }, t("snapshot.chart_heading")),
+      h("figure", { class: "card chart-card" }, h("figcaption", { class: "chart-head" }, h("span", { class: "chart-band" }, t("snapshot.chart_title")), h("span", { class: "chart-count" }, t("snapshot.chart_count", { count: s.series.length, n: s.counted }))), h("div", { class: "chart-box" }, chart.svg)),
+      h(
+        "ul",
+        { class: "legend", "aria-label": t("chart.legend") },
+        h("li", { class: "pill" }, h("span", { class: "swatch swatch-hue", "aria-hidden": "true" }), t("chart.legend_hue")),
+        h("li", { class: "pill" }, h("span", { class: "swatch swatch-point", "aria-hidden": "true" }), t("snapshot.legend_fresh")),
+        h("li", { class: "pill" }, h("span", { class: "swatch swatch-ring", "aria-hidden": "true" }), t("snapshot.legend_repeat")),
+        bundle.warmupScans ? h("li", { class: "pill" }, h("span", { class: "swatch swatch-warmup", "aria-hidden": "true" }), t("snapshot.legend_warmup")) : null,
+      ),
+    ),
+  );
+  const stats = statsTable(s, masker, state.printing);
+  for (const row of stats.querySelectorAll<HTMLTableRowElement>("tbody tr[data-bssid]")) {
+    row.addEventListener("mouseenter", () => highlight(row.dataset["bssid"]));
+    row.addEventListener("mouseleave", () => highlight(undefined));
+  }
+  container.append(h("section", { class: "card table-card", "aria-labelledby": "stats-heading" }, h("h2", { id: "stats-heading" }, t("snapshot.stats_heading")), stats));
+  const items = snapshotNoteItems(bundle, s);
+  if (chart.labelsOmitted) items.push(t("snapshot.labels_omitted", { count: chart.labelsOmitted }));
+  container.append(h("section", { class: "card notes", "aria-labelledby": "snapshot-notes-heading" }, h("h2", { id: "snapshot-notes-heading" }, t("snapshot.notes_heading")), h("ul", {}, ...items.map((x) => h("li", {}, x)))));
+}
+
+/** The single-scan view (D16-D19): details, overview, charts, table, notes. */
+function renderScan(container: HTMLElement, record: ScanRecord, _prefix: string): void {
+  const vendors = vendorsOf(record);
+  container.append(detailsCard(record, { masker, masked: state.masked, file: state.doc?.kind === "scan" ? state.file : undefined }));
+  const overview = overviewTiles(record, masker);
+  container.append(overview);
+  // Distribution bars at their container's width (text 11 px), the half page in print.
+  let barWidth = PRINT_BAR_WIDTH;
+  if (!state.printing) {
+    const column = overview.clientWidth || container.clientWidth || root.clientWidth - 32;
+    barWidth = (column >= 768 ? (column - 16) / 2 : column) - 2 * 16 - 2;
+  }
+  const dist = distributionSection(record, Math.max(120, Math.floor(barWidth)));
+  if (dist) overview.append(dist);
+
+  // Charts first: the table dot takes the colour each network was drawn in.
+  const charts = h("section", { class: "charts", "aria-labelledby": "charts-heading" }, h("h2", { id: "charts-heading" }, t("chart.heading")));
+  container.append(charts);
+  const layout = layoutFor(container.clientWidth || root.clientWidth);
+  const hues = new Map<string, number>();
   let labelsOmitted = 0;
   let notDrawn = 0;
   for (const band of BANDS_IN_ORDER) {
     const inBand = record.networks.filter((n) => bandOf(n) === band);
     if (!inBand.length) continue;
-    const result = spectrumChart(band, inBand, masker, { layout, onHighlight: highlight });
+    const result = spectrumChart(band, inBand, { layout, masker, vendors, print: state.printing, onHighlight: highlight });
     labelsOmitted += result.labelsOmitted;
     notDrawn += result.skipped;
+    for (const [k, v] of result.hues) hues.set(k, v);
     const head = h(
       "figcaption",
       { class: "chart-head" },
@@ -402,41 +532,26 @@ function renderCharts(): void {
       h("span", { class: "chart-count" }, inBand.length === 1 ? t("chart.band_count_one") : t("chart.band_count", { count: inBand.length })),
       result.strongest !== undefined ? h("span", { class: "chart-strongest mono" }, t("chart.band_strongest", { signal: dbm(result.strongest) })) : null,
     );
-    chartsEl.append(h("figure", { class: "card chart-card" }, head, h("div", { class: "chart-box" }, result.svg)));
+    charts.append(h("figure", { class: "card chart-card" }, head, h("div", { class: "chart-box" }, result.svg)));
   }
   notDrawn += record.networks.filter((n) => bandOf(n) === undefined).length;
-  const pill = (cls: string, text: string): HTMLElement => h("li", { class: `pill legend-${cls}` }, h("span", { class: `swatch swatch-${cls}`, "aria-hidden": "true" }), text);
-  chartsEl.append(
-    h(
-      "ul",
-      { class: "legend", "aria-label": t("chart.legend") },
-      pill("strong", t("chart.legend_strong")),
-      pill("fair", t("chart.legend_fair")),
-      pill("weak", t("chart.legend_weak")),
-      pill("unknown", t("chart.legend_unknown")),
-      pill("marker", t("chart.legend_marker")),
-      pill("connected", t("chart.legend_connected")),
-    ),
-  );
-  chartNotes = { labelsOmitted, notDrawn };
-  renderNotes();
-}
+  if (record.networks.length) {
+    const pill = (cls: string, text: string): HTMLElement => h("li", { class: "pill" }, h("span", { class: `swatch swatch-${cls}`, "aria-hidden": "true" }), text);
+    charts.append(h("ul", { class: "legend", "aria-label": t("chart.legend") }, pill("hue", t("chart.legend_hue")), pill("spread", t("chart.legend_spread")), pill("marker", t("chart.legend_marker")), pill("connected", t("chart.legend_connected"))));
+  }
 
-function renderTable(): void {
-  const record = state.record;
-  if (!record || !tableEl) return;
-  clear(tableEl);
-  lookedUp = new Set<string>();
-  const plan = planColumns(record.networks);
+  const plan = planColumns(record.networks, vendors, state.masked);
   const filtered = state.bandFilter === "all" ? record.networks : record.networks.filter((n) => bandOf(n) === state.bandFilter);
   const sorted = sortNetworks(filtered, state.sortKey);
-  const table = networkTable(sorted, { masker, lookedUp, columns: plan.shown, total: record.networks.length });
+  const { table, dashes } = networkTable(sorted, { masker, vendors, hues, columns: plan.shown, total: record.networks.length, print: state.printing, linux010: record.linux010 });
   // The wrapper scrolls sideways on narrow screens, so it is in the tab order
   // (keyboard users can scroll it) and labelled as a region.
   const wrap = h("div", { class: "table-wrap", tabindex: "0", role: "region", "aria-labelledby": "table-heading" }, table);
   const caption = table.querySelector("caption")?.textContent ?? "";
-  tableEl.append(h("h2", { id: "table-heading" }, t("table.heading"), " ", h("span", { class: "table-count" }, caption.replace(/^[^(]*/, ""))), wrap);
-  // A box that scrolls sideways says so with a fade at its edge (D19).
+  const tableCard = h("section", { class: "card table-card", "aria-labelledby": "table-heading" }, h("h2", { id: "table-heading" }, t("table.heading"), " ", h("span", { class: "table-count" }, caption.replace(/^[^(]*/, ""))), wrap);
+  // The em dash means "not recorded" (D25): said under the table whenever one is shown.
+  if (dashes) tableCard.append(h("p", { class: "table-legend small" }, t("table.legend_dash")));
+  container.append(tableCard);
   const cue = (): void => {
     wrap.classList.toggle("scrolls", wrap.scrollWidth > wrap.clientWidth + 1 && wrap.scrollLeft + wrap.clientWidth < wrap.scrollWidth - 1);
   };
@@ -446,14 +561,5 @@ function renderTable(): void {
     row.addEventListener("mouseenter", () => highlight(row.dataset["bssid"]));
     row.addEventListener("mouseleave", () => highlight(undefined));
   }
-  renderNotes(plan.hidden);
-}
-
-let hiddenColumns: ReturnType<typeof planColumns>["hidden"] = [];
-function renderNotes(hidden?: ReturnType<typeof planColumns>["hidden"]): void {
-  const record = state.record;
-  if (!record || !notesEl) return;
-  if (hidden) hiddenColumns = hidden;
-  clear(notesEl);
-  notesEl.append(notesSection(record, lookedUp, { hiddenColumns, labelsOmitted: chartNotes.labelsOmitted, notDrawn: chartNotes.notDrawn }));
+  container.append(notesSection(record, { hiddenColumns: plan.hidden, labelsOmitted, notDrawn, vendors, masked: state.masked }));
 }

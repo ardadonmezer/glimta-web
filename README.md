@@ -8,28 +8,33 @@ on Linux, Windows and Android.
 
 ## What it does
 
-Open a Glimta scan export (drag-and-drop, file picker, or the Dropbox
-Chooser) and the page shows:
+Open a Glimta file (drag-and-drop, file picker, the Dropbox Chooser, or "Try
+a demo") and the page shows it as the shared export contract
+(`schema/shared-export-schema-v1-draft.md`) defines it:
 
-- the scan details and an overview: when (in your time zone, with the
-  stamp as written), which platform, which schema version, counts per band,
-  the strongest and the connected network, networks by Wi-Fi generation and
-  by security - every number from the file, nothing inferred;
-- a table of every network, with signal, channel, width, security and the
-  manufacturer behind the BSSID;
-- an SVG spectrum chart per band: each network as a dome over the channel
-  width it occupies, height by signal, with tooltips and the table row
-  highlighted together;
-- notes about what the file does not carry (fields the platform could not
-  collect, fields never recorded) - shown as such, never guessed;
-- "Save as PDF" through the browser's print dialog: a white, designed
-  report with names and addresses masked by default (the file name left
-  out), the table on landscape pages, our own footer with page numbers where
-  the browser supports `@page` margin boxes.
+- **a single scan**: the scan details, an overview (counts per band, the
+  strongest and the connected networks - every MLO link - and whether your
+  network's security is the same on every BSS), a table of every network
+  and an SVG spectrum chart per band, where a network's colour identifies its
+  BSSID by the shared hue rule;
+- **a snapshot** (a JSON bundle, or a zip with a `manifest.json`): the site,
+  area, times and scan counts, a list of the scans (each opens as a single
+  scan), the signal of every network over the scans and, per network, in how
+  many scans it had a fresh sample with min / median / max over fresh samples
+  only; warm-up scans are drawn but never counted;
+- what the file does not say, in the contract's words: **unread** (null),
+  **not recorded** (absent; a dash in the tables), **not collected**,
+  **not applicable**, and **unknown** only for a value the viewer does not
+  recognise - shown, never refused, never guessed;
+- vendor names from the file, or derived from the address by the contract's
+  rule 5.5 and marked so;
+- "Save as PDF" through the browser's print dialog: a white report, with
+  network names, addresses, vendors, the card, site and area names and the
+  file name masked by default, using the same tokens as Glimta for Linux
+  (`network_<n>`, `ap_<n>`, `card_<n>`, `area_<n>`).
 
-The screen is dark, in the Glimta application's palette with the brand teal
-as the accent; the fonts (DejaVu Sans and DejaVu Sans Mono) ship with the
-page, so nothing is fetched from a font service.
+The screen is dark, in the shared design tokens' palette; the fonts (DejaVu
+Sans and DejaVu Sans Mono) ship with the page.
 
 Nothing leaves the page. There is no backend, no storage, no account.
 
@@ -46,11 +51,12 @@ See `docs/DECISIONS.md` for every decision behind this.
 
 ## Schema
 
-`schema/` holds a vendored copy of the Glimta export schema contract and the
-IEEE vendor-prefix table, with a provenance note naming the source commit.
-The reader keeps "unknown" and "not available" apart, shows unrecognised
-`*_source` / `*_basis` codes as "unknown source" rather than rejecting the
-file, and refuses schema versions it does not know with a clear message.
+`schema/` holds byte copies of the shared contract, the design tokens and the
+IEEE vendor-prefix table; `schema/PROVENANCE.md` records each file's revision
+and sha256, and CI fails when a file does not match (`npm run
+check:provenance`). The sample files the Linux and Android apps handed over
+are in `fixtures/handoff/`, checked the same way, and every one is read by
+the golden tests.
 
 ## Development
 
@@ -71,7 +77,9 @@ CI uploads as the `sample-pdf` artifact.
 Deployment is Cloudflare Workers static assets (no Worker script); every push
 to `main` that passes CI deploys `dist/`, and `scripts/check-deploy.mjs` then
 verifies the deployed commit and its security headers. The headers come from
-`public/_headers`.
+`public/_headers`. Host-dependent values live in `site.json` (footer links,
+the demo file) and in the CI variable `SITE_URL` (the post-deploy check's
+base URL; the deployment's own URL when unset).
 
 ## Contributing
 

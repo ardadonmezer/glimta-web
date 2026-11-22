@@ -1,20 +1,20 @@
 /*
  * Every colour the printed page uses, as tokens. tests/unit/contrast checks
  * that each --print-ink-* token has at least 4.5:1 contrast on white
- * (docs/DECISIONS.md, D10, D20). Brand teal #30d5c8 is never used for text
- * or lines here; --print-ink-teal is the darker variant. --print-rule-teal
+ * (docs/DECISIONS.md, D10, D20, D26). The screen accent #6fb3d2 fails 4.5:1
+ * on white, so text uses the darker --print-ink-accent; --print-rule-accent
  * is a rule/border colour only, never text, and is not held to 4.5:1.
  */
 :root {
   --print-bg: #ffffff;
   --print-ink-text: #1a1a1a;
   --print-ink-muted: #4b5563;
-  --print-ink-teal: #0f766e;
+  --print-ink-accent: #24617d;
   --print-ink-axis: #4b5563;
-  --print-ink-strong: #0f766e;
-  --print-ink-fair: #374151;
-  --print-ink-weak: #6b7280;
+  --print-ink-ok: #23683a;
+  --print-ink-warn: #7a5200;
+  --print-ink-bad: #a3302c;
   --print-ink-rule: #6b7280;
-  --print-rule-teal: #30d5c8;
+  --print-rule-accent: #6fb3d2;
   --print-rule-light: #d6dcdc;
 }

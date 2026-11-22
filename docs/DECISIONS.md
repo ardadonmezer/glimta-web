@@ -625,8 +625,9 @@ it is the handoff `linux/contract-snapshot.json`, as the brief says. That
 file keeps real vendor prefixes (I2 asks to keep such files out of
 screenshots and the demo): the brief's explicit F1 is followed, the tension
 is reported as an open question, and the screenshots use synthetic files
-only. `android/02-single-scan-with-ies.json` is never the demo or a
-screenshot (a test checks the config and the screenshot specs).
+only. The Android sample derived from a real scan (the one with raw IEs)
+is never the demo, a screenshot or quoted in a document (a test checks the
+config, the screenshot spec and the docs).
 
 **D32 Footer and Dropbox.** Footer links come from `site.json`
 (`glimtaUrl`, `privacyUrl`, `termsUrl`; an empty value hides its link;
@@ -657,3 +658,43 @@ CI screenshots: a single scan, the snapshot overview, a snapshot scan, at
 1280 and 390 px, and the masked PDF pages. A separate reviewer that did not
 write the code checks contract conformance, vocabulary, masking parity,
 privacy tests, the CSP and accessibility; its findings are fixed.
+
+## Phase 2a addendum (contract rev 12, zip import)
+
+The addendum makes contract rev 12 (sha256
+`3dcd6d7c17ea93d0e11aa5243f328ecd7c56ac09e35918d85bc526f9b9e8af84`, 45279
+bytes) the reference and brings zip import into scope. The file was not in
+`handoff/web-viewer/` (nor anywhere else on this machine) while this work was
+done, so `schema/` still pins rev 11 by hash and the work below follows the
+addendum's own summary of section 7a and section 6. Re-vendoring rev 12 and
+checking against its exact text is in `backlog.md`.
+
+**D36 Zip import (section 7a per the addendum).** A zip is told by its
+local-header signature (`PK\x03\x04`), never by name or MIME type, from the
+picker, a drop or Dropbox (whose Chooser now offers `.json` and `.zip`). It
+is a section 7 snapshot split into files: a required root `manifest.json`
+(the section 7 object with `scan_files`, entry names in time order, instead
+of `scans`) and one complete section 3 record per entry; it opens in the
+snapshot view, PDF and masker of D27-D30. Container rules: root entries only,
+no directory entries, no nested archive (by name or by content signature),
+deflate or stored, bits 3 and 11 supported, an encrypted entry, ZIP64 (an
+EOCD at its limits, a ZIP64 locator or extra field) or a duplicate name
+refuses the file, extra fields, timestamps and comments are ignored, CRC-32
+and the central directory size are checked after inflating. Limits are
+counted on real output while inflating and stop the read at once: 512
+entries, 8 MiB per entry, 64 MiB in total; the 25 MB input limit stays.
+Refusals name the rule: manifest missing or invalid, an entry not listed, a
+listed entry missing, any container rule. A scan entry that is not JSON or
+not a valid record is skipped and counted, as in D27; no valid scan refuses
+the file. A bundle version above 1 is refused as made by a newer Glimta (the
+JSON bundle gets the same message). No library: the central directory is
+parsed in `src/reader/zip.ts` and deflate is the browser's
+`DecompressionStream('deflate-raw')`; without it the page says the browser
+cannot open zip files. Test zips are built by `scripts/make-zip-fixtures.mjs`
+from the synthetic handoff Linux bundles (nothing is committed as a binary).
+
+**D37 Presence (section 6, addendum R2).** A BSS missing from a scan is never
+shown as gone. A network's presence across a snapshot is the number of
+counted (valid, non-warm-up) scans with a fresh sample of it, "in x of N
+scans" under the heading "Fresh samples"; this replaces D29's "seen in x of N
+scans". Statistics are unchanged (fresh samples only).

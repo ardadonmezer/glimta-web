@@ -41,3 +41,4 @@ other repositories); their sha256 for reference: `linux/README.md`
 | `fixtures/handoff/android/04-edge-snapshot-no-area.json` | `b91b037a0c4d9703d9e9770718fdd481811ac2ca7713cfcdaf18d2967ff42ef3` | snapshot without area, UUID site id, non-ASCII site name | 7 |
 | `fixtures/handoff/android/glimta-snapshot-20261114T210005Z.json` | `51d79e1dc907ab8cc1d6298301061d52d759f6052f81d889c747354e8700561c` | snapshot, 3 scans, site + area | 7 |
 | `fixtures/handoff/android/glimta-scans-20261114T210005Z.zip` | `62a0c00a7954ef6edef26e0d037cf1a3266e85b953c56e115d96ab1fcab96866` | the same measurement as single scans in a zip; zip import is not in Phase 2a, the viewer says it is not JSON | - |
+| `public/demo/contract-snapshot.json` | `564a1cb3cb31c0d7296e12379a446971cdf99e6341cd719b6fc740b72f9d4bd6` | the demo (`site.json` `demo.path`), a copy of `linux/contract-snapshot.json` | D31 |

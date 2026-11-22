@@ -27,51 +27,78 @@ test("a malformed file lists what is wrong; a not_available conflict is invalid"
   await expect(page.getByRole("alert")).toContainText("does not match");
   await expect(page.locator(".problems li")).toHaveCount(6);
   await openFixture(page, "v3-not-available-conflict.json");
-  await expect(page.locator(".problems li")).toHaveText(["networks[0].station_count is listed in not_available_fields but carries a value"]);
+  await expect(page.locator(".problems li")).toHaveText(["networks[0].station_count is listed in the record's not_available_fields but carries a value"]);
   await openFixture(page, "not-json.txt");
-  await expect(page.getByRole("alert")).toContainText("not a JSON file");
+  await expect(page.getByRole("alert")).toContainText("not a JSON file, and not a zip either");
   await openFixture(page, "not-an-object.json");
   await expect(page.getByRole("alert")).toContainText("one object");
   await openFixture(page, "no-schema-version.json");
   await expect(page.getByRole("alert")).toContainText("no schema_version");
 });
 
-test("an Android record shows not available, not applicable, viewer-looked-up vendors and a local address", async ({ page }) => {
+test("an Android record shows not collected, not applicable and vendors derived by rule 5.5", async ({ page }) => {
   await loadPage(page);
   await openFixture(page, "v3-android.json");
   const rows = page.locator("table.networks tbody tr");
-  await expect(rows.filter({ hasText: "00:00:0c:11:22:01" })).toContainText("Cisco Systems, Inc *");
-  await expect(rows.filter({ hasText: "06:00:0c:11:22:04" })).toContainText("not a vendor address");
-  await expect(rows.filter({ hasText: "fc:ff:ff:00:00:05" }).locator("td").nth(2)).toHaveText("unknown");
-  // A column no row can fill is left out and named in the notes (D19).
+  await expect(rows.filter({ hasText: "00:00:0c:11:22:01" }).locator("td.col-vendor")).toContainText("Cisco Systems, Inc");
+  await expect(rows.filter({ hasText: "00:00:0c:11:22:01" }).locator(".chip-qualifier")).toHaveText("from address");
+  // Locally administered: borrows the one name of the global sibling with the same (o4, o5, o6 & 0xF0).
+  await expect(rows.filter({ hasText: "06:00:0c:11:22:04" }).locator(".chip-qualifier")).toHaveText(["from address", "inferred"]);
+  // No registry entry: the dash of "not recorded", the reason in the tooltip.
+  const none = rows.filter({ hasText: "fc:ff:ff:00:00:05" }).locator("td.col-vendor");
+  await expect(none).toHaveText("\u2014");
+  await expect(none).toHaveAttribute("title", /no registry entry/);
   await expect(page.locator("th.col-stations")).toHaveCount(0);
-  await expect(page.locator("th.col-utilisation")).toHaveCount(0);
   await expect(page.locator(".details")).toContainText("not applicable");
   const notes = page.locator(".notes");
   await expect(notes).toContainText("Not present in this file: Stations, Util..");
-  await expect(notes).toContainText("This platform cannot collect: last_seen_boottime_s, station_count, channel_utilisation.");
-  await expect(notes).toContainText("Not applicable to this record: interface, mld_address, mlo_link_id.");
-  await expect(notes).toContainText("looked up by this viewer");
+  await expect(notes).toContainText("Not collected on this platform for this scan (field names): last_seen_boottime_s, station_count, channel_utilisation.");
+  await expect(notes).toContainText("rule 5.5");
 });
 
-test("unrecognised codes are shown as unknown source, never refused", async ({ page }) => {
+test("unrecognised values are shown as unknown, never refused", async ({ page }) => {
   await loadPage(page);
   await openFixture(page, "v3-unknown-codes.json");
-  await expect(page.locator(".details")).toContainText("unknown platform (ios)");
+  await expect(page.locator(".details")).toContainText("Platformunknown");
   const row = page.locator("table.networks tbody tr").first();
-  await expect(row.locator("td.col-band")).toHaveText("unknown source");
-  await expect(row.locator("td.col-mfp")).toHaveText("unknown source");
-  await expect(page.locator(".notes")).toContainText("source_platform=ios, band=60, channel_source=satellite, center_source=crystal-ball, generation_basis.ie=tea-leaves, generation_basis.ignored=moon-phase, vendor_basis=guess, mfp=maybe");
+  await expect(row.locator("td.col-band")).toHaveText("unknown");
+  await expect(row.locator("td.col-mfp")).toHaveText("unknown");
+  await expect(page.locator(".notes")).toContainText("shown as \"unknown\": source_platform=ios, band=60");
 });
 
-test("a minimal record says not recorded rather than inventing values", async ({ page }) => {
+test("a minimal record says not recorded and unread rather than inventing values", async ({ page }) => {
   await loadPage(page);
   await openFixture(page, "v3-minimal.json");
-  // Only the columns some row can fill are shown; the second network's null SSID is "unknown", never a name.
   await expect(page.locator("table.networks th")).toHaveCount(3);
-  await expect(page.locator("table.networks tbody tr").nth(1).locator("td.col-ssid")).toHaveText("unknown");
-  await expect(page.locator(".notes")).toContainText("Not present in this file: Band, Ch., Width, Signal, Security, MFP, Wi-Fi, Stations, Util., Features.");
-  await expect(page.locator(".notes")).toContainText("Never recorded in this file (field names):");
-  // Two networks, no signal in either: the strongest is unknown, not a number.
-  await expect(page.locator(".tiles")).toContainText("Strongest signalunknown");
+  // ssid: null, not hidden, no ssid_hex: "name not received" (3.3); an absent ssid is the dash.
+  await expect(page.locator("table.networks tbody tr").nth(1).locator("td.col-ssid")).toHaveText("name not received");
+  await expect(page.locator("table.networks tbody tr").nth(0).locator("td.col-ssid")).toHaveText("\u2014");
+  await expect(page.locator(".table-legend")).toHaveText("\u2014 not recorded: the file makes no claim about this value.");
+  await expect(page.locator(".notes")).toContainText("Not recorded in this file (field names):");
+  await expect(page.locator(".tiles")).toContainText("Strongest signalno signal read");
+});
+
+test("the Android edge file: unknown values, absent keys, a hex name, unknown keys (03-edge)", async ({ page }) => {
+  await loadPage(page);
+  await openFixture(page, "handoff/android/03-edge-single-scan.json");
+  const rows = page.locator("table.networks tbody tr");
+  await expect(rows.filter({ hasText: "02:00:00:00:00:01" }).locator("td.col-security")).toHaveText("unknown");
+  await expect(rows.filter({ hasText: "02:00:00:00:00:03" }).locator("td.col-ssid")).toContainText("48e46d");
+  await expect(rows.filter({ hasText: "02:00:00:00:00:02" }).locator("td.col-channel")).toHaveText("\u2014");
+  await expect(page.locator(".notes")).toContainText("future_record_key, future_key");
+});
+
+test("control characters in a name are boxed codes, never raw (tokens ssid_display)", async ({ page }) => {
+  await loadPage(page);
+  await page.locator("#file-input").setInputFiles({
+    name: "ctl.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({ schema_version: 3, scanned_at: "2026-10-06T00:00:00+00:00", source_platform: "android", networks: [{ bssid: "02:00:00:00:00:01", ssid: " Caf\u202ee\u0007", hidden: false, signal_dbm: -50, freq_mhz: 2412, band: "2.4", width_mhz: 20, center_freq_mhz: 2412 }] })),
+  });
+  const cell = page.locator("td.col-ssid .net-name");
+  await expect(cell.locator(".ctl-code")).toHaveText(["U+202E", "U+0007"]);
+  await expect(cell.locator(".edge-space")).toHaveCount(1);
+  expect(await cell.textContent()).not.toMatch(/[\u202e\u0007]/);
+  await expect(page.locator("svg.spectrum .net-label")).toHaveText("\u2420Caf<U+202E>e<U+0007>");
+  await expect(page.locator(".notes")).toContainText("control characters");
 });

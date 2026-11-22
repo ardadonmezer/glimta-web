@@ -27,7 +27,7 @@ const nonTextPairs = pairsIn(nonTextBlock);
 
 describe("the screen theme (D14)", () => {
   it("declares the pairs it is checked on", () => {
-    expect(pairs.length).toBeGreaterThanOrEqual(12);
+    expect(pairs.length).toBeGreaterThanOrEqual(18);
     for (const [fg, bg] of pairs) {
       expect(screenTokens[fg], fg).toBeDefined();
       expect(screenTokens[bg], bg).toBeDefined();
@@ -43,11 +43,11 @@ describe("the screen theme (D14)", () => {
     for (const [fg, bg] of nonTextPairs) expect(contrast(screenTokens[fg]!, screenTokens[bg]!), `${fg} on ${bg}`).toBeGreaterThanOrEqual(3);
   });
 
-  it("uses the Glimta application's surfaces and the brand teal", () => {
-    expect(screenTokens["--bg"]).toBe("#101216");
-    expect(screenTokens["--panel"]).toBe("#171a20");
-    expect(screenTokens["--text"]).toBe("#d8dee9");
-    expect(screenTokens["--teal"]).toBe("#30d5c8");
+  it("uses the design tokens' palette (revision 2) with --accent as the UI accent; no brand teal", () => {
+    const tokens = JSON.parse(source("schema/design-tokens-v1.json")).tokens as Record<string, { hex: string }>;
+    for (const name of ["bg", "panel", "line", "text", "dim", "accent", "warn", "bad", "ok"]) expect(screenTokens[`--${name}`], name).toBe(tokens[name]!.hex);
+    expect(screenTokens["--accent"]).toBe("#6fb3d2");
+    for (const file of ["src/styles/tokens.css", "src/styles/app.css", "src/styles/print.css", "src/styles/print-tokens.css"]) expect(source(file).toLowerCase(), file).not.toContain("30d5c8");
   });
 });
 
@@ -63,7 +63,7 @@ describe("the print theme (D10, D20)", () => {
 
   it("restyles everything app.css colours that can reach the printed page", () => {
     const css = source("src/styles/print.css");
-    for (const selector of [".small", ".hidden-ssid", ".site-footer", ".error", ".masked-note", ".chip", ".signal-word", ".tile", ".pill", "svg.dist", "svg.spectrum .net-label", ".sig-track"]) {
+    for (const selector of [".small", ".hidden-ssid", ".site-footer", ".error", ".masked-note", ".chip", ".tile", ".pill", "svg.dist", "svg.spectrum .net-label", ".sig-bars", "td.missing", ".hidden-name", ".ctl-code"]) {
       expect(css, selector).toContain(selector);
     }
   });
@@ -72,13 +72,12 @@ describe("the print theme (D10, D20)", () => {
     for (const hex of inks) expect(contrastOnWhite(hex), hex).toBeGreaterThanOrEqual(4.5);
   });
 
-  it("the background is white and brand teal is a rule colour only, never an ink", () => {
+  it("the background is white and the screen accent is a rule colour only, never an ink", () => {
     expect(tokens).toMatch(/--print-bg:\s*#ffffff/);
-    expect(inks.map((h) => h.toLowerCase())).not.toContain("#30d5c8");
-    expect(contrastOnWhite("#30d5c8")).toBeLessThan(4.5);
+    expect(inks.map((h) => h.toLowerCase())).not.toContain("#6fb3d2");
+    expect(contrastOnWhite("#6fb3d2")).toBeLessThan(4.5);
     const css = source("src/styles/print.css");
-    // The teal rule token is used on borders and rules only.
-    for (const line of css.split("\n").filter((l) => l.includes("--print-rule-teal"))) expect(line).toMatch(/border|stroke/);
+    for (const line of css.split("\n").filter((l) => l.includes("--print-rule-accent"))) expect(line).toMatch(/border|stroke/);
   });
 
   it("the print stylesheet uses tokens only, no colour literals", () => {
@@ -87,12 +86,12 @@ describe("the print theme (D10, D20)", () => {
     expect(css.match(/\brgb\(|\bhsl\(/g) ?? []).toEqual([]);
   });
 
-  it("carries signal strength by line style, not colour alone", () => {
+  it("carries the signal class by the bar count, never by colour alone, and never in the accent (D26)", () => {
+    const table = source("src/ui/table.ts");
+    expect(table).toMatch(/i < c\.bars \? "bar-on" : "bar-off"/);
+    expect(table).toMatch(/"aria-label": barsText\(c\)/);
     const app = source("src/styles/app.css");
-    expect(app).toMatch(/swatch-fair\s*\{[^}]*dashed/);
-    expect(app).toMatch(/swatch-weak\s*\{[^}]*dotted/);
-    const charts = source("src/ui/charts.ts");
-    expect(charts).toMatch(/fair:\s*"6 3"/);
-    expect(charts).toMatch(/weak:\s*"2 3"/);
+    for (const tone of ["ok", "warn", "bad"]) expect(app).toMatch(new RegExp(`\\.sig-${tone} \\.bar-on \\{\\s*fill: var\\(--${tone}\\)`));
+    expect(app).not.toMatch(/\.sig-\w+ \.bar-on \{\s*fill: var\(--accent\)/);
   });
 });

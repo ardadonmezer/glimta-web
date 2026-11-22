@@ -18,7 +18,8 @@ test("a malicious SSID is rendered as text and runs nothing", async ({ page }) =
   const cell = page.locator("table.networks tbody td", { hasText: '<img src=x onerror="window.__pwned=1">' });
   await expect(cell).toHaveCount(1);
   await expect(page.locator("table.networks")).toContainText('"><script>window.__pwned=2</script>');
-  await expect(page.locator("table.networks")).toContainText("<script>window.__pwned=3</script>");
+  // An unrecognised security label is "unknown" in the table and named, as text, in the notes.
+  await expect(page.locator(".notes")).toContainText("security=<script>window.__pwned=3</script>");
   await expect(page.locator("table.networks")).toContainText("Evil Vendor");
   await expect(page.locator(".details")).toContainText('<iframe src="javascript:window.__pwned=4"></iframe>');
 
