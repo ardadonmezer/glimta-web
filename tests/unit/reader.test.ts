@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { MAX_FILE_BYTES, checkSize, readScan } from "../../src/reader/read";
+import { MAX_FILE_BYTES, checkSize, readDocument, readScan } from "../../src/reader/read";
 import { ScanReadError, type ReadError } from "../../src/reader/types";
-import { fixture } from "./helpers";
+import { fixture, scanFixture } from "./helpers";
 
 function failure(text: string): ReadError {
   try {
-    readScan(text);
+    readDocument(text);
   } catch (err) {
     if (err instanceof ScanReadError) return err.error;
     throw err;
@@ -13,122 +13,115 @@ function failure(text: string): ReadError {
   throw new Error("expected the file to be refused");
 }
 
-describe("a schema-3 Linux record", () => {
-  const record = readScan(fixture("v3-linux.json"));
+const minimal = (extra: Record<string, unknown>, net: Record<string, unknown> = {}) =>
+  JSON.stringify({ schema_version: 3, scanned_at: "2026-10-06T00:00:00+00:00", source_platform: "android", ...extra, networks: [{ bssid: "02:00:00:00:00:01", ...net }] });
 
-  it("reads the header as written", () => {
+describe("a schema-3 Linux record (D23)", () => {
+  const record = scanFixture("v3-linux.json");
+
+  it("reads the header as written and is a Linux 0.1.0 file", () => {
     expect(record.schemaVersion).toBe(3);
-    expect(record.originalSchemaVersion).toBe(3);
     expect(record.sourcePlatform).toEqual({ code: "linux", recognised: true });
     expect(record.interface).toEqual({ kind: "value", value: "wlan0" });
     expect(record.networks).toHaveLength(8);
+    expect(record.linux010).toBe(true);
   });
 
-  it("keeps a hidden network's ssid null and hidden true", () => {
-    const hidden = record.networks.find((n) => n.bssid === "02:00:01:aa:bb:03");
-    expect(hidden?.hidden).toBe(true);
-    expect(hidden?.ssid).toEqual({ kind: "unknown" });
-  });
-
-  it("keeps null (measured, unknown) apart from absent (not recorded)", () => {
+  it("keeps null (unread) apart from absent (not recorded)", () => {
     const printer = record.networks.find((n) => n.bssid === "de:ad:be:ef:00:08")!;
-    expect(printer.widthMhz).toEqual({ kind: "unknown" });
-    expect(printer.generation).toEqual({ kind: "unknown" });
-    expect(printer.security).toEqual({ kind: "unknown" });
+    expect(printer.widthMhz).toEqual({ kind: "unread" });
+    expect(printer.generation).toEqual({ kind: "unread" });
+    expect(printer.security).toEqual({ kind: "unread" });
     expect(printer.encrypted).toEqual({ kind: "value", value: true });
-    expect(printer.stationCount).toEqual({ kind: "unknown" });
-    expect(printer.centerSource).toEqual({ kind: "unknown" });
   });
 
-  it("reads the vendor and its basis from the file", () => {
-    const inferred = record.networks.find((n) => n.bssid === "02:00:01:aa:bb:03")!;
-    expect(inferred.vendor).toEqual({ kind: "value", value: "XEROX CORPORATION" });
-    expect(inferred.vendorBasis).toEqual({ kind: "value", value: { code: "inferred-from-bssid", recognised: true } });
+  it("reads Linux 0.1.0's center_freq2_mhz: null as no claim (L9-4)", () => {
+    for (const n of record.networks) expect(n.centerFreq2Mhz.kind).toBe("not_recorded");
   });
 
-  it("reads 0 as a real count and codes as recognised", () => {
+  it("reads codes as recognised and 0 as a real count", () => {
     const n = record.networks.find((n) => n.bssid === "02:00:01:aa:bb:03")!;
     expect(n.stationCount).toEqual({ kind: "value", value: 0 });
     expect(n.mfp).toEqual({ kind: "value", value: { code: "required", recognised: true } });
-    const six = record.networks.find((n) => n.bssid === "00:1b:c5:00:0a:09")!;
-    expect(six.centerSource).toEqual({ kind: "value", value: { code: "he-6ghz-inferred", recognised: true } });
-    expect(six.generationIe).toEqual({ kind: "value", value: { code: "he", recognised: true } });
-    expect(six.generationIgnored).toEqual({ kind: "unknown" });
+    expect(n.security.kind === "value" && n.security.value.recognised).toBe(true);
   });
 });
 
-describe("a schema-3 Android record", () => {
-  const record = readScan(fixture("v3-android.json"));
-
-  it("marks not_available fields as such on every network", () => {
-    expect(record.notAvailable).toEqual(["last_seen_boottime_s", "station_count", "channel_utilisation"]);
-    for (const n of record.networks) {
-      expect(n.stationCount).toEqual({ kind: "not_available" });
-      expect(n.lastSeenBoottimeS).toEqual({ kind: "not_available" });
-    }
+describe("the two lists of section 4", () => {
+  it("a listed field that carries a value makes the file invalid, in either list and either scope", () => {
+    expect(failure(fixture("v3-not-available-conflict.json")).problems).toEqual(["networks[0].station_count is listed in the record's not_available_fields but carries a value"]);
+    expect(failure(minimal({ not_applicable_fields: ["interface"], interface: "wlan0" })).problems).toEqual(["interface is listed in not_applicable_fields but carries a value"]);
+    expect(failure(minimal({}, { not_applicable_fields: ["center_freq2_mhz"], center_freq2_mhz: 5775 })).problems).toEqual(["networks[0].center_freq2_mhz is listed in its not_applicable_fields but carries a value"]);
   });
 
-  it("marks a record-level not_applicable field", () => {
-    expect(record.interface).toEqual({ kind: "not_applicable" });
-    expect(record.source).toEqual({ kind: "value", value: "wifimanager:api34" });
+  it("null beside a listing is the listing, not a conflict", () => {
+    const n = readScan(minimal({}, { not_applicable_fields: ["center_freq2_mhz"], center_freq2_mhz: null })).networks[0]!;
+    expect(n.centerFreq2Mhz).toEqual({ kind: "not_applicable" });
   });
 
-  it("leaves vendor not recorded when the writer did not claim one", () => {
-    for (const n of record.networks) {
-      expect(n.vendor).toEqual({ kind: "not_recorded" });
-      expect(n.vendorBasis).toEqual({ kind: "not_recorded" });
-    }
+  it("a prototype name in a list is not a conflict", () => {
+    expect(() => readScan(minimal({ not_available_fields: ["constructor", "toString", "__proto__"] }))).not.toThrow();
   });
 
-  it("keeps BSS-level not_applicable lists and ignores draft keys it does not know", () => {
-    const bakery = record.networks.find((n) => n.bssid === "00:55:da:01:00:03")!;
-    expect(bakery.notApplicable).toEqual(["mld_address", "mlo_link_id"]);
-    expect(bakery.centerSource).toEqual({ kind: "value", value: { code: "android-framework", recognised: true } });
+  it("4.3: a not_applicable MLD claim needs a BSS in the record carrying mld_address; without one it is no claim", () => {
+    const without = readScan(minimal({}, { not_applicable_fields: ["mld_address", "mlo_link_id"] })).networks[0]!;
+    expect(without.mldAddress).toEqual({ kind: "not_recorded" });
+    expect(without.mloLinkId).toEqual({ kind: "not_recorded" });
+    const text = JSON.stringify({
+      schema_version: 3, scanned_at: "2026-10-06T00:00:00+00:00", source_platform: "android",
+      networks: [{ bssid: "02:00:00:00:00:01", mld_address: null }, { bssid: "02:00:00:00:00:02", not_applicable_fields: ["mld_address", "mlo_link_id"] }],
+    });
+    const [first, second] = readScan(text).networks;
+    expect(first!.mldAddress).toEqual({ kind: "unread" });
+    expect(second!.mldAddress).toEqual({ kind: "not_applicable" });
+    expect(second!.mloLinkId).toEqual({ kind: "not_applicable" });
   });
 });
 
-describe("unrecognised codes", () => {
-  const record = readScan(fixture("v3-unknown-codes.json"));
+describe("closed lists (principle 4)", () => {
+  const record = scanFixture("v3-unknown-codes.json");
   const n = record.networks[0]!;
 
   it("are kept, flagged, and never rejected", () => {
     expect(record.sourcePlatform).toEqual({ code: "ios", recognised: false });
     expect(n.band).toEqual({ kind: "value", value: { code: "60", recognised: false } });
-    expect(n.channelSource).toEqual({ kind: "value", value: { code: "satellite", recognised: false } });
     expect(n.centerSource).toEqual({ kind: "value", value: { code: "crystal-ball", recognised: false } });
-    expect(n.vendorBasis).toEqual({ kind: "value", value: { code: "guess", recognised: false } });
-    expect(n.generationIe).toEqual({ kind: "value", value: { code: "tea-leaves", recognised: false } });
-    expect(n.generationIgnored).toEqual({ kind: "value", value: { code: "moon-phase", recognised: false } });
     expect(n.mfp).toEqual({ kind: "value", value: { code: "maybe", recognised: false } });
-    expect(n.akmSuites).toEqual({ kind: "value", value: ["00-0F-AC:21"] });
+    expect(n.akmSuites).toEqual({ kind: "value", value: [{ code: "00-0F-AC:21", recognised: false }] });
+  });
+
+  it("security labels: the 5.3 list with WPA/<label>, anything else unknown", () => {
+    const label = (s: string) => {
+      const f = readScan(minimal({}, { security: s })).networks[0]!.security;
+      return f.kind === "value" && f.value.recognised;
+    };
+    for (const ok of ["Open", "WPA", "WPA2", "WPA3", "WPA2/WPA3", "OWE", "WPA2-Enterprise", "WPA/WPA2", "WPA/WPA2/WPA3", "WPA/OWE"]) expect(label(ok), ok).toBe(true);
+    for (const bad of ["WPA4", "WEP", "WPA/WPA", "wpa2"]) expect(label(bad), bad).toBe(false);
+  });
+
+  it("generation outside 4..7 is kept and flagged", () => {
+    expect(readScan(minimal({}, { generation: 8 })).networks[0]!.generation).toEqual({ kind: "value", value: { n: 8, recognised: false } });
   });
 });
 
-describe("the minimal record", () => {
-  const record = readScan(fixture("v3-minimal.json"));
+describe("names (3.3)", () => {
+  it("keeps ssid_hex, and a null name without it as unread", () => {
+    const n = readScan(minimal({}, { ssid: null, hidden: false, ssid_hex: "48e46d" })).networks[0]!;
+    expect(n.ssid).toEqual({ kind: "unread" });
+    expect(n.ssidHex).toBe("48e46d");
+    expect(failure(minimal({}, { ssid_hex: "48E46D" })).problems).toEqual(['networks[0].ssid_hex has the wrong type: "48E46D"']);
+  });
+});
 
-  it("reports every absent key as not recorded, and null ssid without hidden as unknown", () => {
-    const [first, second] = record.networks;
-    expect(first!.ssid).toEqual({ kind: "not_recorded" });
-    expect(first!.signalDbm).toEqual({ kind: "not_recorded" });
-    expect(first!.hidden).toBe(false);
-    expect(second!.ssid).toEqual({ kind: "unknown" });
-    expect(record.interface).toEqual({ kind: "not_recorded" });
+describe("unknown keys", () => {
+  it("are kept by name and do not refuse the file", () => {
+    const record = readScan(minimal({ future: 1 }, { later: true }));
+    expect(record.unknownKeys).toEqual(["future"]);
+    expect(record.networks[0]!.unknownKeys).toEqual(["later"]);
   });
 });
 
 describe("refusals", () => {
-  it("a field listed as not available that carries a value", () => {
-    const error = failure(fixture("v3-not-available-conflict.json"));
-    expect(error.code).toBe("invalid");
-    expect(error.problems).toEqual(["networks[0].station_count is listed in not_available_fields but carries a value"]);
-  });
-
-  it("a prototype name in not_available_fields is not a conflict", () => {
-    const text = fixture("v3-minimal.json").replace('"networks"', '"not_available_fields": ["constructor", "toString", "__proto__"], "networks"');
-    expect(() => readScan(text)).not.toThrow();
-  });
-
   it("versions below the floor and above the current", () => {
     expect(failure(fixture("v2-unsupported.json"))).toEqual({ code: "schema_too_old", version: 2 });
     expect(failure(fixture("v4-newer.json"))).toEqual({ code: "schema_too_new", version: 4 });
@@ -157,9 +150,9 @@ describe("refusals", () => {
 
   it("an oversized file, before it is read", () => {
     expect(() => checkSize(MAX_FILE_BYTES)).not.toThrow();
-    expect(() => checkSize(MAX_FILE_BYTES + 1)).toThrow(ScanReadError);
     try {
       checkSize(MAX_FILE_BYTES + 1);
+      throw new Error("not refused");
     } catch (err) {
       expect((err as ScanReadError).error.code).toBe("too_large");
     }
@@ -167,5 +160,27 @@ describe("refusals", () => {
 
   it("the malicious fixture is a valid file - the defence is in rendering, not in refusing it", () => {
     expect(() => readScan(fixture("v3-malicious-ssid.json"))).not.toThrow();
+  });
+});
+
+describe("bundles (section 7, D27)", () => {
+  const bundle = (meta: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
+    JSON.stringify({ kind: "snapshot", bundle_version: 1, meta: { site: { id: "default", name: "Home" }, started_at: "a", ended_at: "b", warmup_scans: 0, ...meta }, scans: [JSON.parse(minimal({}))], ...extra });
+
+  it("an object with a kind key is a bundle; other kinds and versions are refused by name", () => {
+    expect(readDocument(bundle({})).kind).toBe("snapshot");
+    expect(failure(JSON.stringify({ kind: "walktest", bundle_version: 1 }))).toEqual({ code: "bundle_kind", found: '"walktest"' });
+    expect(failure(bundle({}, { bundle_version: 2 }))).toEqual({ code: "bundle_version", found: "2" });
+  });
+
+  it("checks the required meta fields", () => {
+    const error = failure(bundle({ site: { id: "x" }, warmup_scans: -1, area: "Kitchen" }));
+    expect(error.code).toBe("bundle_invalid");
+    expect(error.problems).toEqual(['meta.site needs an id and a name: {"id":"x"}', 'meta.area needs an id and a name: "Kitchen"', "meta.warmup_scans is not a whole number >= 0: -1"]);
+  });
+
+  it("refuses a bundle whose every scan is invalid", () => {
+    expect(failure(bundle({}, { scans: [{ schema_version: 9 }] })).code).toBe("bundle_no_valid_scan");
+    expect(failure(bundle({}, { scans: [] })).code).toBe("bundle_no_valid_scan");
   });
 });

@@ -1,28 +1,36 @@
 /**
- * Reading a scan record: size gate, JSON, version gate, upgrade chain, shape
- * check, then the typed record. Mirrors the reference reader in the Glimta
- * Linux application (schema/PROVENANCE.md) with the status rules of
- * schema/export-schema-v3.md section 4 applied field by field.
+ * Reading a Glimta file: size gate, JSON, then either one scan record
+ * (contract section 3) or a snapshot bundle (section 7). For a scan record:
+ * version gate, upgrade chain, shape check, then the typed record with the
+ * no-value rules of section 4 applied field by field (docs/DECISIONS.md,
+ * D23, D27). The contract is schema/shared-export-schema-v1-draft.md.
  *
  * Errors carry codes, not sentences; the wording lives in the locale file.
  */
 import {
+  AKM_SUITES,
   BANDS,
   CENTER_SOURCES,
   CHANNEL_SOURCES,
+  CIPHER_SUITES,
   GENERATION_IE,
   GENERATION_IGNORED,
+  GROUP_CIPHERS,
   MFP,
   PLATFORMS,
+  SECURITY_LABELS,
   VENDOR_BASIS,
   coded,
+  type Coded,
 } from "./enums";
-import { ScanReadError, type Field, type NetworkRecord, type ScanRecord } from "./types";
+import { ScanReadError, type BundleScan, type Field, type NetworkRecord, type ReadError, type ScanDocument, type ScanRecord, type SnapshotBundle } from "./types";
 
 /** The schema version this reader is written against. */
 export const CURRENT_SCHEMA = 3;
 /** The oldest version with a known shape. 1 and 2 were never released. */
 export const MIN_SUPPORTED_SCHEMA = 3;
+/** The snapshot bundle version this reader knows (section 7). */
+export const BUNDLE_VERSION = 1;
 /** 25 MB. A scan file is kilobytes; anything near this is not one. */
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;
 
@@ -31,7 +39,7 @@ type Raw = Record<string, unknown>;
 /**
  * The upgrade chain. Each step takes (version, record) and returns
  * (version + 1, record), inventing nothing: a field the older version did not
- * carry becomes null, never a default. Empty while MIN == CURRENT.
+ * carry becomes absent, never a default. Empty while MIN == CURRENT.
  */
 const UPGRADERS: Array<(version: number, record: Raw) => [number, Raw]> = [];
 
@@ -41,6 +49,8 @@ const isStr = (v: unknown): v is string => typeof v === "string";
 const isBool = (v: unknown): v is boolean => typeof v === "boolean";
 const isStrList = (v: unknown): v is string[] => Array.isArray(v) && v.every(isStr);
 const isObj = (v: unknown): v is Raw => typeof v === "object" && v !== null && !Array.isArray(v);
+const isHex = (v: unknown): v is string => isStr(v) && /^(?:[0-9a-f]{2})+$/.test(v);
+const isBasis = (v: unknown): boolean => isObj(v) && ["ie", "ignored"].every((k) => !(k in v) || v[k] === null || isStr(v[k]));
 const orNull =
   <T>(check: (v: unknown) => v is T) =>
   (v: unknown): v is T | null =>
@@ -61,6 +71,7 @@ const TOP_OPTIONAL: Record<string, (v: unknown) => boolean> = {
 };
 const NET_OPTIONAL: Record<string, (v: unknown) => boolean> = {
   ssid: orNull(isStr),
+  ssid_hex: isHex,
   hidden: isBool,
   freq_mhz: orNull(isInt),
   band: orNull(isStr),
@@ -71,16 +82,16 @@ const NET_OPTIONAL: Record<string, (v: unknown) => boolean> = {
   center_freq2_mhz: orNull(isInt),
   center_source: orNull(isStr),
   signal_dbm: orNull(isNum),
-  encrypted: isBool,
+  last_seen_boottime_s: orNull(isNum),
+  encrypted: orNull(isBool),
   security: orNull(isStr),
   generation: orNull(isInt),
-  generation_basis: orNull(isObj),
+  generation_basis: orNull(isBasis),
   associated: isBool,
   vendor: orNull(isStr),
   vendor_basis: isStr,
   station_count: orNull(isInt),
   channel_utilisation: orNull(isInt),
-  last_seen_boottime_s: orNull(isNum),
   mfp: orNull(isStr),
   group_cipher: orNull(isStr),
   pairwise_ciphers: orNull(isStrList),
@@ -89,8 +100,14 @@ const NET_OPTIONAL: Record<string, (v: unknown) => boolean> = {
   rm_neighbor_report: orNull(isBool),
   bss_transition: orNull(isBool),
   ft: orNull(isBool),
+  mld_address: orNull(isStr),
+  mlo_link_id: orNull(isInt),
   not_applicable_fields: isStrList,
 };
+const TOP_KNOWN = new Set(["schema_version", ...Object.keys(TOP_REQUIRED), ...Object.keys(TOP_OPTIONAL)]);
+const NET_KNOWN = new Set(["bssid", ...Object.keys(NET_OPTIONAL)]);
+/** Section 4.3: the fields whose not_applicable claim needs the record's own evidence. */
+const MLD_FIELDS = ["mld_address", "mlo_link_id"];
 
 const show = (v: unknown): string => {
   const text = JSON.stringify(v) ?? String(v);
@@ -124,6 +141,9 @@ function upgrade(data: unknown): { record: Raw; original: number } {
   return { record, original: version };
 }
 
+/** A key that is present with a value other than null (section 4.1: "carries a value"). */
+const carries = (obj: Raw, key: string): boolean => Object.hasOwn(obj, key) && obj[key] !== null;
+
 /** Every shape problem in one pass - a hand-edited file is easier to fix from the whole list. */
 function validate(record: Raw): string[] {
   const problems: string[] = [];
@@ -134,36 +154,36 @@ function validate(record: Raw): string[] {
   for (const [key, ok] of Object.entries(TOP_OPTIONAL)) {
     if (key in record && !ok(record[key])) problems.push(`${key} has the wrong type: ${show(record[key])}`);
   }
-  const networks = record["networks"];
-  if (Array.isArray(networks)) {
-    networks.forEach((network, i) => {
-      if (!isObj(network)) {
-        problems.push(`networks[${i}] is not an object`);
-        return;
-      }
-      if (!("bssid" in network)) problems.push(`networks[${i}] missing bssid`);
-      else if (!isStr(network["bssid"])) problems.push(`networks[${i}].bssid has the wrong type: ${show(network["bssid"])}`);
-      for (const [key, ok] of Object.entries(NET_OPTIONAL)) {
-        if (key in network && !ok(network[key])) {
-          problems.push(`networks[${i}].${key} has the wrong type: ${show(network[key])}`);
-        }
-      }
-    });
-  }
-  // A field the platform says it cannot collect must not carry a value.
-  const notAvailable = isStrList(record["not_available_fields"]) ? record["not_available_fields"] : [];
-  for (const name of notAvailable) {
-    if (Object.hasOwn(record, name) && record[name] != null) {
-      problems.push(`${name} is listed in not_available_fields but carries a value`);
+  const networks = Array.isArray(record["networks"]) ? (record["networks"] as unknown[]) : [];
+  networks.forEach((network, i) => {
+    if (!isObj(network)) {
+      problems.push(`networks[${i}] is not an object`);
+      return;
     }
-    if (Array.isArray(networks)) {
+    if (!("bssid" in network)) problems.push(`networks[${i}] missing bssid`);
+    else if (!isStr(network["bssid"])) problems.push(`networks[${i}].bssid has the wrong type: ${show(network["bssid"])}`);
+    for (const [key, ok] of Object.entries(NET_OPTIONAL)) {
+      if (key in network && !ok(network[key])) problems.push(`networks[${i}].${key} has the wrong type: ${show(network[key])}`);
+    }
+  });
+  // Section 4.1: a field named in either list must not carry a value in the
+  // same scope. A record-level list covers the record and every BSS (the
+  // contract's own example: not_available fields are omitted on every BSS).
+  for (const list of ["not_available_fields", "not_applicable_fields"] as const) {
+    const names = isStrList(record[list]) ? record[list] : [];
+    for (const name of names) {
+      if (carries(record, name)) problems.push(`${name} is listed in ${list} but carries a value`);
       networks.forEach((network, i) => {
-        if (isObj(network) && Object.hasOwn(network, name) && network[name] != null) {
-          problems.push(`networks[${i}].${name} is listed in not_available_fields but carries a value`);
-        }
+        if (isObj(network) && carries(network, name)) problems.push(`networks[${i}].${name} is listed in the record's ${list} but carries a value`);
       });
     }
   }
+  networks.forEach((network, i) => {
+    if (!isObj(network) || !isStrList(network["not_applicable_fields"])) return;
+    for (const name of network["not_applicable_fields"]) {
+      if (carries(network, name)) problems.push(`networks[${i}].${name} is listed in its not_applicable_fields but carries a value`);
+    }
+  });
   return problems;
 }
 
@@ -172,39 +192,49 @@ interface Lists {
   notApplicable: ReadonlySet<string>;
 }
 
-/** Resolve one key to its Field, applying section 4 of the contract. */
+/**
+ * Resolve one key to its Field, applying section 4 of the contract: a value
+ * wins (validate() has refused a listed field that carries one); otherwise a
+ * listing; otherwise null is "unread" and absence is "not recorded".
+ */
 function field<T>(raw: Raw, key: string, lists: Lists, map: (v: unknown) => T = (v) => v as T): Field<T> {
+  if (carries(raw, key)) return { kind: "value", value: map(raw[key]) };
   if (lists.notAvailable.has(key)) return { kind: "not_available" };
-  if (!(key in raw)) return lists.notApplicable.has(key) ? { kind: "not_applicable" } : { kind: "not_recorded" };
-  const value = raw[key];
-  if (value === null) return lists.notApplicable.has(key) ? { kind: "not_applicable" } : { kind: "unknown" };
-  return { kind: "value", value: map(value) };
+  if (lists.notApplicable.has(key)) return { kind: "not_applicable" };
+  return key in raw ? { kind: "unread" } : { kind: "not_recorded" };
 }
 
 /** generation_basis is one object; its two codes become two fields. */
-function basisField(raw: Raw, part: "ie" | "ignored", list: readonly string[], lists: Lists): Field<{ code: string; recognised: boolean }> {
+function basisField(raw: Raw, part: "ie" | "ignored", list: readonly string[], lists: Lists): Field<Coded> {
   const basis = field<Raw>(raw, "generation_basis", lists);
   if (basis.kind !== "value") return basis;
+  if (!(part in basis.value)) return { kind: "not_recorded" };
   const code = basis.value[part];
-  if (code === undefined) return { kind: "not_recorded" };
-  if (code === null) return { kind: "unknown" };
+  if (code === null || code === undefined) return { kind: "unread" };
   return { kind: "value", value: coded(String(code), list) };
 }
 
-function network(raw: Raw, recordLists: Lists): NetworkRecord {
+function network(raw: Raw, recordLists: Lists, context: { linux010: boolean; mldEvidence: boolean }): NetworkRecord {
   const own = isStrList(raw["not_applicable_fields"]) ? raw["not_applicable_fields"] : [];
-  const lists: Lists = {
-    notAvailable: recordLists.notAvailable,
-    notApplicable: new Set([...recordLists.notApplicable, ...own]),
-  };
+  const notApplicable = new Set([...recordLists.notApplicable, ...own]);
+  // Section 4.3, reader rule: a not_applicable claim for an MLD field in a
+  // record where no BSS carries the key is unsupported - read as no claim.
+  if (!context.mldEvidence) for (const f of MLD_FIELDS) notApplicable.delete(f);
+  const lists: Lists = { notAvailable: recordLists.notAvailable, notApplicable };
   const str = (v: unknown) => String(v);
   const num = (v: unknown) => Number(v);
   const bool = (v: unknown) => Boolean(v);
-  const list = (v: unknown) => (v as unknown[]).map(String);
   const code = (names: readonly string[]) => (v: unknown) => coded(String(v), names);
+  const suites = (names: readonly string[]) => (v: unknown) => (v as unknown[]).map((s) => coded(String(s), names));
+
+  let centerFreq2Mhz = field(raw, "center_freq2_mhz", lists, num);
+  // L9-4: Linux 0.1.0 writes null on every non-80+80 BSS; in its files that null is no claim.
+  if (context.linux010 && centerFreq2Mhz.kind === "unread") centerFreq2Mhz = { kind: "not_recorded" };
+
   return {
     bssid: String(raw["bssid"]),
     ssid: field(raw, "ssid", lists, str),
+    ssidHex: isHex(raw["ssid_hex"]) ? raw["ssid_hex"] : undefined,
     hidden: raw["hidden"] === true,
     freqMhz: field(raw, "freq_mhz", lists, num),
     band: field(raw, "band", lists, code(BANDS)),
@@ -212,12 +242,13 @@ function network(raw: Raw, recordLists: Lists): NetworkRecord {
     channelSource: field(raw, "channel_source", lists, code(CHANNEL_SOURCES)),
     widthMhz: field(raw, "width_mhz", lists, num),
     centerFreqMhz: field(raw, "center_freq_mhz", lists, num),
-    centerFreq2Mhz: field(raw, "center_freq2_mhz", lists, num),
+    centerFreq2Mhz,
     centerSource: field(raw, "center_source", lists, code(CENTER_SOURCES)),
     signalDbm: field(raw, "signal_dbm", lists, num),
+    lastSeenBoottimeS: field(raw, "last_seen_boottime_s", lists, num),
     encrypted: field(raw, "encrypted", lists, bool),
-    security: field(raw, "security", lists, str),
-    generation: field(raw, "generation", lists, num),
+    security: field(raw, "security", lists, code(SECURITY_LABELS)),
+    generation: field(raw, "generation", lists, (v) => ({ n: Number(v), recognised: Number(v) >= 4 && Number(v) <= 7 })),
     generationIe: basisField(raw, "ie", GENERATION_IE, lists),
     generationIgnored: basisField(raw, "ignored", GENERATION_IGNORED, lists),
     associated: field(raw, "associated", lists, bool),
@@ -225,28 +256,41 @@ function network(raw: Raw, recordLists: Lists): NetworkRecord {
     vendorBasis: field(raw, "vendor_basis", lists, code(VENDOR_BASIS)),
     stationCount: field(raw, "station_count", lists, num),
     channelUtilisation: field(raw, "channel_utilisation", lists, num),
-    lastSeenBoottimeS: field(raw, "last_seen_boottime_s", lists, num),
     mfp: field(raw, "mfp", lists, code(MFP)),
-    groupCipher: field(raw, "group_cipher", lists, str),
-    pairwiseCiphers: field(raw, "pairwise_ciphers", lists, list),
-    akmSuites: field(raw, "akm_suites", lists, list),
+    groupCipher: field(raw, "group_cipher", lists, code(GROUP_CIPHERS)),
+    pairwiseCiphers: field(raw, "pairwise_ciphers", lists, suites(CIPHER_SUITES)),
+    akmSuites: field(raw, "akm_suites", lists, suites(AKM_SUITES)),
     wps: field(raw, "wps", lists, bool),
     rmNeighborReport: field(raw, "rm_neighbor_report", lists, bool),
     bssTransition: field(raw, "bss_transition", lists, bool),
     ft: field(raw, "ft", lists, bool),
+    mldAddress: field(raw, "mld_address", lists, str),
+    mloLinkId: field(raw, "mlo_link_id", lists, num),
     notApplicable: own,
+    unknownKeys: Object.keys(raw).filter((k) => !NET_KNOWN.has(k)),
   };
 }
 
-/** Parsed text -> typed record, or throw ScanReadError. */
-export function readScan(text: string): ScanRecord {
-  const { record, original } = upgrade(parse(text));
+/** D23: a record as Linux 0.1.0 writes it - platform linux, none of the 0.2.0 features. */
+function isLinux010(record: Raw, networks: Raw[]): boolean {
+  if (record["source_platform"] !== "linux") return false;
+  if ("not_available_fields" in record || "not_applicable_fields" in record) return false;
+  return !networks.some((n) => ["not_applicable_fields", "mld_address", "mlo_link_id", "ssid_hex"].some((k) => k in n));
+}
+
+/** A parsed JSON value -> typed scan record, or throw ScanReadError. */
+export function readScanData(data: unknown): ScanRecord {
+  const { record, original } = upgrade(data);
   const problems = validate(record);
   if (problems.length) throw new ScanReadError({ code: "invalid", problems });
 
   const notAvailable = isStrList(record["not_available_fields"]) ? record["not_available_fields"] : [];
   const notApplicable = isStrList(record["not_applicable_fields"]) ? record["not_applicable_fields"] : [];
   const lists: Lists = { notAvailable: new Set(notAvailable), notApplicable: new Set(notApplicable) };
+  const rawNetworks = record["networks"] as Raw[];
+  const linux010 = isLinux010(record, rawNetworks);
+  // Section 4.3: the record's evidence is a BSS carrying the mld_address key (value or null).
+  const mldEvidence = rawNetworks.some((n) => "mld_address" in n);
   return {
     schemaVersion: CURRENT_SCHEMA,
     originalSchemaVersion: original,
@@ -256,6 +300,94 @@ export function readScan(text: string): ScanRecord {
     source: field(record, "source", lists, String),
     notAvailable,
     notApplicable,
-    networks: (record["networks"] as Raw[]).map((n) => network(n, lists)),
+    networks: rawNetworks.map((n) => network(n, lists, { linux010, mldEvidence })),
+    unknownKeys: Object.keys(record).filter((k) => !TOP_KNOWN.has(k)),
+    linux010,
   };
+}
+
+/** Parsed text -> typed scan record, or throw ScanReadError. A bundle is refused here. */
+export function readScan(text: string): ScanRecord {
+  return readScanData(parse(text));
+}
+
+const BUNDLE_KNOWN = new Set(["kind", "bundle_version", "source_platform", "meta", "scans"]);
+const isPlace = (v: unknown): v is { id: string; name: string } => isObj(v) && isStr(v["id"]) && isStr(v["name"]);
+
+/** Section 7: a snapshot bundle. One invalid scan is marked, not fatal (D27). */
+export function readBundleData(data: Raw): SnapshotBundle {
+  const kind = data["kind"];
+  if (kind !== "snapshot") throw new ScanReadError({ code: "bundle_kind", found: show(kind) });
+  const version = data["bundle_version"];
+  if (version !== BUNDLE_VERSION) throw new ScanReadError({ code: "bundle_version", found: show(version) });
+
+  const problems: string[] = [];
+  const meta = data["meta"];
+  if (!isObj(meta)) problems.push("missing meta");
+  const m: Raw = isObj(meta) ? meta : {};
+  if (isObj(meta)) {
+    if (!("site" in m)) problems.push("missing meta.site");
+    else if (!isPlace(m["site"])) problems.push(`meta.site needs an id and a name: ${show(m["site"])}`);
+    if ("area" in m && !isPlace(m["area"])) problems.push(`meta.area needs an id and a name: ${show(m["area"])}`);
+    for (const key of ["started_at", "ended_at"]) {
+      if (!(key in m)) problems.push(`missing meta.${key}`);
+      else if (!isStr(m[key])) problems.push(`meta.${key} has the wrong type: ${show(m[key])}`);
+    }
+    if (!("warmup_scans" in m)) problems.push("missing meta.warmup_scans");
+    else if (!isInt(m["warmup_scans"]) || (m["warmup_scans"] as number) < 0) problems.push(`meta.warmup_scans is not a whole number >= 0: ${show(m["warmup_scans"])}`);
+  }
+  if (!("scans" in data)) problems.push("missing scans");
+  else if (!Array.isArray(data["scans"])) problems.push(`scans has the wrong type: ${show(data["scans"])}`);
+  if ("source_platform" in data && !isStr(data["source_platform"])) problems.push(`source_platform has the wrong type: ${show(data["source_platform"])}`);
+  if (problems.length) throw new ScanReadError({ code: "bundle_invalid", problems });
+
+  const warmupScans = m["warmup_scans"] as number;
+  const scans: BundleScan[] = (data["scans"] as unknown[]).map((raw, index) => {
+    const warmup = index < warmupScans;
+    try {
+      return { index, ok: true, record: readScanData(raw), warmup };
+    } catch (err) {
+      if (!(err instanceof ScanReadError)) throw err;
+      const obj = isObj(raw) ? raw : {};
+      return {
+        index,
+        ok: false,
+        error: err.error,
+        warmup,
+        scannedAt: isStr(obj["scanned_at"]) ? obj["scanned_at"] : undefined,
+        networkCount: Array.isArray(obj["networks"]) ? obj["networks"].length : undefined,
+      };
+    }
+  });
+  if (!scans.some((s) => s.ok)) {
+    const problems = scans.map((s) => (s.ok ? "" : `scans[${s.index}]: ${describe(s.error)}`)).filter(Boolean);
+    throw new ScanReadError({ code: "bundle_no_valid_scan", problems });
+  }
+  const site = m["site"] as { id: string; name: string };
+  const area = isPlace(m["area"]) ? { id: m["area"].id, name: m["area"].name } : undefined;
+  return {
+    kind: "snapshot",
+    bundleVersion: BUNDLE_VERSION,
+    sourcePlatform: isStr(data["source_platform"]) ? coded(data["source_platform"], PLATFORMS) : undefined,
+    site: { id: site.id, name: site.name },
+    area,
+    startedAt: m["started_at"] as string,
+    endedAt: m["ended_at"] as string,
+    warmupScans,
+    scans,
+    unknownKeys: Object.keys(data).filter((k) => !BUNDLE_KNOWN.has(k)),
+  };
+}
+
+/** A short code-level description of a read error, for problem lists (not shown as prose). */
+function describe(error: ReadError): string {
+  if (error.problems?.length) return error.problems.join("; ");
+  return error.version !== undefined ? `${error.code} (${error.version})` : error.code;
+}
+
+/** Text -> a scan record or a snapshot bundle. An object with a `kind` key is a bundle (D27). */
+export function readDocument(text: string): ScanDocument {
+  const data = parse(text);
+  if (isObj(data) && "kind" in data) return { kind: "snapshot", bundle: readBundleData(data) };
+  return { kind: "scan", record: readScanData(data) };
 }
