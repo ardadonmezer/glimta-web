@@ -275,7 +275,7 @@ export function tooltipLines(n: NetworkRecord, options: Pick<ChartOptions, "mask
   const { masker } = options;
   const lines = [nameText(n, masker), masker.ap(n.bssid)];
   if (!masker.masked) lines.push(t("chart.tip_vendor", { vendor: vendorLine(options.vendors.get(n)!) }));
-  lines.push(t("chart.tip_channel", { channel: n.channel.kind === "value" ? n.channel.value : t(`value.${n.channel.kind}`), width: n.widthMhz.kind === "value" ? mhz(n.widthMhz.value) : t("chart.width_unread") }));
+  lines.push(t("chart.tip_channel", { channel: n.channel.kind === "value" ? n.channel.value : t(`value.${n.channel.kind}`), width: n.widthMhz.kind === "value" ? mhz(n.widthMhz.value) : t("chart.tip_width_missing", { state: t(`value.${n.widthMhz.kind}`) }) }));
   if (n.signalDbm.kind === "value") lines.push(`${dbm(n.signalDbm.value)} · ${barsText(signalClass(n.signalDbm.value))}`);
   else lines.push(t("chart.tip_signal", { signal: t(`value.${n.signalDbm.kind}`) }));
   return lines;
@@ -411,7 +411,7 @@ export function spectrumChart(band: string, networks: NetworkRecord[], options: 
       const line = s("line", { x1: mx, y1: base, x2: mx, y2: top, class: `${classes} net-marker`, stroke: ring, "stroke-dasharray": "3 3" });
       const dot = s("circle", { cx: mx, cy: top, r: 4, class: `${classes} net-marker-dot`, stroke: ring });
       const group = s("g", { class: "net-group" }, line, dot);
-      group.append(s("title", {}, `${describe} (${t("chart.width_unread")})`));
+      group.append(s("title", {}, `${describe} (${t("chart.stem_title")})`));
       attach(group, mx, top);
       shapes.append(group);
       shapeInfo.set(item, { cx: mx, top, name });

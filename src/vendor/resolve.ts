@@ -13,6 +13,8 @@ import { ouiVendor } from "./oui";
 export type VendorView =
   /** The file names a vendor; `basis` is its vendor_basis as written (if any). */
   | { kind: "file"; name: string; basis: Coded | undefined }
+  /** The file lists vendor as not available / not applicable: its claim stands, nothing is derived. */
+  | { kind: "file_listed"; state: "not_available" | "not_applicable" }
   /** The file writes vendor: null; its basis (usually "unknown") says why. */
   | { kind: "file_unread"; basis: Coded | undefined }
   /** Derived by this viewer from the address (5.5); `inferred` when borrowed from a global sibling. */
@@ -69,6 +71,8 @@ export function resolveVendors(record: ScanRecord, lookup?: Map<string, string>)
     const basis = n.vendorBasis.kind === "value" ? n.vendorBasis.value : undefined;
     if (n.vendor.kind === "value") out.set(n, { kind: "file", name: n.vendor.value, basis });
     else if (n.vendor.kind === "unread") out.set(n, { kind: "file_unread", basis });
+    else if (n.vendor.kind === "not_available" || n.vendor.kind === "not_applicable") out.set(n, { kind: "file_listed", state: n.vendor.kind });
+    // Key absent (Android omits it, section 8): the viewer derives it by 5.5.
     else out.set(n, derived.get(n)!);
   }
   return out;

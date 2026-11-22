@@ -29,7 +29,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-      - run: npx playwright install --with-deps chromium firefox
+      - run: npx playwright install --with-deps chromium firefox webkit
       - name: poppler for the PDF text and page checks
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils
       - run: npm run e2e
@@ -78,6 +78,5 @@ jobs:
           wranglerVersion: "4.149.0"
           command: deploy
       - name: Post-deploy check (headers and the deployed commit)
-        # SITE_URL (a repository variable) names the public host once a custom
-        # domain is attached; until then the deployment's own URL is checked (D34).
-        run: node scripts/check-deploy.mjs "${{ vars.SITE_URL || steps.deploy.outputs.deployment-url }}" "${{ github.sha }}"
+        # The public host (D34); the repository variable SITE_URL overrides it.
+        run: node scripts/check-deploy.mjs "${{ vars.SITE_URL || 'https://web.glimta.app' }}" "${{ github.sha }}"

@@ -6,7 +6,6 @@ is a commitment; each item moves into a phase brief (and a decision in
 
 - Google Drive file source (planned for a later phase; the `FileSource`
   interface is already shaped for it).
-- UI languages beyond English (DE, TR, SV) through the existing i18n layer.
 - Scope `script-src` to the exact `dropins.js` path and drop `frame-src` if
   the real Chooser never frames - needs verification against the live
   script, not its test stub.
@@ -25,15 +24,15 @@ is a commitment; each item moves into a phase brief (and a decision in
   back to the system stack.
 - The PDF is untagged (no structure tree); Chromium's `page.pdf` cannot
   tag it, a print dialog's "Save as PDF" may.
-- Session (auto-scan) and walk-test bundles; DE/TR/SV; the Google Drive
-  picker (out of Phase 2a by its brief).
+- Session (auto-scan) and walk-test bundles; the Google Drive picker (after
+  launch, docs/LAUNCH.md).
 - Golden test with Android's real phone zip (with `manifest.json`) once it
   arrives in the handoff folder (`handoff/web-viewer/android/`): today's zip
   tests use generated fixtures and the old manifest-less sample.
-- Re-vendor contract rev 12 (sha256 `3dcd6d7c...af84`) when the file reaches
-  `handoff/web-viewer/`, and check the zip reader and the section 6 wording
-  against section 7a's exact text (D36).
-- A shared demo dataset to replace the Linux `contract-snapshot.json` demo
-  (D31): a config change in `site.json` plus the file.
+- Re-vendor contract rev 13 (sha256 `6bdc78bf...9b67f`, 45773 bytes) when the
+  file reaches `handoff/web-viewer/`, and check the reader, the zip rules and
+  the section 6 wording against its exact text (D36, D41).
+- A shared demo-network definition from the handoff folder, when one
+  appears: switching to it is `site.json` `demo.path` plus the file (D38).
 - The 2.4 GHz chart can draw several bells of near hues when their BSSIDs
   hash close (the shared rule, D26); labels and tooltips carry identity.

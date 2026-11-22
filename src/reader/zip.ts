@@ -38,7 +38,8 @@ export type ZipReason =
   | "manifest_missing"
   | "manifest_invalid"
   | "unlisted"
-  | "missing_entry";
+  | "missing_entry"
+  | "bad_name";
 
 function fail(reason: ZipReason, found?: string, problems?: string[]): never {
   const code: ReadErrorCode = "zip";
@@ -70,6 +71,21 @@ function entryName(bytes: Uint8Array, utf8: boolean): string {
     }
   }
   return String.fromCharCode(...bytes);
+}
+
+/**
+ * Section 7a entry names (addendum 3, R6): printable ASCII, ending in .json,
+ * no "/" or "\\", not starting with ".", at most 100 characters;
+ * "manifest.json" is reserved for the manifest. Undefined when the name is valid.
+ */
+export function entryNameProblem(name: string): string | undefined {
+  if (!/^[\x20-\x7e]*$/.test(name)) return "not printable ASCII";
+  if (!name.toLowerCase().endsWith(".json")) return "does not end in .json";
+  if (name.includes("/") || name.includes("\\")) return "holds / or \\";
+  if (name.startsWith(".")) return "starts with .";
+  if (name.length > 100) return "longer than 100 characters";
+  if (name.toLowerCase() === MANIFEST) return "manifest.json is reserved";
+  return undefined;
 }
 
 /** The central directory, with every container rule of Z3 applied. */
@@ -124,8 +140,12 @@ export function listEntries(bytes: Uint8Array): Entry[] {
     if (name.includes("/") || name.includes("\\")) fail("not_root", name);
     if (method !== 0 && method !== 8) fail("method", name);
     if (/\.(zip|jar|gz|tgz|7z|rar|tar)$/i.test(name)) fail("nested", name);
-    if (names.has(name)) fail("duplicate", name);
-    names.add(name);
+    if (name !== MANIFEST) {
+      const why = entryNameProblem(name);
+      if (why) throw new ScanReadError({ code: "zip", reason: "bad_name", found: name, problems: [why] });
+    }
+    if (names.has(name.toLowerCase())) fail("duplicate", name);
+    names.add(name.toLowerCase());
     entries.push({ name, flags, method, crc, compressedSize, size, localOffset });
     p += 46 + nameLen + extraLen + commentLen;
   }
@@ -157,6 +177,9 @@ class Budget {
   }
 }
 
+/** Compressed input is fed in slices this size; deflate expands at most ~1032:1, so one slice yields at most ~4 MiB. */
+const SLICE = 4 * 1024;
+
 async function inflate(entry: Entry, data: Uint8Array, budget: Budget): Promise<Uint8Array> {
   if (entry.method === 0) {
     budget.take(entry.name, data.length, data.length);
@@ -169,10 +192,22 @@ async function inflate(entry: Entry, data: Uint8Array, budget: Budget): Promise<
   } catch {
     fail("browser");
   }
+  // Feed small slices and respect backpressure, so the stream inflates only
+  // about as far as the reader has read: a limit stops the work, not just the result.
   const writer = stream.writable.getWriter();
-  // Errors surface on the reader; the write side only needs to be fed and closed.
-  void writer.write(data as Uint8Array<ArrayBuffer>).catch(() => undefined);
-  void writer.close().catch(() => undefined);
+  let stopped = false;
+  const feeding = (async () => {
+    try {
+      for (let off = 0; off < data.length && !stopped; off += SLICE) {
+        await writer.ready;
+        if (stopped) break;
+        await writer.write(data.slice(off, off + SLICE));
+      }
+      if (!stopped) await writer.close();
+    } catch {
+      /* the read side reports the error */
+    }
+  })();
   const reader = stream.readable.getReader();
   const chunks: Uint8Array[] = [];
   let length = 0;
@@ -185,10 +220,13 @@ async function inflate(entry: Entry, data: Uint8Array, budget: Budget): Promise<
       chunks.push(value);
     }
   } catch (err) {
+    stopped = true;
     void reader.cancel().catch(() => undefined);
+    void writer.abort().catch(() => undefined);
     if (err instanceof ScanReadError) throw err;
     fail("corrupt", entry.name);
   }
+  await feeding;
   const out = new Uint8Array(length);
   let o = 0;
   for (const c of chunks) {
@@ -204,6 +242,14 @@ export async function readEntries(bytes: Uint8Array): Promise<Map<string, Uint8A
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const budget = new Budget();
   const out = new Map<string, Uint8Array>();
+  // Declared sizes are never trusted for the limits, but one that already
+  // says too much refuses the file before anything is inflated.
+  let declared = 0;
+  for (const entry of entries) {
+    if (entry.size > ZIP_MAX_ENTRY_BYTES) fail("entry_too_large", entry.name);
+    declared += entry.size;
+    if (declared > ZIP_MAX_TOTAL_BYTES) fail("total_too_large", entry.name);
+  }
   for (const entry of entries) {
     const at = entry.localOffset;
     if (at + 30 > bytes.length || view.getUint32(at, true) !== SIG_LOCAL) fail("corrupt", entry.name);

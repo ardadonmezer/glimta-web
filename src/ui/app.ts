@@ -154,16 +154,21 @@ function render(): void {
   main.append(statusEl);
   if (state.error) main.append(errorBox(state.error));
 
-  // Footer links from site.json; an empty value hides its link (D32).
+  // Footer links from site.json; an empty value hides its link, Privacy and
+  // Terms wait for legalPagesLive (D39).
   const link = (url: string, key: string): HTMLElement | null => (url ? h("a", { href: url, rel: "noopener noreferrer", target: "_blank" }, t(key)) : null);
+  const links = site.links;
+  const mailto = links.support ? `mailto:${links.support}` : "";
   const meta = h(
     "p",
     { class: "footer-meta no-print" },
     h("img", { src: wordmarkDark, alt: t("app.title"), class: "footer-logo", width: "52", height: "20" }),
-    link(site.glimtaUrl, "app.footer_glimta"),
-    link(site.privacyUrl, "app.footer_privacy"),
-    link(site.termsUrl, "app.footer_terms"),
-    site.sourceUrl ? h("a", { href: site.sourceUrl, rel: "noopener noreferrer", target: "_blank" }, icon("link"), " ", t("app.source")) : null,
+    link(links.glimta, "app.footer_glimta"),
+    link(links.about, "app.footer_about"),
+    site.legalPagesLive ? link(links.privacy, "app.footer_privacy") : null,
+    site.legalPagesLive ? link(links.terms, "app.footer_terms") : null,
+    mailto ? h("a", { href: mailto }, links.support) : null,
+    links.source ? h("a", { href: links.source, rel: "noopener noreferrer", target: "_blank" }, icon("link"), " ", t("app.source")) : null,
     h("span", {}, t("app.licence")),
     h("span", { class: "build" }, t("app.version", { commit: __COMMIT__.slice(0, 7) })),
   );
@@ -179,9 +184,11 @@ function reportIso(): string | undefined {
   return doc.kind === "scan" ? doc.record.scannedAt : doc.bundle.startedAt;
 }
 
+/** The report's date: the viewer's local date, or in a masked report the date as written (no zone of the printing machine, D16). */
 function reportDate(): string {
   const iso = reportIso();
-  return iso ? (localTime(iso).date ?? iso.slice(0, 10)) : "";
+  if (!iso) return "";
+  return state.masked ? iso.slice(0, 10) : (localTime(iso).date ?? iso.slice(0, 10));
 }
 
 function printFooterText(): string {
@@ -414,7 +421,7 @@ function renderResults(): void {
   document.body.classList.toggle("margin-boxes", footerRule !== undefined);
 
   if (doc.kind === "scan") {
-    renderScan(resultsEl, doc.record, "");
+    renderScan(resultsEl, doc.record);
     return;
   }
   const bundle = doc.bundle;
@@ -425,7 +432,7 @@ function renderResults(): void {
     if (record && state.selected !== undefined) {
       const section = h("section", { class: "scan-report", "aria-labelledby": "scan-report-heading" }, h("h2", { id: "scan-report-heading", class: "report-break" }, t("snapshot.scan_report", { scan: scanTitle(bundle.scans[state.selected]!, bundle.scans.length) })));
       resultsEl.append(section);
-      renderScan(section, record, "");
+      renderScan(section, record);
     }
     return;
   }
@@ -452,7 +459,7 @@ function renderResults(): void {
     nav.append(b);
   }
   resultsEl.append(nav, h("h2", { class: "scan-heading", id: "scan-heading", tabindex: "-1" }, scanTitle(entry, bundle.scans.length), entry.warmup ? h("span", { class: "chip chip-warmup" }, t("snapshot.tag_warmup")) : null));
-  if (record) renderScan(resultsEl, record, "");
+  if (record) renderScan(resultsEl, record);
 }
 
 function openScan(index: number): void {
@@ -481,6 +488,7 @@ function renderSnapshotSummary(container: HTMLElement, bundle: SnapshotBundle): 
         h("li", { class: "pill" }, h("span", { class: "swatch swatch-hue", "aria-hidden": "true" }), t("chart.legend_hue")),
         h("li", { class: "pill" }, h("span", { class: "swatch swatch-point", "aria-hidden": "true" }), t("snapshot.legend_fresh")),
         h("li", { class: "pill" }, h("span", { class: "swatch swatch-ring", "aria-hidden": "true" }), t("snapshot.legend_repeat")),
+        s.stats.some((st) => st.undecided) ? h("li", { class: "pill" }, h("span", { class: "swatch swatch-ring swatch-dashed", "aria-hidden": "true" }), t("snapshot.legend_undecided")) : null,
         bundle.warmupScans ? h("li", { class: "pill" }, h("span", { class: "swatch swatch-warmup", "aria-hidden": "true" }), t("snapshot.legend_warmup")) : null,
       ),
     ),
@@ -496,8 +504,10 @@ function renderSnapshotSummary(container: HTMLElement, bundle: SnapshotBundle): 
   container.append(h("section", { class: "card notes", "aria-labelledby": "snapshot-notes-heading" }, h("h2", { id: "snapshot-notes-heading" }, t("snapshot.notes_heading")), h("ul", {}, ...items.map((x) => h("li", {}, x)))));
 }
 
+const tokenNumber = (token: string): number => Number(/(\d+)$/.exec(token)?.[1] ?? 0);
+
 /** The single-scan view (D16-D19): details, overview, charts, table, notes. */
-function renderScan(container: HTMLElement, record: ScanRecord, _prefix: string): void {
+function renderScan(container: HTMLElement, record: ScanRecord): void {
   const vendors = vendorsOf(record);
   container.append(detailsCard(record, { masker, masked: state.masked, file: state.doc?.kind === "scan" ? state.file : undefined }));
   const overview = overviewTiles(record, masker);
@@ -542,7 +552,12 @@ function renderScan(container: HTMLElement, record: ScanRecord, _prefix: string)
 
   const plan = planColumns(record.networks, vendors, state.masked);
   const filtered = state.bandFilter === "all" ? record.networks : record.networks.filter((n) => bandOf(n) === state.bandFilter);
-  const sorted = sortNetworks(filtered, state.sortKey);
+  // A masked report must not leak the real names' or addresses' alphabetical
+  // order: sorting by SSID or BSSID follows the tokens there.
+  const sorted =
+    masker.masked && (state.sortKey === "ssid" || state.sortKey === "bssid")
+      ? [...filtered].sort((a, b) => tokenNumber(state.sortKey === "ssid" ? masker.network(a)! : masker.ap(a.bssid)) - tokenNumber(state.sortKey === "ssid" ? masker.network(b)! : masker.ap(b.bssid)))
+      : sortNetworks(filtered, state.sortKey);
   const { table, dashes } = networkTable(sorted, { masker, vendors, hues, columns: plan.shown, total: record.networks.length, print: state.printing, linux010: record.linux010 });
   // The wrapper scrolls sideways on narrow screens, so it is in the tab order
   // (keyboard users can scroll it) and labelled as a region.

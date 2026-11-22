@@ -21,8 +21,11 @@ export function vendorWords(view: VendorView): VendorWords {
       const basis = view.basis;
       if (basis && !basis.recognised) return { text: view.name, named: true, qualifiers: [], title: t("vendor.basis_unknown_code", { code: basis.code }), derived: false };
       if (basis?.code === "inferred-from-bssid") return { text: view.name, named: true, qualifiers: [t("vendor.inferred")], title: t("vendor.basis.inferred"), derived: false };
+      if (!basis) return { text: view.name, named: true, qualifiers: [], title: t("vendor.basis_not_recorded"), derived: false };
       return { text: view.name, named: true, qualifiers: [], title: t("vendor.basis.oui"), derived: false };
     }
+    case "file_listed":
+      return { text: missingText(view.state), named: false, qualifiers: [], title: undefined, derived: false };
     case "file_unread":
       return { text: missingText("unread"), named: false, qualifiers: [], title: view.basis?.code === "unknown" ? t("vendor.basis.unknown") : undefined, derived: false };
     case "derived":

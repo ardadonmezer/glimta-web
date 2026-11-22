@@ -52,6 +52,17 @@ async function check(path) {
 }
 
 const page = await check("/");
+// Unknown paths: the designed 404 page, status 404, the same headers (D40).
+{
+  const path = `/no-such-page-${sha.slice(0, 7)}`;
+  const res = await get(`${base}${path}`);
+  if (res.status !== 404) failures.push(`${path}: HTTP ${res.status}, expected 404`);
+  if (!(await res.text()).includes("There is nothing at this address.")) failures.push(`${path}: not the 404 page`);
+  for (const [name, expected] of Object.entries(expectedFor(path))) {
+    const actual = res.headers.get(name);
+    if (actual !== expected) failures.push(`${path} ${name}: ${actual ?? "(missing)"} - expected: ${expected}`);
+  }
+}
 const html = await page.text();
 if (/<script(?![^>]*\bsrc=)/i.test(html)) failures.push("index.html contains an inline script");
 const asset = html.match(/\/assets\/[^"']+\.js/)?.[0];

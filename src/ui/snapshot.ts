@@ -219,18 +219,18 @@ export function presenceText(st: NetworkStats, counted: number): string {
   return t("snapshot.presence", { x: st.freshScans, n: counted });
 }
 
-/** min / median / max over fresh samples; one value is one value; none is a sentence (section 6). */
+/** min / mean / max over fresh samples (section 6); one value is one value; none is a sentence (section 6). */
 export function rangeText(st: NetworkStats): string {
   if (st.fresh.length === 0) return t("snapshot.no_fresh_signal");
   if (st.fresh.length === 1) return t("snapshot.one_value", { value: dbm(st.fresh[0]!) });
-  return t("snapshot.range", { min: dbm(st.min!), median: dbm(st.median!), max: dbm(st.max!) });
+  return t("snapshot.range", { min: dbm(st.min!), mean: dbm(st.mean!), max: dbm(st.max!) });
 }
 
-/** D29: per network, presence and min / median / max. */
+/** D29/D37: per network, presence and min / mean / max. */
 export function statsTable(summary: SnapshotSummary, masker: Masker, print: boolean): HTMLElement {
-  const head = h("tr", {}, ...["network", "bssid", "band", "channel", "presence", "min", "median", "max"].map((c) => h("th", { scope: "col", class: `col-${c}${["min", "median", "max"].includes(c) ? " num" : ""}` }, t(`snapshot.col_${c}`))));
+  const head = h("tr", {}, ...["network", "bssid", "band", "channel", "presence", "min", "mean", "max"].map((c) => h("th", { scope: "col", class: `col-${c}${["min", "mean", "max"].includes(c) ? " num" : ""}` }, t(`snapshot.col_${c}`))));
   const rows = [...summary.stats]
-    .sort((a, b) => (b.median ?? -Infinity) - (a.median ?? -Infinity))
+    .sort((a, b) => (b.mean ?? -Infinity) - (a.mean ?? -Infinity))
     .map((st) => {
       const n = st.first;
       const hue = bssidHue(normalBssid(st.bssid));
@@ -239,11 +239,11 @@ export function statsTable(summary: SnapshotSummary, masker: Masker, print: bool
       const cells: HTMLTableCellElement[] = [
         h("td", { class: "col-network wrap" }, dot, nameNode(n, masker)),
         h("td", { class: "col-bssid mono" }, masker.ap(st.bssid)),
-        h("td", { class: "col-band" }, bandOf(n) ? t("unit.ghz_band", { band: bandOf(n)! }) : missingText(n.band.kind === "value" ? "unread" : n.band.kind)),
+        h("td", { class: "col-band" }, bandOf(n) ? t("unit.ghz_band", { band: bandOf(n)! }) : n.band.kind === "value" ? t("value.unknown") : missingText(n.band.kind)),
         h("td", { class: "col-channel num" }, n.channel.kind === "value" ? String(n.channel.value) : missingText(n.channel.kind)),
         h("td", { class: "col-presence", title: st.undecided ? t("snapshot.undecided", { count: st.undecided }) : undefined }, presenceText(st, summary.counted), st.undecided ? h("span", { class: "secondary" }, t("snapshot.undecided", { count: st.undecided })) : null),
       ];
-      if (st.fresh.length >= 2) cells.push(h("td", { class: "num mono" }, dbm(st.min!)), h("td", { class: "num mono" }, dbm(st.median!)), h("td", { class: "num mono" }, dbm(st.max!)));
+      if (st.fresh.length >= 2) cells.push(h("td", { class: "num mono" }, dbm(st.min!)), h("td", { class: "num mono" }, dbm(st.mean!)), h("td", { class: "num mono" }, dbm(st.max!)));
       else cells.push(h("td", { class: "stat-merged", colspan: 3 }, rangeText(st)));
       return h("tr", { "data-bssid": st.bssid }, ...cells);
     });

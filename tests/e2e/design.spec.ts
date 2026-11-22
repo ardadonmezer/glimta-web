@@ -76,9 +76,8 @@ for (const [width, ratio, tolerance] of [
 
     await page.screenshot({ path: resolve(ARTIFACTS, `single-scan-${width}.png`), fullPage: true });
 
-    // The snapshot overview and one of its scans (synthetic Android bundle; I2, I3).
-    await page.getByRole("button", { name: "Open another file" }).click();
-    await openFixture(page, "handoff/android/glimta-snapshot-20261114T210005Z.json");
+    // The snapshot overview and one of its scans: the invented demo (L6, I3).
+    await page.goto("/?demo", { waitUntil: "networkidle" });
     await expect(page.locator("svg.signal-chart")).toBeVisible();
     await page.waitForTimeout(200);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
@@ -151,7 +150,7 @@ test("the header, toolbar and footer are the compact pieces the brief names", as
   expect(await page.locator(".sponsor-image").evaluate((el) => el.getBoundingClientRect().height)).toBeLessThanOrEqual(24);
   await expect(page.locator(".sponsor")).toContainText("From the makers of Glimta");
   await expect(page.locator(".sponsor .sponsor-button")).toHaveText("Get Glimta");
-  await expect(page.locator(".footer-meta a", { hasText: "Source" })).toHaveCount(0); // site.json has no source URL yet
+  await expect(page.locator(".footer-meta a", { hasText: "Source" })).toHaveCount(0); // site.json has no source link yet
   await openFixture(page, "v3-linux.json");
   const toolbar = page.locator(".toolbar");
   await expect(toolbar.getByLabel("Sort by")).toBeVisible();

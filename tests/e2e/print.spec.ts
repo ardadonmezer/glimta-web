@@ -56,7 +56,9 @@ test("an interface name that embeds a MAC becomes a card token; the source is re
   await expect(page.locator(".details")).toContainText("iw");
 });
 
-test("the print view is a white report with our footer and no sponsor; the masked PDF carries no name, address, vendor, card or file name (E3)", async ({ page }, testInfo) => {
+const PDF_ONLY = "page.pdf is Chromium only; Firefox and WebKit check the print media instead";
+
+test("the print view is a white report with our footer and no sponsor; the masked PDF carries no name, address, vendor, card or file name (E3)", async ({ page, browserName }, testInfo) => {
   await loadPage(page);
   await openFixture(page, "v3-linux.json");
   await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
@@ -74,6 +76,7 @@ test("the print view is a white report with our footer and no sponsor; the maske
   const marginBoxes = await page.evaluate(() => document.body.classList.contains("margin-boxes"));
   expect(await display(".print-footer")).toBe(marginBoxes ? "none" : "block");
 
+  test.skip(browserName !== "chromium", PDF_ONLY);
   const path = testInfo.outputPath("v3-linux-masked.pdf");
   await page.pdf({ path, format: "A4", printBackground: true, preferCSSPageSize: true });
   const text = poppler("pdftotext", ["-layout", path, "-"]);
@@ -88,7 +91,7 @@ test("the print view is a white report with our footer and no sponsor; the maske
   expect(info).toMatch(/^Title:\s+Glimta Web$/m);
 });
 
-test("a masked snapshot PDF: the summary then the selected scan, one masker for all scans, nothing that names a place, network, device or file (E1-E3)", async ({ page }, testInfo) => {
+test("a masked snapshot PDF: the summary then the selected scan, one masker for all scans, nothing that names a place, network, device or file (E1-E3)", async ({ page, browserName }, testInfo) => {
   const bundle = JSON.parse(readFileSync(resolve(ROOT, "fixtures/handoff/linux/contract-snapshot.json"), "utf8")) as { scans: Array<{ interface: string; source: string; networks: Array<{ bssid: string; ssid: string | null; vendor: string | null }> }> };
   const networks = bundle.scans.flatMap((s) => s.networks);
   const secrets = [
@@ -113,6 +116,7 @@ test("a masked snapshot PDF: the summary then the selected scan, one masker for 
   // The same token for the same BSS in the statistics (all scans) and the scan report.
   const statToken = await page.locator('table.stats tr[data-bssid="04:d9:f5:a5:cb:81"] .net-name').textContent();
   await expect(page.locator('.scan-report tr[data-bssid="04:d9:f5:a5:cb:81"] .net-name')).toHaveText(statToken!);
+  test.skip(browserName !== "chromium", PDF_ONLY);
   const path = testInfo.outputPath("snapshot-masked.pdf");
   await page.pdf({ path, format: "A4", printBackground: true, preferCSSPageSize: true });
   const text = poppler("pdftotext", ["-layout", path, "-"]);
@@ -121,14 +125,17 @@ test("a masked snapshot PDF: the summary then the selected scan, one masker for 
   for (const token of ["network_1", "ap_1", "card_1", "area_1", "Scan report"]) expect(text).toContain(token);
 });
 
-test("the masked PDF pages of synthetic files are written for review (I3)", async ({ page }) => {
+test("the masked PDF pages of synthetic files are written for review (I3)", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", PDF_ONLY);
   for (const [name, file, open] of [
     ["single", "v3-synthetic-showcase.json", false],
-    ["snapshot", "handoff/android/glimta-snapshot-20261114T210005Z.json", true],
+    ["snapshot", "", true],
   ] as const) {
     await page.emulateMedia({ media: "screen" });
-    await loadPage(page);
-    await openFixture(page, file);
+    if (file) {
+      await loadPage(page);
+      await openFixture(page, file);
+    } else await page.goto("/?demo", { waitUntil: "networkidle" });
     if (open) {
       await page.locator('button.scan-open[data-scan="1"]').click();
       await page.getByRole("button", { name: "Back to the snapshot overview" }).click();

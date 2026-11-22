@@ -1134,3 +1134,6 @@ table.stats .col-presence .secondary {
 .toolbar .field[hidden] {
   display: none;
 }
+.swatch-ring.swatch-dashed {
+  border-style: dashed;
+}

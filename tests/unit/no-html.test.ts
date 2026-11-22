@@ -34,7 +34,7 @@ describe("rendering", () => {
       const rel = relative(ROOT, file);
       const attrs = [...readFileSync(file, "utf8").matchAll(/\b(href|src|xlink:href|action|formaction|style):\s*([^,}]+)/g)];
       if (!LINK_FILES.has(rel)) expect(attrs, rel).toEqual([]);
-      for (const m of attrs) expect(m[2]!.trim(), rel).toMatch(/^(wordmarkLight|wordmarkDark|url|image|f\.url|site\.sourceUrl)$/);
+      for (const m of attrs) expect(m[2]!.trim(), rel).toMatch(/^(wordmarkLight|wordmarkDark|url|image|f\.url|links\.source|mailto)$/);
     }
   });
 });

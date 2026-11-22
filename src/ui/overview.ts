@@ -105,7 +105,7 @@ export function overviewTiles(record: ScanRecord, masker: Masker): HTMLElement {
     const links = connected.map((n) => {
       const sig = signalOf(n);
       return t("overview.connected_detail", {
-        band: bandOf(n) ?? missingText(n.band.kind === "value" ? "unread" : n.band.kind),
+        band: bandOf(n) ?? (n.band.kind === "value" ? t("value.unknown") : missingText(n.band.kind)),
         channel: n.channel.kind === "value" ? String(n.channel.value) : missingText(n.channel.kind),
         signal: sig === undefined ? missingText(n.signalDbm.kind === "value" ? "unread" : n.signalDbm.kind) : dbm(sig),
       });

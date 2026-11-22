@@ -1,11 +1,17 @@
 {
-  "_comment": "Host-dependent values and footer links (docs/DECISIONS.md, D31, D32, D34). An empty URL hides its link. demo.path is a same-origin file under public/; swapping the demo is this value plus the new file.",
-  "glimtaUrl": "https://glimta.app",
-  "privacyUrl": "https://glimta.app/privacy",
-  "termsUrl": "https://glimta.app/terms",
-  "sourceUrl": "",
+  "_comment": "Host-dependent values and links (docs/DECISIONS.md, D31, D34, D38, D39). An empty URL hides its link. Privacy and Terms show only when legalPagesLive is true (flip it once glimta.app/privacy and /terms are published). demo.path is a same-origin file under public/; switching the demo is this value plus the new file.",
+  "siteUrl": "https://web.glimta.app",
+  "links": {
+    "glimta": "https://glimta.app",
+    "about": "https://glimta.app/web",
+    "privacy": "https://glimta.app/privacy",
+    "terms": "https://glimta.app/terms",
+    "support": "support@glimta.app",
+    "source": ""
+  },
+  "legalPagesLive": false,
   "demo": {
-    "path": "/demo/contract-snapshot.json",
-    "name": "contract-snapshot.json"
+    "path": "/demo/demo-snapshot.json",
+    "name": "demo-snapshot.json"
   }
 }

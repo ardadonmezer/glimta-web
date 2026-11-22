@@ -20,7 +20,7 @@ a demo") and the page shows it as the shared export contract
 - **a snapshot** (a JSON bundle, or a zip with a `manifest.json`): the site,
   area, times and scan counts, a list of the scans (each opens as a single
   scan), the signal of every network over the scans and, per network, in how
-  many scans it had a fresh sample with min / median / max over fresh samples
+  many scans it had a fresh sample, with min / max / mean over fresh samples
   only; warm-up scans are drawn but never counted;
 - what the file does not say, in the contract's words: **unread** (null),
   **not recorded** (absent; a dash in the tables), **not collected**,

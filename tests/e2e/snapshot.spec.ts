@@ -84,7 +84,7 @@ test("zip refusals and a skipped scan are said plainly (Z5)", async ({ page }) =
   await openBytes(page, "c.zip", zips["total-too-large.zip"]!);
   await expect(page.getByRole("alert")).toContainText("more than 64 MiB");
   await openBytes(page, "d.zip", zips["unlisted-entry.zip"]!);
-  await expect(page.getByRole("alert")).toContainText("does not list (notes.txt)");
+  await expect(page.getByRole("alert")).toContainText("does not list (notes.json)");
   await openBytes(page, "e.zip", zips["newer-bundle-version.zip"]!);
   await expect(page.getByRole("alert")).toContainText("made by a newer Glimta");
   await openFixture(page, "handoff/android/glimta-scans-20261114T210005Z.zip");
@@ -95,12 +95,40 @@ test("Try a demo and /?demo open the configured same-origin demo; nothing else i
   await loadPage(page);
   const log = requestLog(page);
   await page.getByRole("button", { name: "Try a demo" }).click();
-  await expect(page.locator(".snapshot-details")).toContainText("contract-snapshot.json");
+  await expect(page.locator(".snapshot-details")).toContainText("Demo site");
+  await expect(page.locator(".snapshot-details")).toContainText("Room A");
   await page.waitForTimeout(500);
-  expect(log.map((r) => new URL(r.url()).pathname)).toEqual(["/demo/contract-snapshot.json"]);
+  expect(log.map((r) => new URL(r.url()).pathname)).toEqual(["/demo/demo-snapshot.json"]);
 
   const direct = requestLog(page);
   await page.goto("/?demo", { waitUntil: "networkidle" });
   await expect(page.locator(".scan-list li")).toHaveCount(5);
+  await expect(page.locator(".scan-list li").first()).toContainText("warm-up");
+  // Every demo address is locally administered: no vendor is shown at all (L6).
+  await page.locator('button.scan-open[data-scan="1"]').click();
+  await expect(page.locator("th.col-vendor")).toHaveCount(0);
   expect(direct.filter((r) => !r.url().startsWith("http://127.0.0.1:4173/"))).toEqual([]);
+});
+
+test("scans keep the order the producer received them, even when scanned_at says otherwise (R5)", async ({ page }) => {
+  const bundle = JSON.parse((await import("node:fs")).readFileSync("fixtures/handoff/linux/contract-snapshot-no-area.json", "utf8"));
+  // Swap the time stamps of the first two scans; the list order stays as written.
+  const [a, b] = [bundle.scans[0].scanned_at, bundle.scans[1].scanned_at];
+  bundle.scans[0].scanned_at = b;
+  bundle.scans[1].scanned_at = a;
+  await loadPage(page);
+  await openBytes(page, "order.json", Buffer.from(JSON.stringify(bundle)), "application/json");
+  const metas = await page.locator(".scan-list .scan-meta").allTextContents();
+  expect(metas[0]).toContain("11:00:05");
+  expect(metas[1]).toContain("11:00:00");
+  await expect(page.locator(".notes")).toContainText("never re-sorted");
+});
+
+test("a manifest.json opened on its own is refused as the index of a zip (R4)", async ({ page }) => {
+  const bundle = JSON.parse((await import("node:fs")).readFileSync("fixtures/handoff/linux/contract-snapshot.json", "utf8"));
+  delete bundle.scans;
+  bundle.scan_files = ["scan-01.json"];
+  await loadPage(page);
+  await openBytes(page, "manifest.json", Buffer.from(JSON.stringify(bundle)), "application/json");
+  await expect(page.getByRole("alert")).toContainText("This is the index file of a Glimta zip - open the .zip itself.");
 });

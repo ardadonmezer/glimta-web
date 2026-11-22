@@ -38,7 +38,8 @@ export interface NetworkStats {
   /** Samples outside warm-up whose freshness could not be decided. */
   undecided: number;
   min: number | undefined;
-  median: number | undefined;
+  /** Section 6: min / max / mean, over fresh samples only. */
+  mean: number | undefined;
   max: number | undefined;
 }
 
@@ -57,11 +58,10 @@ export interface SnapshotSummary {
 
 const okScans = (bundle: SnapshotBundle): Array<Extract<BundleScan, { ok: true }>> => bundle.scans.filter((s): s is Extract<BundleScan, { ok: true }> => s.ok);
 
-export function median(values: number[]): number | undefined {
+/** The mean, rounded to 0.1 dB (Linux rounds its RSSI mean to one decimal too). */
+export function mean(values: number[]): number | undefined {
   if (!values.length) return undefined;
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
+  return Math.round((values.reduce((a, b) => a + b, 0) / values.length) * 10) / 10;
 }
 
 const num = (f: NetworkRecord["signalDbm"]): number | undefined => (f.kind === "value" ? f.value : undefined);
@@ -69,16 +69,20 @@ const num = (f: NetworkRecord["signalDbm"]): number | undefined => (f.kind === "
 /**
  * Freshness (section 6): fresh when the BSS was absent from the previous scan
  * or its last_seen_boottime_s grew. The previous scan is the bundle's previous
- * entry, warm-up included; an invalid entry breaks the chain.
+ * entry, warm-up included. After an invalid entry, a sample is fresh only when
+ * its last_seen_boottime_s grew since the last valid scan, otherwise undecided.
  */
 export function summarise(bundle: SnapshotBundle): SnapshotSummary {
   const seriesBy = new Map<string, NetworkSeries>();
   let previous: Map<string, NetworkRecord> | undefined;
+  // After an invalid scan, the true previous scan is unknown: only a grown
+  // last_seen_boottime_s against the last valid scan still proves a fresh sample.
+  let afterGap = false;
   const outOfOrder: number[] = [];
   let lastTime: number | undefined;
   for (const entry of bundle.scans) {
     if (!entry.ok) {
-      previous = undefined;
+      afterGap = true;
       continue;
     }
     const time = Date.parse(entry.record.scannedAt);
@@ -92,7 +96,11 @@ export function summarise(bundle: SnapshotBundle): SnapshotSummary {
       current.set(n.bssid, n);
       const before = previous?.get(n.bssid);
       let freshness: Sample["freshness"];
-      if (!before) freshness = "fresh";
+      if (afterGap) {
+        const a = before ? num(before.lastSeenBoottimeS) : undefined;
+        const b = num(n.lastSeenBoottimeS);
+        freshness = a !== undefined && b !== undefined && b > a ? "fresh" : "undecided";
+      } else if (!before) freshness = "fresh";
       else {
         const a = num(before.lastSeenBoottimeS);
         const b = num(n.lastSeenBoottimeS);
@@ -103,11 +111,13 @@ export function summarise(bundle: SnapshotBundle): SnapshotSummary {
       series.samples.push({ scanIndex: entry.index, warmup: entry.warmup, network: n, signal: num(n.signalDbm), freshness });
     }
     previous = current;
+    afterGap = false;
   }
   const valid = okScans(bundle);
   const counted = valid.filter((s) => !s.warmup).length;
   const series = [...seriesBy.values()];
-  const stats = series.map((s): NetworkStats => {
+  // A network seen only in warm-up scans has no place in the statistics (D28).
+  const stats = series.filter((s) => s.samples.some((x) => !x.warmup)).map((s): NetworkStats => {
     const counting = s.samples.filter((x) => !x.warmup);
     const fresh = counting.filter((x) => x.freshness === "fresh" && x.signal !== undefined).map((x) => x.signal!);
     return {
@@ -118,7 +128,7 @@ export function summarise(bundle: SnapshotBundle): SnapshotSummary {
       fresh,
       undecided: counting.filter((x) => x.freshness === "undecided").length,
       min: fresh.length ? Math.min(...fresh) : undefined,
-      median: median(fresh),
+      mean: mean(fresh),
       max: fresh.length ? Math.max(...fresh) : undefined,
     };
   });

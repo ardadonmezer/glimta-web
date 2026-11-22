@@ -23,7 +23,7 @@ import {
   coded,
   type Coded,
 } from "./enums";
-import { MANIFEST, isZip, readEntries } from "./zip";
+import { MANIFEST, entryNameProblem, isZip, readEntries } from "./zip";
 import { ScanReadError, type BundleScan, type Field, type NetworkRecord, type ReadError, type ScanDocument, type ScanRecord, type SnapshotBundle } from "./types";
 
 /** The schema version this reader is written against. */
@@ -237,6 +237,7 @@ function network(raw: Raw, recordLists: Lists, context: { linux010: boolean; mld
     ssid: field(raw, "ssid", lists, str),
     ssidHex: isHex(raw["ssid_hex"]) ? raw["ssid_hex"] : undefined,
     hidden: raw["hidden"] === true,
+    hiddenRecorded: isBool(raw["hidden"]),
     freqMhz: field(raw, "freq_mhz", lists, num),
     band: field(raw, "band", lists, code(BANDS)),
     channel: field(raw, "channel", lists, num),
@@ -426,6 +427,14 @@ export async function readZipBundle(bytes: Uint8Array): Promise<SnapshotBundle> 
   }
   if (problems.length) throw new ScanReadError({ code: "zip", reason: "manifest_invalid", problems });
   const listed = files as string[];
+  // R6: entry names are taken only from scan_files, and each must be a valid 7a name.
+  const seen = new Set<string>();
+  for (const name of listed) {
+    const why = entryNameProblem(name);
+    if (why) throw new ScanReadError({ code: "zip", reason: "bad_name", found: name, problems: [why] });
+    if (seen.has(name.toLowerCase())) throw new ScanReadError({ code: "zip", reason: "bad_name", found: name, problems: ["the name repeats another, ignoring case"] });
+    seen.add(name.toLowerCase());
+  }
   for (const name of entries.keys()) if (name !== MANIFEST && !listed.includes(name)) throw new ScanReadError({ code: "zip", reason: "unlisted", found: name });
   for (const name of listed) if (!entries.has(name)) throw new ScanReadError({ code: "zip", reason: "missing_entry", found: name });
   const scans = listed.map((name) => {
@@ -448,6 +457,16 @@ export async function readZipBundle(bytes: Uint8Array): Promise<SnapshotBundle> 
 /** Text -> a scan record or a snapshot bundle. An object with a `kind` key is a bundle (D27). */
 export function readDocument(text: string): ScanDocument {
   const data = parse(text);
-  if (isObj(data) && "kind" in data) return { kind: "snapshot", bundle: readBundleData(data) };
+  if (isObj(data) && ("kind" in data || "scans" in data || "scan_files" in data)) {
+    // Addendum 3, R4: "scans" makes a section 7 bundle, "scan_files" a zip
+    // manifest; both, or neither, is invalid. A manifest on its own is the
+    // index of a zip, never a snapshot without scans.
+    const scans = "scans" in data;
+    const files = "scan_files" in data;
+    if (scans && files) throw new ScanReadError({ code: "bundle_invalid", problems: ["the object carries both scans and scan_files"] });
+    if (files) throw new ScanReadError({ code: "manifest_alone" });
+    if (!scans) checkBundleGate(data);
+    return { kind: "snapshot", bundle: readBundleData(data) };
+  }
   return { kind: "scan", record: readScanData(data) };
 }

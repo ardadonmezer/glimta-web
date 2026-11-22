@@ -27,6 +27,8 @@ export interface NetworkRecord {
   /** 3.3: lower-case hex of name bytes that are not valid UTF-8; absent otherwise. */
   ssidHex: string | undefined;
   hidden: boolean;
+  /** Whether the file carries the `hidden` key (3.2: always written; absent is no claim). */
+  hiddenRecorded: boolean;
   freqMhz: Field<number>;
   band: Field<Coded>;
   channel: Field<number>;
@@ -126,7 +128,8 @@ export type ReadErrorCode =
   | "bundle_version"
   | "bundle_invalid"
   | "bundle_no_valid_scan"
-  | "zip";
+  | "zip"
+  | "manifest_alone";
 
 export interface ReadError {
   code: ReadErrorCode;

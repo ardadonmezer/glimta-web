@@ -147,9 +147,51 @@ export function zipFixtures() {
     e[0].data = json(m);
     out["manifest-no-site.zip"] = buildZip(e);
   }
-  out["unlisted-entry.zip"] = buildZip([...entries(), { name: "notes.txt", data: "extra" }]);
+  out["unlisted-entry.zip"] = buildZip([...entries(), { name: "notes.json", data: "{}" }]);
   out["missing-entry.zip"] = buildZip(entries().slice(0, -1));
   out["directory-entry.zip"] = buildZip([{ name: "scans/", data: "", method: 0 }, ...entries()]);
+  // R6: entry names - printable ASCII, .json, no separators, no leading dot, <= 100, unique ignoring case.
+  const renamed = (name) => {
+    const e = entries();
+    const m = JSON.parse(e[0].data);
+    m.scan_files[0] = name;
+    e[0].data = json(m);
+    e[1] = { ...e[1], name };
+    return buildZip(e);
+  };
+  out["name-not-json.zip"] = renamed("scan-01.txt");
+  out["name-leading-dot.zip"] = renamed(".scan-01.json");
+  out["name-too-long.zip"] = renamed("s".repeat(96) + ".json");
+  out["name-not-ascii.zip"] = (() => {
+    const e = entries();
+    const m = JSON.parse(e[0].data);
+    m.scan_files[0] = "skann-\u00e5.json";
+    e[0].data = json(m);
+    e[1] = { ...e[1], name: "skann-\u00e5.json", utf8: true };
+    return buildZip(e);
+  })();
+  out["name-case-duplicate.zip"] = (() => {
+    const e = entries();
+    const m = JSON.parse(e[0].data);
+    m.scan_files[1] = m.scan_files[0].toUpperCase().replace(".JSON", ".json");
+    e[0].data = json(m);
+    e[2] = { ...e[2], name: m.scan_files[1] };
+    return buildZip(e);
+  })();
+  out["name-manifest-listed.zip"] = (() => {
+    const e = entries();
+    const m = JSON.parse(e[0].data);
+    m.scan_files.push("MANIFEST.json");
+    e[0].data = json(m);
+    return buildZip([...e, { name: "MANIFEST.json", data: e[1].data }]);
+  })();
+  {
+    const e = entries();
+    const m = JSON.parse(e[0].data);
+    m.scans = [];
+    e[0].data = json(m);
+    out["manifest-with-scans.zip"] = buildZip(e);
+  }
   out["not-root.zip"] = buildZip(entries().map((e, i) => (i === 1 ? { ...e, name: `scans/${e.name}` } : e)));
   out["nested-zip.zip"] = (() => {
     const e = entries();

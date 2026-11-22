@@ -90,7 +90,7 @@ describe("linux snapshot bundles (section 7, 6)", () => {
     expect(summary.outOfOrder).toEqual([]);
     const stats = new Map(summary.stats.map((s) => [s.bssid, s]));
     // Signals as written: -74 (warm-up), -75, -73, -76, -74; every sample fresh (last_seen grows 5 s).
-    expect(stats.get("04:d9:f5:a5:cb:81")).toMatchObject({ returned: 4, freshScans: 4, fresh: [-75, -73, -76, -74], min: -76, median: -74.5, max: -73, undecided: 0 });
+    expect(stats.get("04:d9:f5:a5:cb:81")).toMatchObject({ returned: 4, freshScans: 4, fresh: [-75, -73, -76, -74], min: -76, mean: -74.5, max: -73, undecided: 0 });
     // Absent from scan 4 (index 3): seen in 3 of 4; back in scan 5, fresh again.
     expect(stats.get("62:45:b7:81:f6:60")).toMatchObject({ returned: 3, freshScans: 3 });
     expect(stats.get("62:45:b7:81:f6:60")!.fresh).toHaveLength(3);

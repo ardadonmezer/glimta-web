@@ -24,7 +24,7 @@ function nameOf(n: NetworkRecord, masker: Masker): Name {
   if (n.ssid.kind === "value") return { kind: "name", raw: n.ssid.value };
   if (n.ssidHex !== undefined) return { kind: "hex", hex: n.ssidHex };
   // 3.3: SSID element absent - "name not received" (null, not hidden, no ssid_hex).
-  if (n.ssid.kind === "unread") return { kind: "not_received" };
+  if (n.ssid.kind === "unread" && n.hiddenRecorded) return { kind: "not_received" };
   return { kind: "missing", word: missingText(n.ssid.kind), absent: n.ssid.kind === "not_recorded" };
 }
 

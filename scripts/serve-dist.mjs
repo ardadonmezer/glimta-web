@@ -46,7 +46,13 @@ createServer(async (req, res) => {
     if (!(await stat(file)).isFile()) throw new Error("not a file");
     body = await readFile(file);
   } catch {
-    res.writeHead(404, { "content-type": "text/plain" }).end("not found");
+    // As Workers static assets with not_found_handling "404-page": the 404.html, status 404, the same headers.
+    const page = await readFile(join(ROOT, "404.html")).catch(() => undefined);
+    if (!page) {
+      res.writeHead(404, { "content-type": "text/plain" }).end("not found");
+      return;
+    }
+    res.writeHead(404, { "content-type": TYPES[".html"], ...headersFor(rules, path) }).end(page);
     return;
   }
   const headers = { "content-type": TYPES[extname(file)] ?? "application/octet-stream", ...headersFor(rules, path) };
