@@ -1,12 +1,12 @@
 // Static assets only: there is no Worker script ("main"); Cloudflare serves
 // dist/ as built by Vite, with the headers from dist/_headers (D3). Unknown
-// paths get dist/404.html with status 404 (D40). web.glimta.app is attached
-// as a Workers custom domain on deploy (D34, addendum 2 L2); workers.dev stays
-// on until the custom domain is verified, then a separate change turns it off.
+// paths get dist/404.html with status 404 (D40). web.glimta.app is the
+// Workers custom domain (D34, addendum 2 L2); the workers.dev route is off
+// since the custom domain was verified live (step 2).
 {
   "name": "glimta-web",
   "compatibility_date": "2026-10-01",
-  "workers_dev": true,
+  "workers_dev": false,
   "routes": [{ "pattern": "web.glimta.app", "custom_domain": true }],
   "assets": {
     "directory": "./dist",

@@ -747,6 +747,13 @@ true`) with `workers_dev` still true; the post-deploy check targets
 `https://web.glimta.app` (the repository variable `SITE_URL` overrides it)
 and `PW_BASE_URL` runs the browser suite against the live site. Only after
 the live checks pass does a separate change set `workers_dev: false`.
+Verified 2026-11-22 on the deploy of `c3ae0af`: the custom domain was
+attached by `wrangler deploy` with the existing API token, the post-deploy
+check passed on `https://web.glimta.app`, the eight security headers were
+identical on both hosts, the 404 returned status 404, and the privacy,
+viewer, snapshot, 404 and Dropbox specs passed against the live site on
+Chromium and Firefox (50 tests). `workers_dev: false` followed in its own
+pull request.
 
 **D42 Browsers (L5).** The whole browser suite runs on Chromium, Firefox and
 WebKit in CI. Tests that write a PDF (`page.pdf`) are Chromium-only and skip
