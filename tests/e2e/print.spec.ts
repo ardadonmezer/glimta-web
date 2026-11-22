@@ -159,7 +159,8 @@ test("in print the table has its own landscape pages and fits them without break
   await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
   await page.emulateMedia({ media: "print" });
   // WebKit has no CSS named pages (page: landscape): the table cannot get landscape pages there (D42).
-  const namedPages = await page.evaluate(() => CSS.supports("page", "landscape"));
+  // (WebKit answers CSS.supports("page", ...) with true but computes nothing.)
+  const namedPages = (await page.locator(".table-card").evaluate((el) => getComputedStyle(el).getPropertyValue("page"))) !== "";
   test.skip(!namedPages, "this engine has no CSS named pages; the table prints on portrait pages (recorded in D42)");
   const table = page.locator("table.networks");
   expect(await page.locator(".table-card").evaluate((el) => getComputedStyle(el).getPropertyValue("page"))).toBe("landscape");

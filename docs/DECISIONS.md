@@ -758,7 +758,7 @@ real Safari (macOS or iOS) is still manual (docs/LAUNCH.md). Engine-specific,
 found by the suite: WebKit has no CSS named pages, so the networks table
 cannot move to landscape pages there (D20) and prints on portrait pages,
 where it is wider than the page; the landscape test skips with that reason on
-WebKit (`CSS.supports("page", "landscape")` is false). Firefox keeps no
+WebKit (its computed `page` is empty, although `CSS.supports` says yes). Firefox keeps no
 `@page` margin boxes (D20, unchanged). Everything else - zips through
 `DecompressionStream`, the demo, the print media, zero network, storage -
 passes on all three.
