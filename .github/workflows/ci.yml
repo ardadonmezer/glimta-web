@@ -24,6 +24,8 @@ jobs:
       - run: npm ci
       - name: Dependency audit (fails on high or critical)
         run: npm audit --audit-level=high
+      - name: Vendored files match their recorded sha256 (schema/PROVENANCE.md)
+        run: npm run check:provenance
       - run: npm run typecheck
       - run: npm test
       - run: npm run build

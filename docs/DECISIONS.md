@@ -452,3 +452,208 @@ PDF.
 `pdf-page-N.png` (poppler, 80 dpi), and the same PDF printed without
 backgrounds (`...-no-backgrounds.pdf`, pages `pdf-nobg-page-N.png`). CI installs `poppler-utils`; without it
 the PDF text and page checks skip, visibly, rather than pass.
+
+## Phase 2a decisions
+
+Phase 2a brings the viewer to the shared contract rev 11 and design tokens
+revision 2, adds snapshot bundles, the shared vocabulary, Linux-identical PDF
+masking, a demo, privacy tests and the preparation for `web.glimta.app`. Out
+of scope (brief): zip import (contract section 7a is not written), the
+Google Drive picker, auto-scan sessions, walk-tests, DE/TR/SV. Facts only:
+nothing is shown that the contract does not let a reader derive.
+
+**D22 Sources of truth.** `schema/` holds byte copies of the contract
+(`shared-export-schema-v1-draft.md`, rev 11, sha256 `5a415a1f...a8fdc`), the
+design tokens (`design-tokens-v1.json`, revision 2, `40c9054f...6163b`) and
+the Linux `oui.tsv` (`7827b1a1...87f62`, the hash contract 5.5 names). The
+brief names `handoff/web-viewer/` as their source; that folder holds only the
+samples, so the files were copied from the one place where bytes with exactly
+those hashes exist: `glimta-android/contract/` (a byte-copy folder by its own
+README). The hash is the identity; this is recorded as a deviation. The
+contract is not frozen, so `schema/PROVENANCE.md` records revision and
+sha256 and `scripts/check-provenance.mjs` fails CI when a vendored file does
+not match. The same check covers the logos, the favicon and the handoff
+samples (`fixtures/handoff/PROVENANCE.md`; the handoff READMEs are not
+copied, their sha256 are `3a201454fdee576d8263b88a416d9fcbeb6affa15f45101181a235123239f303`
+(linux) and `122a9bf3757f4cb4590de4d164af4bc96768704b30ed3d53d4654ebb2191cad1`
+(android)). `NOTICE` carries the Linux NOTICE's IEEE paragraph with this
+repository's path and its sentence that the Glimta name and logo are not
+covered by the Apache licence. The logos were already byte copies of
+`packaging/icons/svg/`; the `data:` favicon is replaced by the files from
+`packaging/icons/favicon/`.
+
+**D23 Reader, contract rev 11.** One scan record (section 3, `schema_version`
+3 only) is read field by field into five states: a value; `null`
+(unread); key absent (not recorded); listed in `not_available_fields` (not
+collected); listed in `not_applicable_fields` (not applicable). A field
+listed in either list that carries a non-null value in the same scope makes
+the file invalid (section 4.1; `not_applicable` strictness leaves the
+backlog). `null` beside a listing is the listing, so Linux's
+`center_freq2_mhz: null` never conflicts. Section 4.3's reader rule: a BSS's
+`not_applicable` claim for `mld_address` / `mlo_link_id` in a record where
+no BSS carries the `mld_address` key is read as no claim. Closed lists
+(platform, band, `channel_source`, `center_source`, `generation_basis.*`,
+security labels incl. `WPA/<label>`, `mfp`, `group_cipher`, suite names,
+`vendor_basis`, generation 4..7) are checked; a value outside its list is
+shown as "unknown" (suites: "unknown suite" with the raw code) and the file
+is kept (principle 4). Unknown keys are ignored and named in the notes.
+Band falls back to section 5.1a's limits (2401-2495, 5150-5924,
+5925-7125 MHz) only to place a network on a chart when the file has no
+usable `band`; the table shows the file's field. `ssid_hex` is shown as the
+hex of the raw name bytes; `ssid: null`, not hidden, no `ssid_hex` is "name
+not received" (3.3). Several `associated: true` are accepted (MLO) and all
+are shown. Security: the file's label is shown as written; 5.3a is used to
+explain a null label from `akm_suites` (an RSN AKM set with no recognised
+label, or no RSN at all), never to override a label; 5.3c's consistency is
+derived from the labels and bands of the user's own network and shown with
+its reason. `last_seen_boottime_s` is never shown as a clock time.
+
+Linux 0.1.0 files (section 9): a record is read as a Linux 0.1.0 file when
+`source_platform` is `linux` and it carries none of the 0.2.0 features
+(`not_*_fields`, MLD keys, `ssid_hex`). This is used only for words, never
+for values: `center_freq2_mhz: null` is no claim (L9-4); a hidden BSS may
+also be one whose SSID element was not received (L9-8, L9-11); an SSID
+holding iw's escape text is shown as written and not decoded (L9-9, L9-21);
+a BSSID not in lower case with colons is shown as written (L9-23). Every
+other L9 item concerns what Linux does, and the reader follows the contract.
+
+**D24 Vendor, contract 5.5.** A vendor written in the file is shown as
+written with its basis. A file without `vendor` (Android, section 8) gets
+the viewer's lookup, done per record exactly as 5.5: global BSSIDs 36, then
+28, then 24 bits, multi-owner names joined with " / "; a locally
+administered BSSID is never looked up itself and borrows a name only when
+the global BSSIDs of the same scan with the same key (octet 4, octet 5,
+octet 6 & 0xF0) give exactly one distinct name. A derived name is labelled
+"from address" (and "inferred" when borrowed), distinct from a name the file
+carries. A lookup with no result is a dash whose tooltip says why (no
+registry entry; locally administered with no single sibling): the word
+"unknown" is reserved for unrecognised codes (D25).
+
+**D25 Shared vocabulary.** Exactly the tokens' `shared_words`: `null` ->
+"unread"; key absent -> "not recorded", an em dash in the dense table with
+the word in the cell's tooltip and in a legend under the table;
+`not_available` -> "not collected"; `not_applicable` -> "not applicable";
+"unknown" only for an unrecognised closed-list value. A null `security`
+beside `encrypted: true` is "encrypted, type unknown" (the tokens'
+`also_used` phrase). The notes, the tiles and the PDF use the same words.
+
+**D26 Shared tokens.** The palette is the tokens' (revision 2), and the UI
+accent is `--accent` `#6fb3d2`; the brand teal `#30d5c8` appears only in the
+logo files. This supersedes D14's recorded deviation. On white the accent
+fails 4.5:1, so print uses a darker accent ink (`#24617d`) and accent rules;
+contrast tests cover both themes. Spectrum: a network's colour identifies
+its BSSID, never its signal: hue = first four hex digits of SHA-1(bssid)
+mod 360, bells `hsl(h 70% 55% / .13)` (`.06` when overlapped), strokes
+`hsl(h 75% 66%)`, unknown width a dashed stem with a ring `hsl(h 70% 66%)`,
+table dot `hsl(h 70% 62%)`; identical bells in one band (same low edge,
+high edge and signal) are spread: members in ordinal BSSID order, hue
+`base + i * (360 div n)`, dash `[9, 9(n-1)]` offset `9i`; stems are never
+spread. The known 0.2.0 weaknesses are reproduced, not fixed. SHA-1 is a
+small synchronous implementation checked against the tokens' six test
+vectors (WebCrypto is asynchronous and the render is not). Name labels and
+the tooltip stay as the second cue, so identity is not carried by colour
+alone (the tokens list hue-only identity as a Linux deviation). In print the
+strokes use 38 % lightness so they hold on white. Signal: the shared class,
+`>= -60` 4 bars ok, `>= -70` 3 bars ok, `>= -77` 2 bars warn, else 1 bar
+bad, `null` no bars; the number is always shown in the text colour; the
+accent is never a class colour. This replaces D14/D18's strong/fair/weak
+classes and their stroke patterns. SSID display: every character the tokens
+list (Cc, U+202A-202E, U+2066-2069, U+2028, U+2029, U+200E, U+200F,
+U+061C) is shown as a boxed `U+XXXX` code in the monospace font, a leading
+or trailing space as a faint U+2420, with the note "name contains control
+characters"; where a box cannot be drawn (SVG text, tooltips, the print
+footer) the plain form `<U+202E>` is used. The file's value is never changed.
+
+**D27 Snapshot bundle (section 7).** A JSON object with a `kind` key is a
+bundle; `kind: "snapshot"` with `bundle_version: 1` is read, any other kind
+or version is refused with a message naming it. `meta.site` (`id` + `name`,
+strings), `started_at`, `ended_at`, `warmup_scans` (a whole number >= 0) and
+`scans` (an array) are required; `meta.area` is optional and its absence is
+shown as "No area". Each scan is read with the single-scan reader. The
+contract does not say what a reader does with one invalid scan, so the
+bundle opens, that scan is listed as invalid with the reader's reasons and
+cannot be opened, and every other scan stays usable; the statistics say how
+many scans they cover. A bundle whose every scan is invalid is refused.
+Scans are kept in file order; a scan out of time order is said in the notes,
+not re-sorted. `warmup_scans` larger than the scan count is said in the notes
+and every scan is then warm-up.
+
+**D28 Freshness and statistics (section 6).** A sample is fresh when its
+BSS was absent from the previous scan, or its `last_seen_boottime_s` is
+greater than in the previous scan. The previous scan is the previous scan
+of the bundle, warm-up included (warm-up scans are the reference, never a
+sample). When the BSS was in the previous scan and either scan lacks
+`last_seen_boottime_s`, freshness cannot be decided; such a sample is not
+used and the row says so (the tokens' "a sentence instead of a number").
+Statistics cover non-warm-up scans only: seen in x of N scans (N = valid
+non-warm-up scans); min / median / max over fresh samples with a signal;
+one fresh sample is one value, never a range; no fresh sample reads "seen,
+current signal could not be read". An invalid scan is not part of N and
+breaks the freshness chain (the next scan has no previous scan).
+
+**D29 Snapshot view.** A header card (site, area or "No area",
+started/ended in local time with UTC in a tooltip, duration, scan count,
+warm-up count), a scan list (time, network count, a "warm-up" tag, an
+"invalid" tag with reasons) whose entries open the existing single-scan view,
+and an overview: one SVG line chart of each network's signal over the scans
+(same geometry, text size, tooltips and keyboard focus as the spectrum;
+lines in the network's spectrum hue, every line labelled; fresh samples as
+filled dots, repeats as rings; warm-up scans drawn in a dimmed band) and a
+table per network (seen in x of N, min / median / max). The notes say that
+warm-up scans are drawn but excluded from every statistic. Single-scan files
+open exactly as before.
+
+**D30 PDF masking, mirroring `glimta/core/anonymise.py`.** One masker per
+document, seeded in file order (every scan of a bundle, warm-up included,
+then every network in order) before anything renders, so a token names the
+same thing in tiles, charts, tables and every scan: SSIDs -> `network_<n>`
+by first appearance; a hidden BSS, or one whose `ssid` is null, takes its own
+per-BSSID token from the same counter (Linux `Mapping.hidden_token`); BSSIDs
+-> `ap_<n>` (no OUI kept); interface names -> `card_<n>`; site and area names
+-> `area_<n>` (one token per distinct name); the file name is left out.
+Beyond `anonymise.py`, by the brief: vendor names and the locally
+administered flag are dropped from the masked PDF (Linux sends the vendor);
+`ssid_hex` is masked exactly like `ssid` (contract 3.3); `mld_address` ->
+`mld_<n>` (contract 4.3 names that token); `source` is reduced to its kind
+before the first colon, as `anonymise()` does; a MAC embedded in any other
+free text is removed. Masking stays on by default.
+
+**D31 Demo.** "Try a demo" on the empty state and `/?demo` open a
+same-origin static file named in `site.json` (`demo.path`); the file lives in
+`public/demo/`, so swapping it is a config change plus the new file. For now
+it is the handoff `linux/contract-snapshot.json`, as the brief says. That
+file keeps real vendor prefixes (I2 asks to keep such files out of
+screenshots and the demo): the brief's explicit F1 is followed, the tension
+is reported as an open question, and the screenshots use synthetic files
+only. `android/02-single-scan-with-ies.json` is never the demo or a
+screenshot (a test checks the config and the screenshot specs).
+
+**D32 Footer and Dropbox.** Footer links come from `site.json`
+(`glimtaUrl`, `privacyUrl`, `termsUrl`; an empty value hides its link;
+`sourceUrl` stays empty). The Dropbox Chooser keeps `extensions: [".json"]`
+and gains the hint "Glimta for Android saves to Apps/Glimta in your
+Dropbox."
+
+**D33 Browser storage.** The viewer stores nothing: no cookie, no
+`localStorage` / `sessionStorage` entry, no IndexedDB database, no Cache
+Storage entry on its own origin, checked after load, after opening a file,
+after the demo, after preparing the PDF and after clicking "Open from
+Dropbox".
+
+**D34 Host-dependent values.** Every absolute URL lives in `site.json`,
+`sponsors.json` or the CI configuration. The post-deploy check reads its base
+URL from the repository variable `SITE_URL` when set, else from the
+deployment output. Attaching `web.glimta.app` is prepared on a separate,
+unmerged branch (`wrangler.jsonc`: a custom-domain route and
+`workers_dev: false`); the manual steps are in the Phase 2a report.
+
+**D35 Tests.** Golden tests read every handoff sample (sha256 checked) and
+assert the reading the contract gives; the reader, the bundle, the vendor
+rule, the hue rule (the tokens' test vectors), the masker and the vocabulary
+have unit tests; the browser suite adds the storage test, the demo, the
+snapshot view and the masked snapshot PDF (no SSID, BSSID, OUI prefix,
+vendor name, interface name, site or area name, or file name in its text).
+CI screenshots: a single scan, the snapshot overview, a snapshot scan, at
+1280 and 390 px, and the masked PDF pages. A separate reviewer that did not
+write the code checks contract conformance, vocabulary, masking parity,
+privacy tests, the CSP and accessibility; its findings are fixed.

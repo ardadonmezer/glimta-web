@@ -1,45 +1,54 @@
-# Provenance of `schema/`
+# Provenance of vendored files
 
-Everything in this directory is vendored from the Glimta repository
-(`glimta`, the Linux application) at one named commit. Nothing here is edited
-by hand; to update, re-vendor against a newer commit and change this note.
+Every file in the tables below is a byte copy of a file another Glimta
+repository owns. Nothing listed here is edited by hand. A file changes only
+when its owner announces a new revision with a new sha256; the copy is then
+replaced and its row updated in the same commit.
 
-| file                     | source in `glimta`                                   | commit    |
-|--------------------------|------------------------------------------------------|-----------|
-| `oui.tsv`                | `glimta/core/data/oui.tsv` (byte-identical copy)     | `f71679a` |
-| `oui-meta.json`          | `glimta/core/data/oui-meta.json` (byte-identical)    | `f71679a` |
-| `export-schema-v3.md`    | derived - see below                                  | `f71679a` |
+`scripts/check-provenance.mjs` (`npm run check:provenance`, run in CI before
+the tests) reads every table marked `provenance-table` in this file and in
+`fixtures/handoff/PROVENANCE.md`, and fails if any listed file's sha256
+differs from the value recorded. The contract is **not frozen** (it says so
+itself): the hash pins the revision this viewer was written against, not a
+final text.
 
-SHA-256 of `oui.tsv` at vendoring: `7827b1a19b0a026a...` (first 16 hex digits;
-run `sha256sum schema/oui.tsv` for the full value).
+## Contract, design tokens, vendor table
 
-## The schema contract is derived, not copied
+<!-- provenance-table -->
+| file | sha256 | revision | source |
+|---|---|---|---|
+| `schema/shared-export-schema-v1-draft.md` | `5a415a1f221eea872da6bcb9687efa16da9fee97b9aba3ea2d79b533c70a8fdc` | v1 draft, rev 11 (2026-11-15), 41698 bytes | shared contract (Linux planning side); copied from `glimta-android/contract/` at `ef5f3fe` |
+| `schema/design-tokens-v1.json` | `40c9054f8459dc6aefb80537cd98c7d99cc1330f0638996d42d6aa7e16ef163b` | version 1, revision 2 | shared contract; copied from `glimta-android/contract/` at `ef5f3fe` |
+| `schema/oui.tsv` | `7827b1a19b0a026a5ba81b82999fcef7cbb6d6b6ed3612c806c739b0d7e87f62` | IEEE MA-L + MA-M + MA-S, fetched 2026-09-02T11:00:31Z | `glimta/core/data/oui.tsv` in `glimta` at `d47b022` (the hash contract 5.5 names) |
+| `schema/oui-meta.json` | `7279a48d4d870f3ed14593aa6149a0e3d9da338fafd5ffd1fb8e07ad49e054ed` | as `oui.tsv` | `glimta/core/data/oui-meta.json` in `glimta` at `d47b022` |
 
-At commit `f71679a` the Glimta repository has no single export-schema
-document. The scan record format is defined by code and decision records,
-and `export-schema-v3.md` restates them in one place. Every section names
-the source it was derived from:
+The Phase 2a brief names `handoff/web-viewer/` as the source of the contract
+(rev 11) and the design tokens (revision 2), with their sha256. That folder
+holds only the sample files; the two documents with exactly those hashes are
+the copies in the Android repository's `contract/` folder, whose README says
+they are byte copies delivered from the Linux side. The hash is the identity,
+so those bytes were copied (docs/DECISIONS.md, D22).
 
-- field list, types, nullability and omission rules:
-  `glimta/core/models/network.py` (`Network.to_dict`, `ScanResult.to_dict`,
-  `OPTIONAL_SECURITY_FIELDS`, `SCHEMA_VERSION`);
-- validation rules and the version gate:
-  `glimta/core/scan_schema.py` (`_TOP_REQUIRED`, `_TOP_OPTIONAL`,
-  `_NETWORK_REQUIRED`, `_NETWORK_OPTIONAL`, `MIN_SUPPORTED_SCHEMA`,
-  `CURRENT_SCHEMA`, `_UPGRADERS`, `upgrade`, `validate`);
-- closed value lists: `glimta/core/scanner/generation.py`,
-  `glimta/core/scanner/iw_parser.py` (channel, centre and MFP codes),
-  `glimta/core/vendor.py` (`vendor_basis`), `glimta/core/models/frequency.py`
-  (bands), `glimta/core/scanner/suites.py` (suite names);
-- the OUI table format: `glimta/core/data/README.md`;
-- the export decisions (platform and version stamps, the upgrade chain
-  starting at 3, JSON as the only import format, canonical suite names):
-  `docs/kararlar.md`, section "EXPORT SÖZLEŞMESİ";
-- the record-level status lists (`not_available_fields`,
-  `not_applicable_fields`): the shared-schema rule agreed between the Linux
-  and Android applications, recorded in the Android repository's decision log
-  (rule K-A0-19) and restated in `docs/DECISIONS.md` here.
+The Phase 1 `export-schema-v3.md` (derived from Linux code at `f71679a`) is
+gone: the shared contract replaces it.
 
-The IEEE registries behind `oui.tsv` are public data published by the IEEE
-Registration Authority; `oui-meta.json` records which registries, from where,
-and when they were fetched.
+`oui.tsv` is reduced from the IEEE Registration Authority's public MA-L, MA-M
+and MA-S listings; `oui-meta.json` records which listings, from where and
+when. The lookup (36, then 28, then 24 bits; the locally administered rule)
+is contract section 5.5, implemented in `src/vendor/`.
+
+## Logos and favicon
+
+From `packaging/icons/` in `glimta` at `6c253bb`.
+
+<!-- provenance-table -->
+| file | sha256 | revision | source |
+|---|---|---|---|
+| `src/assets/wordmark-on-dark.svg` | `900a919b94d49d9cc8a9d6cee97f4eee736260c5c6b6c5d24ee520c5f860c291` | - | `packaging/icons/svg/wordmark-on-dark.svg` |
+| `src/assets/wordmark-on-light.svg` | `99e08810f672938ded52b882943b1c11627550a96f9e8a60b63ce13d14e45a84` | - | `packaging/icons/svg/wordmark-on-light.svg` |
+| `src/assets/icon-teal.svg` | `06b04e3dc526005b789a760869d4d6d3f689ae1f3a7fe15ff35c78bef03c060b` | - | `packaging/icons/svg/icon-teal.svg` |
+| `public/sponsors/glimta-on-dark.svg` | `900a919b94d49d9cc8a9d6cee97f4eee736260c5c6b6c5d24ee520c5f860c291` | - | `packaging/icons/svg/wordmark-on-dark.svg` |
+| `public/favicon.ico` | `01ce77db5c744874b2b79e5e93e8797750e6d07155603f297435bdcab8e97fe9` | - | `packaging/icons/favicon/favicon.ico` |
+| `public/favicon-16.png` | `1a9bc20a447217b791ebfbe0d7dd96a7a4116c854436c0e4a9097fd31d4e3380` | - | `packaging/icons/favicon/favicon-16.png` |
+| `public/favicon-32.png` | `491beb6d79cc1a5c503a4a08767672db55082f9e97b8730272d66e65237326b8` | - | `packaging/icons/favicon/favicon-32.png` |
+| `public/favicon-48.png` | `f76dbcc0cba05eff4f154a95fef6b80e13e05114f3443fd6362183442386994f` | - | `packaging/icons/favicon/favicon-48.png` |

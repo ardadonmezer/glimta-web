@@ -5,9 +5,17 @@ Licensed under the Apache License, Version 2.0 (the "License"); you may not
 use this software except in compliance with the License. You may obtain a
 copy of the License at http://www.apache.org/licenses/LICENSE-2.0.
 
-This product includes a vendor-prefix table (schema/oui.tsv) derived from
-the IEEE Registration Authority's publicly available MA-L, MA-M and MA-S
-registries. See schema/PROVENANCE.md.
+Vendor names
+
+The vendor names Glimta shows for hardware addresses come from the public
+listings of the IEEE Registration Authority (MA-L, MA-M and MA-S), fetched on
+2 September 2026 from:
+
+  https://standards-oui.ieee.org/oui/oui.csv
+  https://standards-oui.ieee.org/oui28/mam.csv
+  https://standards-oui.ieee.org/oui36/oui36.csv
+
+They are shipped in reduced form as schema/oui.tsv.
 
 This product includes subsets of the DejaVu fonts (src/assets/fonts/,
 DejaVu Sans and DejaVu Sans Mono, version 2.37) under the Bitstream Vera
@@ -56,3 +64,12 @@ Fonts Copyright:
   without prior written authorization from the Gnome Foundation or Bitstream
   Inc., respectively. For further information, contact: fonts at gnome dot
   org.
+
+
+Logo
+
+The letters of the Glimta wordmark are based on the Figtree typeface
+(SIL Open Font License 1.1).
+
+The Glimta name and logo are not licensed under the Apache License. If you
+distribute a modified version, please give it a name and logo of its own.

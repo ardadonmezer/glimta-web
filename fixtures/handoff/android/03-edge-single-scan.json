@@ -1,0 +1,97 @@
+{
+    "schema_version": 3,
+    "scanned_at": "2026-11-14T21:20:09+00:00",
+    "source_platform": "android",
+    "source": "wifimanager:api37",
+    "networks": [
+        {
+            "bssid": "02:00:00:00:00:01",
+            "ssid": "lab",
+            "hidden": false,
+            "freq_mhz": 2412,
+            "band": "2.4",
+            "channel": 1,
+            "channel_source": "freq",
+            "width_mhz": 20,
+            "center_freq_mhz": 2412,
+            "center_source": "eht-5ghz",
+            "signal_dbm": -51,
+            "last_seen_boottime_s": 1010.0,
+            "encrypted": true,
+            "security": "WPA4",
+            "generation": 4,
+            "generation_basis": {
+                "ie": "uhr",
+                "ignored": null
+            },
+            "associated": false,
+            "not_applicable_fields": [
+                "center_freq2_mhz"
+            ]
+        },
+        {
+            "bssid": "02:00:00:00:00:02",
+            "ssid": "guest",
+            "hidden": false,
+            "freq_mhz": 5180,
+            "band": "5",
+            "signal_dbm": -66,
+            "generation": 5,
+            "generation_basis": {
+                "ie": "android-framework",
+                "ignored": null
+            },
+            "associated": true,
+            "not_applicable_fields": [
+                "center_freq2_mhz"
+            ]
+        },
+        {
+            "bssid": "02:00:00:00:00:03",
+            "ssid": null,
+            "hidden": false,
+            "freq_mhz": 2437,
+            "band": "2.4",
+            "channel": 6,
+            "channel_source": "freq",
+            "width_mhz": 20,
+            "center_freq_mhz": 2437,
+            "center_source": "android-framework",
+            "signal_dbm": -78,
+            "last_seen_boottime_s": 1010.2,
+            "encrypted": false,
+            "security": "Open",
+            "generation": 6,
+            "generation_basis": {
+                "ie": "android-framework",
+                "ignored": null
+            },
+            "associated": false,
+            "not_applicable_fields": [
+                "center_freq2_mhz"
+            ],
+            "ssid_hex": "48e46d",
+            "future_key": {
+                "x": 1
+            }
+        }
+    ],
+    "not_applicable_fields": [
+        "interface"
+    ],
+    "not_available_fields": [
+        "station_count",
+        "channel_utilisation",
+        "mfp",
+        "group_cipher",
+        "pairwise_ciphers",
+        "akm_suites",
+        "wps",
+        "rm_neighbor_report",
+        "bss_transition",
+        "ft",
+        "mld_address",
+        "mlo_link_id"
+    ],
+    "future_record_key": true
+}

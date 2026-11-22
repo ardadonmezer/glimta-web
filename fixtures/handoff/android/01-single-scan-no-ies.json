@@ -1,0 +1,75 @@
+{
+    "schema_version": 3,
+    "scanned_at": "2026-11-14T21:00:09+00:00",
+    "source_platform": "android",
+    "source": "wifimanager:api37",
+    "networks": [
+        {
+            "bssid": "02:00:00:00:00:01",
+            "ssid": "lab",
+            "hidden": false,
+            "freq_mhz": 2412,
+            "band": "2.4",
+            "channel": 1,
+            "channel_source": "freq",
+            "width_mhz": 20,
+            "center_freq_mhz": 2412,
+            "center_source": "android-framework",
+            "signal_dbm": -50,
+            "last_seen_boottime_s": 1000.0,
+            "encrypted": false,
+            "security": "Open",
+            "generation": 4,
+            "generation_basis": {
+                "ie": "android-framework",
+                "ignored": null
+            },
+            "associated": false,
+            "not_applicable_fields": [
+                "center_freq2_mhz"
+            ]
+        },
+        {
+            "bssid": "02:00:00:00:00:02",
+            "ssid": "guest",
+            "hidden": false,
+            "freq_mhz": 5180,
+            "band": "5",
+            "channel": 36,
+            "channel_source": "freq",
+            "width_mhz": 80,
+            "center_freq_mhz": 5210,
+            "center_source": "android-framework",
+            "signal_dbm": -64,
+            "last_seen_boottime_s": 999.5,
+            "encrypted": true,
+            "security": null,
+            "generation": 5,
+            "generation_basis": {
+                "ie": "android-framework",
+                "ignored": null
+            },
+            "associated": true,
+            "not_applicable_fields": [
+                "center_freq2_mhz"
+            ]
+        }
+    ],
+    "not_applicable_fields": [
+        "interface"
+    ],
+    "not_available_fields": [
+        "station_count",
+        "channel_utilisation",
+        "mfp",
+        "group_cipher",
+        "pairwise_ciphers",
+        "akm_suites",
+        "wps",
+        "rm_neighbor_report",
+        "bss_transition",
+        "ft",
+        "mld_address",
+        "mlo_link_id"
+    ]
+}

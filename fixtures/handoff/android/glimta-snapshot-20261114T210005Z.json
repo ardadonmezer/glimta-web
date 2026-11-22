@@ -1,0 +1,245 @@
+{
+    "kind": "snapshot",
+    "bundle_version": 1,
+    "source_platform": "android",
+    "meta": {
+        "site": {
+            "id": "default",
+            "name": "Home"
+        },
+        "area": {
+            "id": "a1b2c3d4-0000-4000-8000-000000000001",
+            "name": "Area 1"
+        },
+        "started_at": "2026-11-14T21:00:05+00:00",
+        "ended_at": "2026-11-14T21:00:41+00:00",
+        "warmup_scans": 0
+    },
+    "scans": [
+        {
+            "schema_version": 3,
+            "scanned_at": "2026-11-14T21:00:09+00:00",
+            "source_platform": "android",
+            "source": "wifimanager:api37",
+            "networks": [
+                {
+                    "bssid": "02:00:00:00:00:01",
+                    "ssid": "lab",
+                    "hidden": false,
+                    "freq_mhz": 2412,
+                    "band": "2.4",
+                    "channel": 1,
+                    "channel_source": "freq",
+                    "width_mhz": 20,
+                    "center_freq_mhz": 2412,
+                    "center_source": "android-framework",
+                    "signal_dbm": -50,
+                    "last_seen_boottime_s": 1000.0,
+                    "encrypted": false,
+                    "security": "Open",
+                    "generation": 4,
+                    "generation_basis": {
+                        "ie": "android-framework",
+                        "ignored": null
+                    },
+                    "associated": false,
+                    "not_applicable_fields": [
+                        "center_freq2_mhz"
+                    ]
+                },
+                {
+                    "bssid": "02:00:00:00:00:02",
+                    "ssid": "guest",
+                    "hidden": false,
+                    "freq_mhz": 5180,
+                    "band": "5",
+                    "channel": 36,
+                    "channel_source": "freq",
+                    "width_mhz": 80,
+                    "center_freq_mhz": 5210,
+                    "center_source": "android-framework",
+                    "signal_dbm": -64,
+                    "last_seen_boottime_s": 999.5,
+                    "encrypted": true,
+                    "security": null,
+                    "generation": 5,
+                    "generation_basis": {
+                        "ie": "android-framework",
+                        "ignored": null
+                    },
+                    "associated": true,
+                    "not_applicable_fields": [
+                        "center_freq2_mhz"
+                    ]
+                }
+            ],
+            "not_applicable_fields": [
+                "interface"
+            ],
+            "not_available_fields": [
+                "station_count",
+                "channel_utilisation",
+                "mfp",
+                "group_cipher",
+                "pairwise_ciphers",
+                "akm_suites",
+                "wps",
+                "rm_neighbor_report",
+                "bss_transition",
+                "ft",
+                "mld_address",
+                "mlo_link_id"
+            ]
+        },
+        {
+            "schema_version": 3,
+            "scanned_at": "2026-11-14T21:00:20+00:00",
+            "source_platform": "android",
+            "source": "wifimanager:api37",
+            "networks": [
+                {
+                    "bssid": "02:00:00:00:00:01",
+                    "ssid": "lab",
+                    "hidden": false,
+                    "freq_mhz": 2412,
+                    "band": "2.4",
+                    "channel": 1,
+                    "channel_source": "freq",
+                    "width_mhz": 20,
+                    "center_freq_mhz": 2412,
+                    "center_source": "android-framework",
+                    "signal_dbm": -52,
+                    "last_seen_boottime_s": 1005.0,
+                    "encrypted": false,
+                    "security": "Open",
+                    "generation": 4,
+                    "generation_basis": {
+                        "ie": "android-framework",
+                        "ignored": null
+                    },
+                    "associated": false,
+                    "not_applicable_fields": [
+                        "center_freq2_mhz"
+                    ]
+                }
+            ],
+            "not_applicable_fields": [
+                "interface"
+            ],
+            "not_available_fields": [
+                "station_count",
+                "channel_utilisation",
+                "mfp",
+                "group_cipher",
+                "pairwise_ciphers",
+                "akm_suites",
+                "wps",
+                "rm_neighbor_report",
+                "bss_transition",
+                "ft",
+                "mld_address",
+                "mlo_link_id"
+            ]
+        },
+        {
+            "schema_version": 3,
+            "scanned_at": "2026-11-14T21:00:40+00:00",
+            "source_platform": "android",
+            "source": "wifimanager:api37",
+            "networks": [
+                {
+                    "bssid": "02:00:00:00:00:01",
+                    "ssid": "lab",
+                    "hidden": false,
+                    "freq_mhz": 2412,
+                    "band": "2.4",
+                    "channel": 1,
+                    "channel_source": "freq",
+                    "width_mhz": 20,
+                    "center_freq_mhz": 2412,
+                    "center_source": "android-framework",
+                    "signal_dbm": -51,
+                    "last_seen_boottime_s": 1010.0,
+                    "encrypted": false,
+                    "security": "Open",
+                    "generation": 4,
+                    "generation_basis": {
+                        "ie": "android-framework",
+                        "ignored": null
+                    },
+                    "associated": false,
+                    "not_applicable_fields": [
+                        "center_freq2_mhz"
+                    ]
+                },
+                {
+                    "bssid": "02:00:00:00:00:02",
+                    "ssid": "guest",
+                    "hidden": false,
+                    "freq_mhz": 5180,
+                    "band": "5",
+                    "channel": 36,
+                    "channel_source": "freq",
+                    "width_mhz": 80,
+                    "center_freq_mhz": 5210,
+                    "center_source": "android-framework",
+                    "signal_dbm": -66,
+                    "last_seen_boottime_s": 1009.5,
+                    "encrypted": true,
+                    "security": null,
+                    "generation": 5,
+                    "generation_basis": {
+                        "ie": "android-framework",
+                        "ignored": null
+                    },
+                    "associated": true,
+                    "not_applicable_fields": [
+                        "center_freq2_mhz"
+                    ]
+                },
+                {
+                    "bssid": "02:00:00:00:00:03",
+                    "ssid": null,
+                    "hidden": true,
+                    "freq_mhz": 2437,
+                    "band": "2.4",
+                    "channel": 6,
+                    "channel_source": "freq",
+                    "width_mhz": 20,
+                    "center_freq_mhz": 2437,
+                    "center_source": "android-framework",
+                    "signal_dbm": -78,
+                    "last_seen_boottime_s": 1010.2,
+                    "encrypted": false,
+                    "security": "Open",
+                    "generation": 6,
+                    "generation_basis": {
+                        "ie": "android-framework",
+                        "ignored": null
+                    },
+                    "associated": false,
+                    "not_applicable_fields": [
+                        "center_freq2_mhz"
+                    ]
+                }
+            ],
+            "not_applicable_fields": [
+                "interface"
+            ],
+            "not_available_fields": [
+                "station_count",
+                "channel_utilisation",
+                "mfp",
+                "group_cipher",
+                "pairwise_ciphers",
+                "akm_suites",
+                "wps",
+                "rm_neighbor_report",
+                "bss_transition",
+                "ft",
+                "mld_address",
+                "mlo_link_id"
+            ]
+        }
+    ]
+}
