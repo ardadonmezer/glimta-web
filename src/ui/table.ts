@@ -9,7 +9,7 @@ import { bandOf } from "./charts";
 import { h, s } from "./dom";
 import { codeText, fieldText, generationText, mhz, missingCell, missingText, signalClass, suiteText, utilisationPercent, dbm, barsText } from "./format";
 import { hueColours } from "./hue";
-import { nameIsDash, nameNode } from "./names";
+import { nameIsDash, nameNode, nameText } from "./names";
 import { vendorWords } from "./vendor";
 
 export type SortKey = "signal" | "ssid" | "channel" | "bssid";
@@ -113,7 +113,27 @@ export interface TableOptions {
   /** The count before the band filter, for the caption. */
   total?: number;
   print: boolean;
+  /** D44: the portrait print form, columns stacked by PORTRAIT_STACKS. */
+  stacked?: boolean;
   linux010: boolean;
+}
+
+/**
+ * D44: where the engine has no named pages, the printed table stays on
+ * portrait pages; its columns stack into these groups, the first column of
+ * each leading. Nothing is dropped.
+ */
+export const PORTRAIT_STACKS: ColumnKey[][] = [["ssid"], ["bssid", "vendor", "mld"], ["band", "channel", "width"], ["signal"], ["security", "mfp", "generation", "features"], ["stations", "utilisation"]];
+/** D44: a name up to this many characters stays on one line in the portrait form; a longer one wraps at a space. */
+export const PORTRAIT_NAME_ONE_LINE = 20;
+
+/** The column groups a table shows: one per column, or the portrait stacks limited to the shown columns. */
+function groupsOf(options: TableOptions): ColumnKey[][] {
+  if (!options.stacked) return options.columns.map((c) => [c]);
+  const groups = PORTRAIT_STACKS.map((g) => g.filter((c) => options.columns.includes(c))).filter((g) => g.length);
+  // A column no stack names (none today) keeps its own group, at the end.
+  for (const c of options.columns) if (!PORTRAIT_STACKS.some((g) => g.includes(c))) groups.push([c]);
+  return groups;
 }
 
 const NUMERIC = new Set<ColumnKey>(["channel", "width", "stations", "utilisation"]);
@@ -125,12 +145,20 @@ export interface TableResult {
 }
 
 export function networkTable(networks: NetworkRecord[], options: TableOptions): TableResult {
-  const head = h("tr", {}, ...options.columns.map((c) => h("th", { scope: "col", class: `col-${c}${NUMERIC.has(c) ? " num" : ""}` }, columnTitle(c))));
+  const head = h(
+    "tr",
+    {},
+    ...groupsOf(options).map((g) =>
+      g.length === 1
+        ? h("th", { scope: "col", class: `col-${g[0]}${NUMERIC.has(g[0]!) ? " num" : ""}` }, columnTitle(g[0]!))
+        : h("th", { scope: "col", class: `col-${g[0]} stack` }, ...g.map((c) => h("span", { class: "stack-line" }, columnTitle(c)))),
+    ),
+  );
   const state = { dashes: false };
   const body = h("tbody", {}, ...networks.map((n) => row(n, options, state)));
   const total = options.total ?? networks.length;
   const caption = total === networks.length ? t("table.caption", { count: networks.length }) : t("table.caption_filtered", { shown: networks.length, count: total });
-  return { table: h("table", { class: "networks" }, h("caption", { class: "visually-hidden" }, caption), h("thead", {}, head), body), dashes: state.dashes };
+  return { table: h("table", { class: options.stacked ? "networks stacked" : "networks" }, h("caption", { class: "visually-hidden" }, caption), h("thead", {}, head), body), dashes: state.dashes };
 }
 
 function chip(text: string, cls: string, title?: string): HTMLElement {
@@ -168,7 +196,8 @@ function row(n: NetworkRecord, options: TableOptions, state: { dashes: boolean }
           svg.append(s("circle", { cx: 5, cy: 5, r: 4, fill: hueColours.swatch(hue, options.print) }));
           return svg;
         })();
-  const ssidCell = h("td", { class: "col-ssid wrap" }, dot, nameNode(n, masker, options.linux010));
+  const oneLine = options.stacked && nameText(n, masker).length <= PORTRAIT_NAME_ONE_LINE;
+  const ssidCell = h("td", { class: oneLine ? "col-ssid wrap one-line" : "col-ssid wrap" }, dot, nameNode(n, masker, options.linux010));
   if (nameIsDash(n, masker)) state.dashes = true;
   if (n.associated.kind === "value" && n.associated.value) ssidCell.append(" ", chip(t("table.associated"), "chip-connected"));
   cells.ssid = ssidCell;
@@ -232,7 +261,20 @@ function row(n: NetworkRecord, options: TableOptions, state: { dashes: boolean }
     cells.mld = h("td", { class: "col-mld mono" }, masker.mld(n.mldAddress.value), h("span", { class: "secondary-inline" }, ` · ${link}`));
   } else cells.mld = missing(n.mldAddress.kind, "col-mld");
 
-  return h("tr", { "data-bssid": n.bssid }, ...columns.map((c) => cells[c]!));
+  return h("tr", { "data-bssid": n.bssid }, ...groupsOf(options).map((g) => (g.length === 1 ? cells[g[0]!]! : stackCell(g, cells))));
+}
+
+/** D44: one cell holding the group's cells as lines; every line after the first names its column. */
+function stackCell(group: ColumnKey[], cells: Partial<Record<ColumnKey, HTMLTableCellElement>>): HTMLTableCellElement {
+  const td = h("td", { class: `col-${group[0]} stack` });
+  group.forEach((c, i) => {
+    const cell = cells[c]!;
+    const line = h("div", { class: `stack-line stack-${c}${cell.classList.contains("missing") ? " missing" : ""}${cell.classList.contains("mono") ? " mono" : ""}`, title: cell.title || undefined });
+    if (i > 0) line.append(h("span", { class: "stack-label" }, columnTitle(c)), " ");
+    line.append(...cell.childNodes);
+    td.append(line);
+  });
+  return td;
 }
 
 /** 5.3: the label as written; a null label beside encrypted is "encrypted, type unknown", explained by 5.3a. */

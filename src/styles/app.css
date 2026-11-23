@@ -47,6 +47,10 @@ body {
   top: 1rem;
 }
 
+/* The named-pages probe (D44): a screen rule, so it computes where beforeprint runs. */
+.named-page-probe {
+  page: glimta-probe;
+}
 .visually-hidden {
   position: absolute;
   width: 1px;
