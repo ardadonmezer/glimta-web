@@ -216,11 +216,11 @@ function basisField(raw: Raw, part: "ie" | "ignored", list: readonly string[], l
 }
 
 function network(raw: Raw, recordLists: Lists, context: { linux010: boolean; mldEvidence: boolean }): NetworkRecord {
-  const own = isStrList(raw["not_applicable_fields"]) ? raw["not_applicable_fields"] : [];
-  const notApplicable = new Set([...recordLists.notApplicable, ...own]);
   // Section 4.3, reader rule: a not_applicable claim for an MLD field in a
-  // record where no BSS carries the key is unsupported - read as no claim.
-  if (!context.mldEvidence) for (const f of MLD_FIELDS) notApplicable.delete(f);
+  // record where no BSS carries the key is unsupported - read as no claim,
+  // also in the list every other consumer (the notes) reads.
+  const own = supported(isStrList(raw["not_applicable_fields"]) ? raw["not_applicable_fields"] : [], context.mldEvidence);
+  const notApplicable = new Set([...recordLists.notApplicable, ...own]);
   const lists: Lists = { notAvailable: recordLists.notAvailable, notApplicable };
   const str = (v: unknown) => String(v);
   const num = (v: unknown) => Number(v);
@@ -273,6 +273,9 @@ function network(raw: Raw, recordLists: Lists, context: { linux010: boolean; mld
   };
 }
 
+/** A not_applicable_fields list without the MLD claims 4.3 does not support in this record. */
+const supported = (names: string[], mldEvidence: boolean): string[] => (mldEvidence ? names : names.filter((f) => !MLD_FIELDS.includes(f)));
+
 /** D23: a record as Linux 0.1.0 writes it - platform linux, none of the 0.2.0 features. */
 function isLinux010(record: Raw, networks: Raw[]): boolean {
   if (record["source_platform"] !== "linux") return false;
@@ -286,13 +289,13 @@ export function readScanData(data: unknown): ScanRecord {
   const problems = validate(record);
   if (problems.length) throw new ScanReadError({ code: "invalid", problems });
 
-  const notAvailable = isStrList(record["not_available_fields"]) ? record["not_available_fields"] : [];
-  const notApplicable = isStrList(record["not_applicable_fields"]) ? record["not_applicable_fields"] : [];
-  const lists: Lists = { notAvailable: new Set(notAvailable), notApplicable: new Set(notApplicable) };
   const rawNetworks = record["networks"] as Raw[];
   const linux010 = isLinux010(record, rawNetworks);
   // Section 4.3: the record's evidence is a BSS carrying the mld_address key (value or null).
   const mldEvidence = rawNetworks.some((n) => "mld_address" in n);
+  const notAvailable = isStrList(record["not_available_fields"]) ? record["not_available_fields"] : [];
+  const notApplicable = supported(isStrList(record["not_applicable_fields"]) ? record["not_applicable_fields"] : [], mldEvidence);
+  const lists: Lists = { notAvailable: new Set(notAvailable), notApplicable: new Set(notApplicable) };
   return {
     schemaVersion: CURRENT_SCHEMA,
     originalSchemaVersion: original,

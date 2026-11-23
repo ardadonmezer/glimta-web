@@ -1,6 +1,6 @@
 /**
  * Golden tests: every handoff sample (fixtures/handoff/, sha256 checked by
- * provenance.test.ts) and the reading contract rev 11 gives it (D35).
+ * provenance.test.ts) and the reading contract rev 13 gives it (D35).
  */
 import { describe, expect, it } from "vitest";
 import { readDocument } from "../../src/reader/read";
