@@ -24,7 +24,7 @@ import { dbm, localTime } from "./format";
 import { icon } from "./icons";
 import { notesSection } from "./notes";
 import { PRINT_BAR_WIDTH, detailsCard, distributionSection, overviewTiles } from "./overview";
-import { removePageFooter, setPageFooter, setupPrint } from "./print";
+import { detectNamedPages, portraitPrint, removePageFooter, setPageFooter, setupPrint } from "./print";
 import { defaultScan, scanList, scanTitle, signalChart, snapshotHeader, snapshotNoteItems, statsTable } from "./snapshot";
 import { sponsorBlock } from "./sponsor";
 import { SORT_KEYS, networkTable, planColumns, sortNetworks, type SortKey } from "./table";
@@ -101,6 +101,7 @@ export function mount(container: HTMLElement): void {
   const skip = document.querySelector<HTMLAnchorElement>(".skip-link");
   if (skip) skip.textContent = t("app.skip");
   fileInput((file) => void load(file));
+  detectNamedPages();
   render();
   // The charts are laid out for their container; re-render the results when its width changes.
   if ("ResizeObserver" in window) {
@@ -558,7 +559,7 @@ function renderScan(container: HTMLElement, record: ScanRecord): void {
     masker.masked && (state.sortKey === "ssid" || state.sortKey === "bssid")
       ? [...filtered].sort((a, b) => tokenNumber(state.sortKey === "ssid" ? masker.network(a)! : masker.ap(a.bssid)) - tokenNumber(state.sortKey === "ssid" ? masker.network(b)! : masker.ap(b.bssid)))
       : sortNetworks(filtered, state.sortKey);
-  const { table, dashes } = networkTable(sorted, { masker, vendors, hues, columns: plan.shown, total: record.networks.length, print: state.printing, linux010: record.linux010 });
+  const { table, dashes } = networkTable(sorted, { masker, vendors, hues, columns: plan.shown, total: record.networks.length, print: state.printing, stacked: state.printing && portraitPrint(), linux010: record.linux010 });
   // The wrapper scrolls sideways on narrow screens, so it is in the tab order
   // (keyboard users can scroll it) and labelled as a region.
   const wrap = h("div", { class: "table-wrap", tabindex: "0", role: "region", "aria-labelledby": "table-heading" }, table);

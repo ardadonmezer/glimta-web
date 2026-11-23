@@ -1,5 +1,5 @@
 /**
- * The closed value lists of the shared contract rev 11
+ * The closed value lists of the shared contract rev 13
  * (schema/shared-export-schema-v1-draft.md, sections 3.1, 3.2, 5). A value
  * outside its list is shown as "unknown" and the file is kept (principle 4):
  * a newer writer may add one, and a reader never refuses a file over a label.

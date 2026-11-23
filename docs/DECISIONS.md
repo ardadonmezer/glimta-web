@@ -806,3 +806,53 @@ token order and dates itself as written. Left as recorded: a `null` beside
 a listing is read as the listing (D23); `null` where the contract says
 "never null" is read as unread without a note; the printed scan report's
 headings stay at h2 under the report heading.
+
+## Phase 2b (contract rev 13 vendored, Safari print)
+
+**D43 Contract rev 13 vendored (supersedes the rev 11 pin of D22).** The
+full text of rev 13 reached `handoff/web-viewer/shared-export-schema-v1-draft.md`
+with exactly the announced sha256 (`6bdc78bf...9b67f`, 45773 bytes) and is
+now `schema/shared-export-schema-v1-draft.md`; PROVENANCE and the CI hash
+check pin it. Rev 12 was never vendored. Against rev 11 the text changes
+sections 2 (a snapshot-zip row), 6 (presence over the bundle), 7 (`scans`
+required, order as received and never re-sorted, "Reading" fixed), 7a (new)
+and 11 item 2. The reader was checked against the exact text of 3.3, 4.3,
+5.5, 6, 7 and 7a: D27, D36, D37 and D41 already implement it (they were
+written from the addenda). One difference was found and fixed: under the
+4.3 reader rule an unsupported MLD `not_applicable` claim was already read
+as no claim field by field, but the notes still listed it as "not
+applicable"; the reader now drops it from the record's and the BSS's
+`notApplicable` lists as well. The 5.5 sibling rule was compared with the
+Linux code (`glimta/core/vendor.py`): a global sibling without a table name
+adds no name there either. The bundle-version message stays: an integer
+above 1 is "made by a newer Glimta"; any other value (0, a string) is named
+as not known, which is still a rejection and does not claim a newer writer.
+The handoff samples stay as written against rev 11; their reading under rev
+13 is unchanged.
+
+**D44 Portrait print where named pages are missing (supersedes D42's "prints
+on portrait pages, wider than the page").** Support is detected as the test
+of D42 does, by the computed style: at start the page puts a hidden probe
+with `page: glimta-probe` (a screen rule in `app.css`, so it computes under
+screen media where `beforeprint` runs) and reads `getComputedStyle(...).page`;
+WebKit computes nothing, and `<html>` gets the class `no-named-pages`. The
+landscape rule of D20 applies only without that class. With it, the printed
+networks table is built in a portrait form: the fourteen columns stack into
+six - name; BSSID with vendor and MLD under it; band, channel and width;
+signal (bars over the number); security with MFP, generation and features;
+stations and utilisation - each stacked line after the first carries its
+column title as a small label, so nothing is dropped and no note is needed.
+A value keeps its unit on one line; vendor, MLD, security and feature lines
+wrap at spaces. A name of up to 20 characters stays on one line (no break at
+a hyphen); a longer one wraps at spaces, with D20's last-resort break. Text
+stays at 8 pt, chips in print tables included (they were 7.5 pt). A browser
+test forces the class on Chromium and Firefox, checks it is set by detection
+on WebKit, sets the portrait content width (688 px) and checks that the
+table and every cell fit without overflow on the Linux and showcase
+fixtures; it saves `print-table-<engine>.png` into the CI artifacts. On
+Chromium a forced-class `page.pdf` is checked to be portrait A4 with the
+table's last column in its text. Test infrastructure: the first CI runs of
+this branch lost one WebKit `page.goto` each (the request for `/` never got a
+response); the local server now keeps idle keep-alive sockets for 120 s
+instead of Node's 5 s, so a browser never reuses a socket the server is
+closing.

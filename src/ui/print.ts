@@ -34,6 +34,28 @@ export function setupPrint(hooks: PrintHooks): { print(): void } {
 }
 
 /**
+ * Whether the engine has CSS named pages (D44), told by the computed style as
+ * the D42 test does: a hidden probe carries `page: glimta-probe` from a screen
+ * rule in app.css, so the answer is read under screen media, where
+ * `beforeprint` runs. WebKit computes nothing for `page` (although
+ * `CSS.supports` says yes); `<html>` then gets the class `no-named-pages`,
+ * which turns off the landscape pages and builds the portrait table.
+ */
+export function detectNamedPages(doc: Document = document): boolean {
+  const probe = doc.createElement("div");
+  probe.className = "named-page-probe";
+  probe.hidden = true;
+  doc.body.append(probe);
+  const supported = getComputedStyle(probe).getPropertyValue("page") === "glimta-probe";
+  probe.remove();
+  doc.documentElement.classList.toggle("no-named-pages", !supported);
+  return supported;
+}
+
+/** Whether the printed table takes its portrait form (D44); the class can be forced by a test. */
+export const portraitPrint = (doc: Document = document): boolean => doc.documentElement.classList.contains("no-named-pages");
+
+/**
  * Our own page footer in the @page margin box, where the engine supports
  * margin boxes (Chromium 131+): added through the CSSOM, which the CSP's
  * `style-src 'self'` does not restrict (no inline style is parsed). The

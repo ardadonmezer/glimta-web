@@ -12,14 +12,15 @@
   /* The table needs about 970 px at 8 pt (measured with the Linux fixture);
      portrait leaves 659 px, so its pages, and the notes that follow, turn
      to landscape (D20). Chromium would otherwise scale the page down, and
-     the text with it, under the 8 pt floor. */
+     the text with it, under the 8 pt floor. An engine without named pages
+     (WebKit) keeps portrait pages and gets the stacked table (D44). */
   @page landscape {
     size: A4 landscape;
     margin: 12mm 12mm 14mm;
   }
-  .table-card,
-  .notes,
-  .site-footer {
+  html:not(.no-named-pages) .table-card,
+  html:not(.no-named-pages) .notes,
+  html:not(.no-named-pages) .site-footer {
     page: landscape;
   }
   html,
@@ -378,12 +379,54 @@
   table.networks td.col-ssid .chip {
     display: inline-block;
   }
+  /* Chips in a table keep the 8 pt floor (D44). */
+  table.networks .chip,
+  table.stats .chip {
+    font-size: 8pt;
+  }
   table.networks th {
     white-space: nowrap;
     hyphens: none;
   }
   table.networks tr {
     break-inside: avoid;
+  }
+  /* The portrait form (D44): a stacked cell holds one line per column; a
+     line wraps at spaces only, an address or a chip never. */
+  table.networks th.stack .stack-line,
+  table.networks td.stack .stack-line {
+    display: block;
+  }
+  table.networks td.stack {
+    white-space: normal;
+    overflow-wrap: normal;
+    min-width: 0;
+  }
+  table.networks td.stack .stack-line + .stack-line {
+    margin-top: 1pt;
+  }
+  /* A value keeps its unit; only a vendor name and the MLD line (address,
+     then link) may wrap, at a space. */
+  table.networks td.stack .stack-line {
+    white-space: nowrap;
+  }
+  table.networks td.col-ssid.one-line .net-name {
+    white-space: nowrap;
+  }
+  table.networks td.stack .stack-vendor,
+  table.networks td.stack .stack-mld,
+  table.networks td.stack .stack-security,
+  table.networks td.stack .stack-features {
+    white-space: normal;
+  }
+  /* The signal bars sit over the number, so the column is the number's width. */
+  table.networks.stacked td.col-signal .sig-bars {
+    display: block;
+    margin-bottom: 1pt;
+  }
+  table.networks .stack-label,
+  table.networks .stack-line.missing {
+    color: var(--print-ink-muted);
   }
   table.networks tbody tr:hover,
   table.networks tbody tr.hl-row {

@@ -26,7 +26,7 @@ const TYPES = {
 
 const rules = parseHeaders(await readFile(join(ROOT, "_headers"), "utf8").catch(() => ""));
 
-createServer(async (req, res) => {
+const server = createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", "http://localhost");
   let path;
   try {
@@ -57,6 +57,12 @@ createServer(async (req, res) => {
   }
   const headers = { "content-type": TYPES[extname(file)] ?? "application/octet-stream", ...headersFor(rules, path) };
   res.writeHead(200, headers).end(body);
-}).listen(PORT, "127.0.0.1", () => {
+});
+// Node closes an idle keep-alive socket after 5 s; a browser that reuses the
+// pooled socket at that moment loses the request (seen as a WebKit page.goto
+// that never got a response, D44). Keep idle sockets far longer than a test.
+server.keepAliveTimeout = 120_000;
+server.headersTimeout = 121_000;
+server.listen(PORT, "127.0.0.1", () => {
   console.log(`serving ${ROOT} on http://127.0.0.1:${PORT}/`);
 });

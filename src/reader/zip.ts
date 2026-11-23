@@ -1,7 +1,7 @@
 /**
  * A snapshot split into files (contract section 7a; Phase 2a addendum Z1-Z6;
  * docs/DECISIONS.md, D36): a zip with a root `manifest.json` (the section 7
- * object with `scan_files`, the entry names in time order, instead of
+ * object with `scan_files`, the entry names in the order received, instead of
  * `scans`) and one complete section 3 record per listed entry.
  *
  * Read here without a library: the central directory is parsed by hand and

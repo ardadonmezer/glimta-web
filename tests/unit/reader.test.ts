@@ -64,9 +64,14 @@ describe("the two lists of section 4", () => {
   });
 
   it("4.3: a not_applicable MLD claim needs a BSS in the record carrying mld_address; without one it is no claim", () => {
-    const without = readScan(minimal({}, { not_applicable_fields: ["mld_address", "mlo_link_id"] })).networks[0]!;
+    const without = readScan(minimal({}, { not_applicable_fields: ["mld_address", "mlo_link_id", "center_freq2_mhz"] })).networks[0]!;
     expect(without.mldAddress).toEqual({ kind: "not_recorded" });
     expect(without.mloLinkId).toEqual({ kind: "not_recorded" });
+    // The dropped claim is gone from the list the notes read too; other claims stay.
+    expect(without.notApplicable).toEqual(["center_freq2_mhz"]);
+    const recordLevel = readScan(minimal({ not_applicable_fields: ["mld_address", "interface"] }));
+    expect(recordLevel.notApplicable).toEqual(["interface"]);
+    expect(recordLevel.networks[0]!.mldAddress).toEqual({ kind: "not_recorded" });
     const text = JSON.stringify({
       schema_version: 3, scanned_at: "2026-10-06T00:00:00+00:00", source_platform: "android",
       networks: [{ bssid: "02:00:00:00:00:01", mld_address: null }, { bssid: "02:00:00:00:00:02", not_applicable_fields: ["mld_address", "mlo_link_id"] }],

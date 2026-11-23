@@ -26,15 +26,12 @@ is a commitment; each item moves into a phase brief (and a decision in
   tag it, a print dialog's "Save as PDF" may.
 - Session (auto-scan) and walk-test bundles; the Google Drive picker (after
   launch, docs/LAUNCH.md).
-- Golden test with Android's real phone zip (with `manifest.json`) once it
-  arrives in the handoff folder (`handoff/web-viewer/android/`): today's zip
-  tests use generated fixtures and the old manifest-less sample.
-- Re-vendor contract rev 13 (sha256 `6bdc78bf...9b67f`, 45773 bytes) when the
-  file reaches `handoff/web-viewer/`, and check the reader, the zip rules and
-  the section 6 wording against its exact text (D36, D41).
+- Golden test with Android's real phone zip (with `manifest.json`, general
+  purpose flags 0x0808, the Xperia's 9-byte extra field) once it arrives in
+  the handoff folder (`handoff/web-viewer/android/`): today's zip tests use
+  generated fixtures and the old manifest-less sample (still the only zip
+  there at Phase 2b, 2026-11-23).
 - A shared demo-network definition from the handoff folder, when one
   appears: switching to it is `site.json` `demo.path` plus the file (D38).
 - The 2.4 GHz chart can draw several bells of near hues when their BSSIDs
   hash close (the shared rule, D26); labels and tooltips carry identity.
-- Safari / WebKit prints the networks table on portrait pages (no CSS named
-  pages); a narrower print table or a column split could make it fit there.

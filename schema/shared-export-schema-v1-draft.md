@@ -1,4 +1,4 @@
-# Glimta shared export schema - v1 DRAFT (2026-11-15, rev 11)
+# Glimta shared export schema - v1 DRAFT (2026-11-22, rev 13)
 
 Status: DRAFT for Android A1. Not frozen. Written by the Linux planning
 side from (a) a read-only discovery of the Linux code at commit f71679a
@@ -44,6 +44,7 @@ decision; the item names what it waits for.
 |---|---|---|
 | Single scan record (Section 3) | export + import | the only importable kind today |
 | Snapshot bundle (Section 7) | not implemented | Linux import planned for 0.2.0 |
+| Snapshot zip (Section 7a) | not implemented | the scan files inside are single scan records; a Linux 0.1.0 user can unzip and import them one by one (the manifest is rejected as "not a scan") |
 | Anonymised share (`.anon.json`) | export only | NOT importable; not part of this contract |
 
 Android exports its point measurement as a snapshot bundle. Until Linux
@@ -563,6 +564,9 @@ bundle:
 - A result delivered twice (same results, no fresh sample) is not written
   as a second scan; a scan with an empty `networks` list would lower every
   BSS's detection count.
+- A BSS missing from one scan is not evidence that it is gone; readers
+  report presence over the bundle (count of scans with a fresh sample),
+  not from a single scan.
 - min / max / mean only over fresh samples; one fresh sample = one value
   (never a fake range); no fresh sample = "seen, current signal could not
   be read".
@@ -597,17 +601,75 @@ Linux import: 0.2.0. Base: Linux M12 design (docs/m12-tasarim.md,
   (Android: `default` or a UUID; the example's slug is only an example).
   Display names are separate from ids. Import never merges by id; every
   import is its own source.
-- `scans`: complete single-scan records, in time order. The reader derives
-  scan count, timing and intervals from them; there is no `interval`
-  field (closes the "interval not applicable" item).
+- `scans`: complete single-scan records, REQUIRED, in the order the
+  producer received the results. `scanned_at` is expected to be
+  non-decreasing along that order; readers use the order as given and do
+  not re-sort (Section 6 compares each scan with the previous one). The
+  reader derives scan count, timing and intervals from them; there is no
+  `interval` field (closes the "interval not applicable" item).
 - `warmup_scans`: number of leading scans the producer considers warm-up.
   Android: 0. [OPEN] Linux keeps a warm-up scan (scan_00) and its
   detection logic uses it as reference; whether the bundle carries it
   (recommended: yes, with `warmup_scans: 1`) is decided when Linux
   implements the export.
 - Method counters, "interrupted" flag, aliases: not in the bundle.
-- [OPEN] The validator for the bundle (own gate; separate from the scan
+- Reading [FIXED, 2026-11-22]: `kind`, `bundle_version` (1) and `meta`
+  are checked first; if they fail, the bundle is rejected. Each scan is
+  then checked as a single scan record (Section 3); a scan that fails is
+  skipped and the reader shows how many were skipped. A bundle with no
+  valid scan left is rejected. An unknown `bundle_version` is rejected
+  ("made by a newer Glimta"), like an unknown `schema_version`.
+- [OPEN] Further validator details (own gate; separate from the scan
   schema version).
+
+## 7a. Snapshot zip [FIXED, 2026-11-22]
+
+The same snapshot as Section 7, with each scan in its own file. Android
+offers it so that Linux 0.1.0, which cannot read Section 7, can import the
+scans one by one (D1). Once Linux reads Section 7 (0.2.0) the zip may be
+dropped by the producer; readers keep reading it.
+
+- File: extension `.zip`; MIME `application/zip`. Some transports send
+  `application/octet-stream`, so a reader detects the zip by its content
+  (local file header signature `PK\x03\x04`), not by MIME.
+  Android name: `glimta-scans-YYYYMMDDTHHMMSSZ.zip` (measurement start,
+  UTC); the name is not part of the contract.
+- `manifest.json` in the root, REQUIRED. It is the Section 7 object with
+  `scans` replaced by `scan_files`: a list of entry names in the same
+  order as `scans` in Section 7 (order received; readers do not re-sort).
+  Everything else as Section 7: `kind` "snapshot", `bundle_version` 1,
+  `source_platform`, `meta`. There is no separate `kind` for the
+  manifest: a file with `scan_files` is a manifest, a file with `scans`
+  is a Section 7 bundle; having both, or neither, is invalid. A manifest
+  read on its own (outside its zip) is rejected, never shown as a
+  snapshot without scans. `scans` is not allowed in a zip manifest.
+- Scan entries: each a complete single scan record (Section 3,
+  `schema_version` 3). Names: printable ASCII, end in `.json`, no `/` or
+  `\`, not starting with `.`, at most 100 characters, unique ignoring
+  case; `manifest.json` is reserved. The pattern is free (Android:
+  `scan-NN-YYYYMMDDTHHMMSSZ.json`, NN from 01, time = that scan's
+  `scanned_at`); readers take names only from `scan_files`.
+- Container: entries in the root only; no directory entries, no nested
+  archives, no files other than `manifest.json` and the listed scans.
+  Compression method 8 (deflate) or 0 (stored) only. General-purpose flag
+  bit 3 (data descriptor) and bit 11 (UTF-8 name) are allowed; encryption
+  (bit 0) is not. Extra fields, entry dates and the archive comment carry
+  no meaning and are ignored. ZIP64 is not needed within the limits below;
+  a reader may reject it.
+- Limits (reader): at most 512 entries; at most 8 MiB uncompressed per
+  entry; at most 64 MiB uncompressed in total. Enforce them while
+  decompressing (stop at the limit), not only from the sizes in the
+  headers, which can be wrong. No ratio rule; real files compress 15-20x.
+  For scale: about 1.2 KB per BSS; Android 4 scans of about 20 BSS are
+  about 100 KB uncompressed, 5-7 KB zipped; about 250 KB per scan in a
+  crowded place (about 200 BSS).
+- Reading: reject the zip if `manifest.json` is missing or invalid, if an
+  entry is not listed in `scan_files`, if a listed entry is missing, or
+  if a container rule above is broken. Then each scan as in Section 7
+  "Reading": a scan that fails is skipped and counted; no valid scan
+  left -> reject.
+- Linux 0.1.0: has no zip import. A user who unzips and imports every
+  file gets the scans; `manifest.json` is rejected as "not a scan".
 
 ## 8. Platform notes
 
@@ -717,7 +779,8 @@ Files with real SSIDs/BSSIDs stay on the desk; reports are masked.
 1. Android A0: framework-0 fields (not applicable vs unreadable),
    timestamp behaviour, throttling, encrypted/associated sources,
    incomplete-IE counts, hidden-SSID element presence.
-2. Snapshot bundle details (Section 7).
+2. Snapshot bundle details (Section 7): further validator rules; Linux
+   `warmup_scans`.
 3. Linux reader: more than one `associated: true` (MLO) - check rule
    engine subject selection (0.2.0).
 4. Freeze, after the golden-table session.

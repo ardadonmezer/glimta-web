@@ -16,6 +16,6 @@ the live site, as noted; "open" means it still needs someone.
 | Dropbox Chooser open to real users | open - owner: Arda | add `web.glimta.app` to the Dropbox app's Chooser domains; check that the app is usable by people other than its developer; then open a file from a real account |
 | `legalPagesLive` flag | off (Privacy and Terms hidden) | set `"legalPagesLive": true` in `site.json` once glimta.app/privacy and /terms are published (D39) |
 | "Source" link | hidden | set `links.source` in `site.json` when the repository is public |
-| Contract rev 13 vendored | open | the file was not in the handoff folder; re-vendor and re-check (`docs/backlog.md`) |
+| Contract rev 13 vendored | done (Phase 2b) | sha256 matches the announced value; reader checked against the exact text (D43) |
 
 After launch: walk-test bundles, the Google Drive picker.
