@@ -67,21 +67,28 @@ for (const file of ["v3-linux.json", "v3-synthetic-showcase.json"]) {
     const breaks = await table.locator("td.col-ssid .net-name").evaluateAll((els) => els.filter((el) => el.textContent && !/\s/.test(el.textContent) && el.getClientRects().length > 1).map((el) => el.textContent));
     expect(breaks).toEqual([]);
     await page.locator(".table-card").screenshot({ path: resolve(ARTIFACTS, `print-table-${engine}-${file.replace(/\.json$/, "")}.png`) });
-
-    // Chromium: the forced form as a real PDF - portrait A4 pages, the last column and an address in the text.
-    test.skip(engine !== "chromium" || file !== "v3-linux.json", "page.pdf is Chromium only; one fixture is enough");
-    const path = testInfo.outputPath("portrait.pdf");
-    await page.pdf({ path, format: "A4", printBackground: true, preferCSSPageSize: true });
-    const info = poppler("pdfinfo", ["-f", "1", "-l", "99", path]);
-    test.skip(info === undefined, "poppler-utils is not installed; the PDF was not checked");
-    const sizes = [...info!.matchAll(/^Page\s+\d+ size:\s+([\d.]+) x ([\d.]+)/gm)].map((m) => [Number(m[1]), Number(m[2])]);
-    expect(sizes.length).toBeGreaterThan(0);
-    for (const [w, h] of sizes) expect(w!).toBeLessThan(h!);
-    const text = poppler("pdftotext", ["-layout", path, "-"]) ?? "";
-    expect(text).toContain("Features");
-    expect(text).toContain("00:00:01:aa:bb:01");
   });
 }
+
+test("without named pages the printed PDF is portrait A4 with the whole table (Chromium, the form forced)", async ({ page, browserName }, testInfo) => {
+  test.skip(browserName !== "chromium", "page.pdf is Chromium only");
+  await page.setViewportSize({ width: PORTRAIT_WIDTH, height: 900 });
+  await loadPage(page);
+  await portraitForm(page, testInfo.project.name);
+  await openFixture(page, "v3-linux.json");
+  await page.getByLabel(MASK_LABEL).uncheck();
+  await printMedia(page);
+  const path = testInfo.outputPath("portrait.pdf");
+  await page.pdf({ path, format: "A4", printBackground: true, preferCSSPageSize: true });
+  const info = poppler("pdfinfo", ["-f", "1", "-l", "99", path]);
+  test.skip(info === undefined, "poppler-utils is not installed; the PDF was not checked");
+  const sizes = [...info!.matchAll(/^Page\s+\d+ size:\s+([\d.]+) x ([\d.]+)/gm)].map((m) => [Number(m[1]), Number(m[2])]);
+  expect(sizes.length).toBeGreaterThan(0);
+  for (const [w, h] of sizes) expect(w!).toBeLessThan(h!);
+  const text = poppler("pdftotext", ["-layout", path, "-"]) ?? "";
+  expect(text).toContain("Features");
+  expect(text).toContain("00:00:01:aa:bb:01");
+});
 
 test("without named pages the snapshot statistics table fits A4 portrait too", async ({ page }, testInfo) => {
   const engine = testInfo.project.name;

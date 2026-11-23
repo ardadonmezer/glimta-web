@@ -851,4 +851,8 @@ on WebKit, sets the portrait content width (688 px) and checks that the
 table and every cell fit without overflow on the Linux and showcase
 fixtures; it saves `print-table-<engine>.png` into the CI artifacts. On
 Chromium a forced-class `page.pdf` is checked to be portrait A4 with the
-table's last column in its text.
+table's last column in its text. Test infrastructure: the first CI runs of
+this branch lost one WebKit `page.goto` each (the request for `/` never got a
+response); the local server now keeps idle keep-alive sockets for 120 s
+instead of Node's 5 s, so a browser never reuses a socket the server is
+closing.
