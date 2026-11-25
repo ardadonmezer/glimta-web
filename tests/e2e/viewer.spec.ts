@@ -94,7 +94,7 @@ test("Open another file returns to the open panel", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Choose a file" })).toBeFocused();
 });
 
-test("the footer links come from site.json; Privacy and Terms wait for legalPagesLive; Source stays hidden (L3)", async ({ page }) => {
+test("the footer links come from site.json; Privacy and Terms show with legalPagesLive; Source stays hidden (L3, D45)", async ({ page }) => {
   const site = JSON.parse((await import("node:fs")).readFileSync("site.json", "utf8"));
   await loadPage(page);
   const links = page.locator(".footer-meta a");
@@ -103,5 +103,5 @@ test("the footer links come from site.json; Privacy and Terms wait for legalPage
   expected.push(["support@glimta.app", "mailto:support@glimta.app"]);
   await expect(links).toHaveText(expected.map((e) => e[0]!));
   expect(await links.evaluateAll((els) => els.map((a) => a.getAttribute("href")))).toEqual(expected.map((e) => e[1]));
-  expect(site.legalPagesLive).toBe(false);
+  expect(site.legalPagesLive).toBe(true);
 });
