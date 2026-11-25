@@ -1,6 +1,6 @@
 # Launch checklist - web.glimta.app
 
-Status as of the end of Phase 2a. "Done" means checked by a test or against
+Status as of 2026-11-25 (after Phase 2b and the legal pages). "Done" means checked by a test or against
 the live site, as noted; "open" means it still needs someone.
 
 | item | status | how it is checked / who |
@@ -14,7 +14,7 @@ the live site, as noted; "open" means it still needs someone.
 | Snapshot bundles (section 7) | done | golden and browser tests |
 | Zip import (section 7a) | done | `tests/unit/zip.test.ts`, browser tests on all three engines; Android's real phone zip with a manifest still to be added to the golden tests when it arrives |
 | Dropbox Chooser open to real users | open - owner: Arda | add `web.glimta.app` to the Dropbox app's Chooser domains; check that the app is usable by people other than its developer; then open a file from a real account |
-| `legalPagesLive` flag | off (Privacy and Terms hidden) | set `"legalPagesLive": true` in `site.json` once glimta.app/privacy and /terms are published (D39) |
+| `legalPagesLive` flag | done (2026-11-25, D45) | glimta.app, /privacy, /terms and /web each returned HTTP 200 with an HTML page (`curl -L`); `"legalPagesLive": true` in `site.json`; the footer test expects Privacy and Terms, and the live check opened every footer link |
 | "Source" link | hidden | set `links.source` in `site.json` when the repository is public |
 | Contract rev 13 vendored | done (Phase 2b) | sha256 matches the announced value; reader checked against the exact text (D43) |
 

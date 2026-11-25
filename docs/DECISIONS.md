@@ -856,3 +856,14 @@ this branch lost one WebKit `page.goto` each (the request for `/` never got a
 response); the local server now keeps idle keep-alive sockets for 120 s
 instead of Node's 5 s, so a browser never reuses a socket the server is
 closing.
+
+## Legal pages
+
+**D45 Privacy and Terms in the footer (D39's flag flipped).** On 2026-11-25
+`https://glimta.app`, `/privacy`, `/terms` and `/web` each returned HTTP 200
+with an HTML page, with no redirect (`curl -L`), so `legalPagesLive` is
+true and the footer shows Glimta, About the viewer, Privacy, Terms and the
+support address. Every link target answered, so no link was hidden; a
+target that stops answering is hidden by emptying its value in `site.json`.
+There is no Refunds link: the viewer sells nothing. The footer test pins the
+flag to true and the five links in that order.
