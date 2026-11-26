@@ -3,16 +3,36 @@
  * provenance.test.ts) and the reading contract rev 13 gives it (D35).
  */
 import { describe, expect, it } from "vitest";
-import { readDocument } from "../../src/reader/read";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { readDocument, readDocumentBytes } from "../../src/reader/read";
 import { nullLabelReason, securityConsistency } from "../../src/reader/security";
 import { summarise } from "../../src/reader/snapshot";
-import { ScanReadError, type ReadError } from "../../src/reader/types";
+import { ScanReadError, type ReadError, type SnapshotBundle } from "../../src/reader/types";
 import { deriveVendors, resolveVendors } from "../../src/vendor/resolve";
-import { bundleFixture, fixture, scanFixture } from "./helpers";
+import { bundleFixture, fixture, ROOT, scanFixture } from "./helpers";
 
 const L = (name: string) => `handoff/linux/${name}`;
 const A = (name: string) => `handoff/android/${name}`;
 const IE_ONLY = ["mld_address", "mlo_link_id", "mfp", "group_cipher", "pairwise_ciphers", "akm_suites", "wps", "rm_neighbor_report", "bss_transition", "ft", "station_count", "channel_utilisation"];
+
+const zipBytes = (name: string) => new Uint8Array(readFileSync(resolve(ROOT, "fixtures", name)));
+
+async function openZip(name: string): Promise<SnapshotBundle> {
+  const doc = await readDocumentBytes(zipBytes(name));
+  if (doc.kind !== "snapshot") throw new Error(`${name} is not a snapshot`);
+  return doc.bundle;
+}
+
+async function zipRefusal(name: string): Promise<ReadError> {
+  try {
+    await readDocumentBytes(zipBytes(name));
+  } catch (err) {
+    if (err instanceof ScanReadError) return err.error;
+    throw err;
+  }
+  throw new Error(`${name} was not refused`);
+}
 
 function refusal(name: string): ReadError {
   try {
@@ -215,8 +235,58 @@ describe("android snapshot bundles", () => {
     expect(bundle.site).toEqual({ id: "0f3c2a10-0000-4000-8000-00000000abcd", name: "Kafé · 2:a våningen" });
   });
 
-  it("the zip of single scans is not read (zip import is not in Phase 2a): not JSON", () => {
-    // Read as text it is not JSON; read as bytes it is a zip without a manifest (tests/unit/zip.test.ts).
+  it("the pre-7a zip of single scans (no manifest) is rejected", async () => {
+    expect(await zipRefusal(A("glimta-scans-20261114T210005Z.zip"))).toMatchObject({ code: "zip", reason: "manifest_missing" });
+    // Read as text it is not JSON.
     expect(refusal(A("glimta-scans-20261114T210005Z.zip"))).toEqual({ code: "not_json" });
   });
+});
+
+describe("android phone zips, Glimta for Android 0.1.10 (7a, D46)", () => {
+  // The times in the scan_files names: scan-NN-<scanned_at>.json.
+  const TIMES = ["2026-11-14T21:00:09+00:00", "2026-11-14T21:00:20+00:00", "2026-11-14T21:00:40+00:00"];
+  const phones: Array<[string, number]> = [
+    ["glimta-scans-20261114T210005Z-pixel.zip", 3], // Pixel 8 Pro: flags 0x0808, no extra field
+    ["glimta-scans-20261114T210005Z-xperia.zip", 1], // Xperia 1 IV: flags 0x0808, 9-byte UT extra field
+  ];
+  for (const [name, count] of phones) {
+    describe(name, () => {
+      it("opens; the scans come in scan_files order, none skipped, no warm-up", async () => {
+        const bundle = await openZip(A(name));
+        expect(bundle.bundleVersion).toBe(1);
+        expect(bundle.sourcePlatform).toEqual({ code: "android", recognised: true });
+        expect(bundle.site).toEqual({ id: "default", name: "Home" });
+        expect(bundle.area).toEqual({ id: "a1b2c3d4-0000-4000-8000-000000000001", name: "Area 1" });
+        expect(bundle.warmupScans).toBe(0);
+        expect(bundle.scans.map((s) => [s.ok, s.warmup])).toEqual(Array.from({ length: count }, () => [true, false]));
+        expect(bundle.scans.map((s) => (s.ok ? s.record.scannedAt : null))).toEqual(TIMES.slice(0, count));
+        const summary = summarise(bundle);
+        expect(summary.counted).toBe(count);
+        expect(summary.invalid).toBe(0);
+        expect(summary.outOfOrder).toEqual([]);
+      });
+
+      it("carries the same scans as the snapshot bundle of the same measurement", async () => {
+        const zip = await openZip(A(name));
+        const json = bundleFixture(A("glimta-snapshot-20261114T210005Z.json"));
+        const view = (b: SnapshotBundle) => b.scans.map((s) => (s.ok ? [s.record.scannedAt, s.record.networks.map((n) => n.bssid)] : null));
+        expect(view(zip)).toEqual(view(json).slice(0, count));
+        expect([zip.startedAt, zip.endedAt]).toEqual([json.startedAt, json.endedAt]);
+      });
+
+      it("5.5: locally administered addresses with no global sibling give no vendor", async () => {
+        const bundle = await openZip(A(name));
+        let seen = 0;
+        for (const s of bundle.scans) {
+          if (!s.ok) continue;
+          for (const n of s.record.networks) expect(n.vendor).toEqual({ kind: "not_recorded" });
+          for (const view of resolveVendors(s.record).values()) {
+            expect(view).toEqual({ kind: "derived_none", reason: "local_no_sibling" });
+            seen += 1;
+          }
+        }
+        expect(seen).toBe([2, 1, 3].slice(0, count).reduce((a, b) => a + b, 0));
+      });
+    });
+  }
 });
