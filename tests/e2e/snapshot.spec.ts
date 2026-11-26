@@ -72,6 +72,19 @@ test("a section 7a zip opens by its signature whatever its name and type, and re
   expect(log.map((r) => r.url())).toEqual([]);
 });
 
+test("the phones' own section 7a zips open: Pixel 3 scans, Xperia 1, nothing skipped, nothing requested (D46)", async ({ page }) => {
+  await loadPage(page);
+  const log = requestLog(page);
+  for (const [phone, count] of [["pixel", 3], ["xperia", 1]] as const) {
+    await openFixture(page, `handoff/android/glimta-scans-20261114T210005Z-${phone}.zip`);
+    await expect(page.locator(".snapshot-details")).toContainText("Area 1");
+    await expect(page.locator(".scan-list li")).toHaveCount(count);
+    await expect(page.locator(".snapshot-details")).not.toContainText("Skipped");
+  }
+  await page.waitForTimeout(500);
+  expect(log.map((r) => r.url())).toEqual([]);
+});
+
 test("zip refusals and a skipped scan are said plainly (Z5)", async ({ page }) => {
   await loadPage(page);
   const zips = zipFixtures();

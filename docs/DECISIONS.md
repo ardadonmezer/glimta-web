@@ -867,3 +867,22 @@ support address. Every link target answered, so no link was hidden; a
 target that stops answering is hidden by emptying its value in `site.json`.
 There is no Refunds link: the viewer sells nothing. The footer test pins the
 flag to true and the five links in that order.
+
+## Android phone zips
+
+**D46 The phones' own section 7a zips are golden fixtures; the reader is not
+changed to fit them.** On 2026-11-26 the Android side handed over two zips
+written by Glimta for Android 0.1.10 (commit 0b99df5) on a Pixel 8 Pro
+(Android 17, 3 scans) and an Xperia 1 IV (Android 13, 1 scan), from the
+app's synthetic test fixture. Their sha256 matched the announcement and the
+README, the content is synthetic (`02:00:00:...` addresses, invented
+names), and the container is the announced one: deflate, flags 0x0808 on
+every entry, a 9-byte `UT` extra field (0x5455) on each Xperia entry and
+none on the Pixel's, `manifest.json` first with `scan_files` in entry order.
+Both are byte copies in `fixtures/handoff/android/`, pinned in
+`fixtures/handoff/PROVENANCE.md`, and `tests/unit/golden.test.ts` holds
+their reading: they open, the scans come in `scan_files` order and none is
+skipped, no warm-up (`warmup_scans: 0`), and every BSS gives no vendor under
+5.5 (locally administered, no global sibling). A browser test opens both.
+Had one been refused, the rule of 7a it broke would have gone back to the
+Android side. The manifest-less pre-7a zip stays as the must-reject sample.
