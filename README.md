@@ -1,10 +1,13 @@
 # Glimta Web
 
-A free, open-source, static, fully client-side viewer for
+Internal README. Glimta Web is the static, client-side viewer for
 [Glimta](https://glimta.app) WiFi scan files - the JSON exports Glimta writes
-on Linux, Windows and Android.
+on Linux, Windows and Android - served at https://web.glimta.app. It is free
+to use and proprietary: this repository is private and stays private
+(`docs/DECISIONS.md`, D47).
 
-**Your file is not sent to Glimta servers; it is read in your browser only.**
+**The user's file is not sent to Glimta servers; it is read in the browser only.**
+No backend, no storage, no accounts.
 
 ## What it does
 
@@ -58,7 +61,7 @@ check:provenance`). The sample files the Linux and Android apps handed over
 are in `fixtures/handoff/`, checked the same way, and every one is read by
 the golden tests.
 
-## Development
+## Build, test, deploy
 
 ```
 npm ci
@@ -70,22 +73,32 @@ npm run e2e        # browser tests (Playwright) against dist/, with the
 ```
 
 Locally the browser tests use the system Edge or Chrome
-(`PW_CHANNEL=msedge` is the default outside CI); CI installs Playwright's
-Chromium. The browser suite writes a sample PDF to `playwright-pdf/`, which
-CI uploads as the `sample-pdf` artifact.
+(`PW_CHANNEL=msedge` is the default outside CI) and Playwright's Firefox
+(`npx playwright install firefox` once); WebKit runs in CI only. CI installs
+Playwright's Chromium, Firefox and WebKit. The browser suite writes a sample
+PDF to `playwright-artifacts/`, which CI uploads as the `screenshots-and-pdf`
+artifact. `PW_BASE_URL=https://web.glimta.app npx playwright test <specs>`
+runs specs against the live site.
 
 Deployment is Cloudflare Workers static assets (no Worker script); every push
-to `main` that passes CI deploys `dist/`, and `scripts/check-deploy.mjs` then
-verifies the deployed commit and its security headers. The headers come from
-`public/_headers`. Host-dependent values live in `site.json` (footer links,
-the demo file) and in the CI variable `SITE_URL` (the post-deploy check's
-base URL; the deployment's own URL when unset).
+to `main` that passes CI deploys `dist/` to web.glimta.app, and
+`scripts/check-deploy.mjs` then verifies the deployed commit, the security
+headers and the licenses page. The headers come from `public/_headers`.
+Host-dependent values live in `site.json` (footer links, the demo file) and in
+the CI variable `SITE_URL` (the post-deploy check's base URL).
 
-## Contributing
+## Working here
 
-See `CONTRIBUTING.md`. Contributions are accepted under the DCO (sign off your
-commits with `git commit -s`); there is no CLA.
+`CLAUDE.md` holds the working rules. Decisions are recorded in
+`docs/DECISIONS.md` before they are acted on; ideas outside the current phase
+go to `docs/backlog.md`; `docs/LAUNCH.md` tracks what is left before and
+after launch. Fixtures are synthetic or fully anonymised; no real scans, no
+personal data, no secrets.
 
-## Licence
+## Third-party material
 
-Apache-2.0. See `LICENSE` and `NOTICE`.
+`NOTICE` lists the third-party material the viewer ships (the IEEE
+vendor-name tables, the DejaVu fonts, the Figtree-based wordmark, one Vite
+helper) with its licence texts. The same notices are served to users at
+`/licenses.html`, linked from the footer. Keep the two in step: a unit test
+compares them.

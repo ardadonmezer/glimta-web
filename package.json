@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "A static, client-side viewer for Glimta WiFi scan files.",
-  "license": "Apache-2.0",
+  "license": "UNLICENSED",
   "type": "module",
   "scripts": {
     "dev": "vite",

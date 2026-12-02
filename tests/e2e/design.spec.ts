@@ -150,7 +150,8 @@ test("the header, toolbar and footer are the compact pieces the brief names", as
   expect(await page.locator(".sponsor-image").evaluate((el) => el.getBoundingClientRect().height)).toBeLessThanOrEqual(24);
   await expect(page.locator(".sponsor")).toContainText("From the makers of Glimta");
   await expect(page.locator(".sponsor .sponsor-button")).toHaveText("Get Glimta");
-  await expect(page.locator(".footer-meta a", { hasText: "Source" })).toHaveCount(0); // site.json has no source link yet
+  await expect(page.locator(".footer-meta a", { hasText: "Source" })).toHaveCount(0); // the viewer is closed source: no repository link (D47)
+  await expect(page.locator(".footer-meta")).not.toContainText("Apache");
   await openFixture(page, "v3-linux.json");
   const toolbar = page.locator(".toolbar");
   await expect(toolbar.getByLabel("Sort by")).toBeVisible();

@@ -15,7 +15,8 @@ the live site, as noted; "open" means it still needs someone.
 | Zip import (section 7a) | done | `tests/unit/zip.test.ts`, browser tests on all three engines; Android's own phone zips (Pixel, Xperia) are golden tests (D46) |
 | Dropbox Chooser open to real users | open - owner: Arda | add `web.glimta.app` to the Dropbox app's Chooser domains; check that the app is usable by people other than its developer; then open a file from a real account |
 | `legalPagesLive` flag | done (2026-11-25, D45) | glimta.app, /privacy, /terms and /web each returned HTTP 200 with an HTML page (`curl -L`); `"legalPagesLive": true` in `site.json`; the footer test expects Privacy and Terms, and the live check opened every footer link |
-| "Source" link | hidden | set `links.source` in `site.json` when the repository is public |
+| "Source" link | removed (D47) | the viewer is closed source: no `links.source` key, no footer link; a unit test and the footer tests keep it out |
+| "Licenses" page | done with D47 | `public/licenses.html`, linked from the footer; `tests/e2e/licenses.spec.ts`, `tests/unit/licenses.test.ts`, post-deploy check |
 | Contract rev 13 vendored | done (Phase 2b) | sha256 matches the announced value; reader checked against the exact text (D43) |
 
 After launch: walk-test bundles, the Google Drive picker.

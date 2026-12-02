@@ -4,23 +4,24 @@ Guidance for Claude Code when working in this repository.
 
 ## What this is
 
-Glimta Web: a free, open-source (Apache-2.0), static, fully client-side viewer
-for Glimta WiFi scan files. No backend, no storage, no accounts. The scan
-file is read in the browser and never sent to a server.
+Glimta Web: a free, proprietary, static, fully client-side viewer for Glimta
+WiFi scan files. The repository is private and stays private (D47). No
+backend, no storage, no accounts. The scan file is read in the browser and
+never sent to a server.
 
 ## Working mode
 
 - Autonomous. Do the git work (branch, commit, push, pull request, merge to
   `main` once CI is green). Stop only at a gate named in the current phase
   brief, or when truly blocked.
-- Every commit is DCO signed-off (`git commit -s`). The only trailers a
-  commit message carries are `Co-Authored-By` and `Signed-off-by`: no
-  `Claude-Session:` line or any other session or tool reference. Check
-  `git log -1 --format=%B` after committing and amend if one was added.
+- The only trailer a commit message carries is `Co-Authored-By`: no
+  `Claude-Session:` line or any other session or tool reference, and no
+  sign-off (the DCO rule went with D47). Check `git log -1 --format=%B` after
+  committing and amend if one was added.
 - **English only** in everything written: code, comments, commits, docs.
-- Write as if the repository is public today: no employer or organisation
-  names, no place names, no personal data in code, fixtures, comments or
-  commit messages. Fixtures are synthetic or fully anonymised.
+- No personal data in code, fixtures, comments or commit messages: no real
+  scans, home networks, employer, organisation or place names. Fixtures are
+  synthetic or fully anonymised.
 - **Scope is locked per phase.** A new idea goes to `docs/backlog.md`, not
   into the phase.
 - **Never commit secrets.** The Dropbox app key is public by design; nothing
@@ -43,11 +44,13 @@ file is read in the browser and never sent to a server.
   `scripts/make-zip-fixtures.mjs`.
 - `tests/unit/` (Vitest) and `tests/e2e/` (Playwright).
 - `public/` - static files copied as-is, including `_headers` (CSP) and the
-  sponsor images. `sponsors.json` and `site.json` at the root are bundled
+  sponsor images, the 404 page and the third-party notices page
+  (`licenses.html`). `sponsors.json` and `site.json` at the root are bundled
   at build time.
 - `src/styles/` - `tokens.css` (screen, dark) and `print-tokens.css` carry
   every colour; a unit test checks the pairs they declare for WCAG AA.
-  `src/assets/fonts/` are the self-hosted DejaVu subsets (NOTICE).
+  `src/assets/fonts/` are the self-hosted DejaVu subsets. `NOTICE` and
+  `public/licenses.html` list the third-party material only (D47).
 - `playwright-artifacts/` (ignored) - screenshots and the sample PDF with
   its pages, written by the browser tests and uploaded by CI.
 

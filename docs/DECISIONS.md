@@ -886,3 +886,70 @@ skipped, no warm-up (`warmup_scans: 0`), and every BSS gives no vendor under
 5.5 (locally administered, no global sibling). A browser test opens both.
 Had one been refused, the rule of 7a it broke would have gone back to the
 Android side. The manifest-less pre-7a zip stays as the must-reject sample.
+
+## Closed source
+
+**D47 The viewer is closed source; the repository stays private for good.**
+On 2026-12-02 Arda decided that Glimta Web is proprietary software and that
+the `glimta-web` repository is never made public. The shipped bundle is
+public by nature (anyone can read the page's script), so what is protected
+is the source tree, not what the browser receives. This supersedes, in
+every place it appears:
+
+- the licence and contribution model set by the repository-foundation
+  commit `2474d6f` (2026-10-14): Apache-2.0 `LICENSE`, the Apache
+  paragraph of `NOTICE`, `CONTRIBUTING.md` and its Developer Certificate of
+  Origin sign-off rule (no numbered decision recorded these; they came
+  with that commit and were restated in `CLAUDE.md` and `README.md`);
+- the sentence of **D22** that `NOTICE` says the Glimta name and logo are
+  not covered by the Apache licence;
+- **D39**'s "Source" footer link (empty and hidden until the repository
+  became public) and its `links.source` key in `site.json`, together with
+  the backlog item for a `sourceUrl` and the "Source" row of
+  `docs/LAUNCH.md`;
+- the footer's "Apache-2.0" label (`app.licence`), and the `CLAUDE.md`
+  premise "free, open-source (Apache-2.0)" with its rule to write as if the
+  repository were public today.
+
+D1 stands: the viewer is free of charge for everyone. Free is not open
+source.
+
+What changes, as applied:
+
+1. `NOTICE` lists only third-party material: the IEEE vendor-name tables,
+   the DejaVu subsets (Bitstream Vera licence text), the Figtree-based
+   wordmark (SIL OFL 1.1 text) and the one Vite helper that is in the
+   bundle (MIT). It names the Dropbox Chooser as not shipped. The Apache
+   copyright and licence paragraphs and the Apache trademark sentence are
+   gone; a plain line says the Glimta name and logo are not licensed for
+   other use.
+2. `CONTRIBUTING.md` and the DCO rule are removed: an internal repository
+   with one developer. Commits no longer need `Signed-off-by`;
+   `Co-Authored-By` stays, and no session or tool reference goes into a
+   message.
+3. `public/licenses.html` (with `licenses.css`; same origin, no script, no
+   inline style, the `/*` rule of `_headers` covers it) shows the same
+   third-party notices to users. The footer links it as "Licenses",
+   opening in a new tab so an open file is not lost. `NOTICE` and the page
+   carry the same licence texts; a unit test compares them, and the
+   post-deploy check fetches the page and its headers.
+4. The footer has no "Source" link and `site.json` no `links.source`; a
+   unit test and the footer tests keep both out.
+5. `README.md` is an internal README; `CLAUDE.md` loses the public-repo
+   rule but keeps the rules on synthetic fixtures, no personal data and no
+   secrets. `package.json` says `UNLICENSED`.
+
+**Open: the copyright holder.** The footer and the replacement `LICENSE`
+(a short "All rights reserved" notice) were to use the wording of
+glimta.app. On 2026-12-02 that wording is not one wording: glimta.app's
+footer reads "© 2026 Glimta", while its /terms name the party as "Arda
+Dönmezer, trading as Glimta". The two
+differ, so by the brief this was not guessed: `LICENSE` stays as it was and
+the footer carries no copyright line until the wording is chosen.
+
+**Site statements this leaves wrong (not changed here, the site is not this
+repository).** glimta.app's home page says "Open source under the Apache
+License 2.0" and answers "Is Glimta open source?" with "Glimta for Linux
+and the web viewer are open source under the Apache License 2.0"; /terms
+says the same under "The software and the service" and "Ownership". Both
+now overstate the viewer's licence.

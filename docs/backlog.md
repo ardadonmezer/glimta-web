@@ -10,8 +10,6 @@ is a commitment; each item moves into a phase brief (and a decision in
   the real Chooser never frames - needs verification against the live
   script, not its test stub.
 - A 404 page.
-- A `sourceUrl` in `site.json` once the repository is public; the footer's
-  "Source" link is hidden while it is empty.
 - Page numbers in Firefox: it has no `@page` margin boxes, so its PDF
   carries the in-flow footer line without "page x of y".
 - The table header is sticky to its scroll box, not to the page, on windows
