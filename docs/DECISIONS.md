@@ -886,3 +886,39 @@ skipped, no warm-up (`warmup_scans: 0`), and every BSS gives no vendor under
 5.5 (locally administered, no global sibling). A browser test opens both.
 Had one been refused, the rule of 7a it broke would have gone back to the
 Android side. The manifest-less pre-7a zip stays as the must-reject sample.
+
+## Licence
+
+**D47 (withdrawn, never in force).** A closed-source proposal was drafted
+as D47 in pull request #12 on 2026-12-02: the viewer proprietary, the
+repository private for good, `LICENSE`, `CONTRIBUTING.md`, the DCO rule, the
+"Apache-2.0" footer label and `links.source` removed. On 2026-12-03 Arda
+withdrew it; #12 was closed without merging. The number stays with that
+draft and is not reused.
+
+**D48 The viewer stays Apache-2.0; the repository goes public; the
+third-party notices are kept.** Decided by Arda on 2026-12-03. Everything
+D47 would have superseded stands as it was: Apache-2.0 `LICENSE`,
+`CONTRIBUTING.md` with the DCO sign-off, D22's sentence that the Glimta name
+and logo are not covered by the licence, the "Apache-2.0" footer label, and
+D39's `links.source` (still empty, so the "Source" link stays hidden until
+the repository is public). glimta.app's statements that the viewer is open
+source under the Apache License 2.0 are correct again.
+
+Kept from the draft, because an open-source viewer needs it too:
+
+1. `NOTICE` keeps the Apache structure (name, copyright, licence paragraph)
+   and gains the full third-party entries: the IEEE vendor-name tables, the
+   DejaVu subsets with the Bitstream Vera licence text, the Figtree-based
+   wordmark with the SIL OFL 1.1 text (the font is not shipped, only the
+   letters as paths), the one Vite helper in the bundle (MIT), and the
+   Dropbox Chooser named as not shipped.
+2. `public/licenses.html` (with `licenses.css`; same origin, no script, no
+   inline style, covered by the `/*` rule of `_headers`) shows the same
+   notices to users and says the viewer is Apache-2.0. The footer links it
+   as "Licenses", in a new tab so an open file is not lost. A unit test
+   compares the licence texts of `NOTICE` and the page; the post-deploy
+   check fetches the page.
+
+Making the repository public is Arda's step (account settings are out of
+scope here); once it is, setting `links.source` is the change in this tree.

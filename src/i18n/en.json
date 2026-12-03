@@ -12,6 +12,7 @@
   "app.footer_about": "About the viewer",
   "app.footer_privacy": "Privacy",
   "app.footer_terms": "Terms",
+  "app.footer_licenses": "Licenses",
   "open.heading": "Open a scan file",
   "open.drop": "Drop a Glimta scan file or snapshot (.json or .zip) here, or choose one:",
   "open.local": "Choose a file",
