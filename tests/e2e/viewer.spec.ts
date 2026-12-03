@@ -100,7 +100,7 @@ test("the footer links come from site.json; Privacy and Terms show with legalPag
   const links = page.locator(".footer-meta a");
   const expected = [["Glimta", "https://glimta.app"], ["About the viewer", "https://glimta.app/web"]];
   if (site.legalPagesLive) expected.push(["Privacy", "https://glimta.app/privacy"], ["Terms", "https://glimta.app/terms"]);
-  expected.push(["Licenses", "/licenses.html"], ["support@glimta.app", "mailto:support@glimta.app"]);
+  expected.push(["Licenses", "/licenses"], ["support@glimta.app", "mailto:support@glimta.app"]);
   await expect(links).toHaveText(expected.map((e) => e[0]!));
   expect(await links.evaluateAll((els) => els.map((a) => a.getAttribute("href")))).toEqual(expected.map((e) => e[1]));
   expect(site.legalPagesLive).toBe(true);

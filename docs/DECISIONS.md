@@ -922,3 +922,9 @@ Kept from the draft, because an open-source viewer needs it too:
 
 Making the repository public is Arda's step (account settings are out of
 scope here); once it is, setting `links.source` is the change in this tree.
+
+Implementation note (2026-12-03, after the first deploy): Cloudflare's
+default HTML handling answers `/licenses.html` with a 307 to `/licenses`, so
+the footer links `/licenses` and the tests and the post-deploy check use
+that path; `scripts/serve-dist.mjs` does the same redirect and clean-path
+lookup, and a browser test checks the redirect.

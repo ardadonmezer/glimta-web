@@ -35,7 +35,14 @@ const server = createServer(async (req, res) => {
     res.writeHead(400).end();
     return;
   }
+  // As Workers static assets with html_handling "auto-trailing-slash" (the
+  // default): /name.html redirects to /name, and /name serves name.html.
+  if (path.endsWith(".html") && !path.endsWith("/index.html")) {
+    res.writeHead(307, { location: path.slice(0, -".html".length) + url.search }).end();
+    return;
+  }
   if (path.endsWith("/")) path += "index.html";
+  else if (!extname(path)) path += ".html";
   const file = normalize(join(ROOT, path));
   if (file !== ROOT && !file.startsWith(ROOT + sep)) {
     res.writeHead(403).end();

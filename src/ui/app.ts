@@ -65,8 +65,9 @@ let root: HTMLElement;
 let statusEl: HTMLElement;
 let resultsEl: HTMLElement | undefined;
 let lastWidth = 0;
-/** The third-party notices page, served by this origin (public/licenses.html, D48). */
-const LICENSES_PATH = "/licenses.html";
+/** The third-party notices page, served by this origin (public/licenses.html, D48). Cloudflare serves it at
+ * /licenses and redirects /licenses.html there, so the link uses the clean path. */
+const LICENSES_PATH = "/licenses";
 
 let footerRule: number | undefined;
 let masker: Masker = unmasked;

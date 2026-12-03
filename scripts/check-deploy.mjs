@@ -65,10 +65,10 @@ const page = await check("/");
 }
 // The third-party notices page: 200, the same headers, and its content (D48).
 {
-  const res = await check("/licenses.html");
+  const res = await check("/licenses");
   const text = await res.text();
   for (const needle of ["Licenses", "DejaVu", "Figtree", "IEEE", "Vite"]) {
-    if (!text.includes(needle)) failures.push(`/licenses.html: does not mention ${needle}`);
+    if (!text.includes(needle)) failures.push(`/licenses: does not mention ${needle}`);
   }
 }
 const html = await page.text();
