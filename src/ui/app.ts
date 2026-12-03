@@ -65,6 +65,9 @@ let root: HTMLElement;
 let statusEl: HTMLElement;
 let resultsEl: HTMLElement | undefined;
 let lastWidth = 0;
+/** The third-party notices page, served by this origin (public/licenses.html, D48). */
+const LICENSES_PATH = "/licenses.html";
+
 let footerRule: number | undefined;
 let masker: Masker = unmasked;
 let summary: SnapshotSummary | undefined;
@@ -156,7 +159,7 @@ function render(): void {
   if (state.error) main.append(errorBox(state.error));
 
   // Footer links from site.json; an empty value hides its link, Privacy and
-  // Terms wait for legalPagesLive (D39).
+  // Terms wait for legalPagesLive (D39). Licenses is the viewer's own page (D48).
   const link = (url: string, key: string): HTMLElement | null => (url ? h("a", { href: url, rel: "noopener noreferrer", target: "_blank" }, t(key)) : null);
   const links = site.links;
   const mailto = links.support ? `mailto:${links.support}` : "";
@@ -168,6 +171,7 @@ function render(): void {
     link(links.about, "app.footer_about"),
     site.legalPagesLive ? link(links.privacy, "app.footer_privacy") : null,
     site.legalPagesLive ? link(links.terms, "app.footer_terms") : null,
+    link(LICENSES_PATH, "app.footer_licenses"),
     mailto ? h("a", { href: mailto }, links.support) : null,
     links.source ? h("a", { href: links.source, rel: "noopener noreferrer", target: "_blank" }, icon("link"), " ", t("app.source")) : null,
     h("span", {}, t("app.licence")),

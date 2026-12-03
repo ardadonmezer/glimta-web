@@ -63,6 +63,14 @@ const page = await check("/");
     if (actual !== expected) failures.push(`${path} ${name}: ${actual ?? "(missing)"} - expected: ${expected}`);
   }
 }
+// The third-party notices page: 200, the same headers, and its content (D48).
+{
+  const res = await check("/licenses.html");
+  const text = await res.text();
+  for (const needle of ["Licenses", "DejaVu", "Figtree", "IEEE", "Vite"]) {
+    if (!text.includes(needle)) failures.push(`/licenses.html: does not mention ${needle}`);
+  }
+}
 const html = await page.text();
 if (/<script(?![^>]*\bsrc=)/i.test(html)) failures.push("index.html contains an inline script");
 const asset = html.match(/\/assets\/[^"']+\.js/)?.[0];

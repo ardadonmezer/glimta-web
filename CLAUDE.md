@@ -43,7 +43,8 @@ file is read in the browser and never sent to a server.
   `scripts/make-zip-fixtures.mjs`.
 - `tests/unit/` (Vitest) and `tests/e2e/` (Playwright).
 - `public/` - static files copied as-is, including `_headers` (CSP) and the
-  sponsor images. `sponsors.json` and `site.json` at the root are bundled
+  sponsor images, and the third-party notices page (`licenses.html`, the
+  same texts as `NOTICE`). `sponsors.json` and `site.json` at the root are bundled
   at build time.
 - `src/styles/` - `tokens.css` (screen, dark) and `print-tokens.css` carry
   every colour; a unit test checks the pairs they declare for WCAG AA.
