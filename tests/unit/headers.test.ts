@@ -26,12 +26,19 @@ describe("_headers", () => {
     expect(csp["worker-src"]).toEqual(["'none'"]);
   });
 
-  it("allows no third-party origin except the ones Dropbox needs", () => {
+  it("allows no third-party origin except the ones Dropbox (D6) and Google Drive (D51) need", () => {
     const origins = new Set<string>();
     for (const values of Object.values(csp)) for (const v of values) if (v.startsWith("http")) origins.add(v);
-    expect([...origins].sort()).toEqual(["https://*.dropboxusercontent.com", "https://www.dropbox.com"]);
-    expect(csp["script-src"]).toEqual(["'self'", "https://www.dropbox.com"]);
-    expect(csp["connect-src"]).toEqual(["'self'", "https://*.dropboxusercontent.com"]);
-    expect(csp["frame-src"]).toEqual(["https://www.dropbox.com"]);
+    expect([...origins].sort()).toEqual([
+      "https://*.dropboxusercontent.com",
+      "https://accounts.google.com/gsi/client",
+      "https://apis.google.com",
+      "https://docs.google.com",
+      "https://www.dropbox.com",
+      "https://www.googleapis.com",
+    ]);
+    expect(csp["script-src"]).toEqual(["'self'", "https://www.dropbox.com", "https://apis.google.com", "https://accounts.google.com/gsi/client"]);
+    expect(csp["connect-src"]).toEqual(["'self'", "https://*.dropboxusercontent.com", "https://www.googleapis.com"]);
+    expect(csp["frame-src"]).toEqual(["https://www.dropbox.com", "https://docs.google.com"]);
   });
 });

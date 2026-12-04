@@ -211,3 +211,8 @@ Not shipped with the viewer
 The Dropbox Chooser script is loaded from dropbox.com only when a user
 clicks "Open from Dropbox"; it is not part of this product and is subject to
 Dropbox's own terms.
+
+The Google Picker and Google Identity Services scripts are loaded from
+apis.google.com and accounts.google.com only when a user clicks "Open from
+Google Drive"; they are not part of this product and are subject to Google's
+own terms.

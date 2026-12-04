@@ -1,6 +1,6 @@
 /**
  * A place a scan file can come from. Each source is one small module; adding
- * a provider (Google Drive is planned) means one more object in `sources`
+ * a provider (Google Drive, D50) means one more object in `sources`
  * and no change to the page.
  */
 export interface OpenedFile {
