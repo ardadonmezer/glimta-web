@@ -1053,3 +1053,23 @@ stay as they are.
    then open the sign-in window. The blocked-pop-up message stays as a
    fallback; it now names "Continue with Google". A reload ("Open another
    file") starts again from the first step.
+
+**D53 Open from Google Drive is on; zip types widened; the post-deploy
+check retries.** Arda's retest on 2026-12-04 passed: after sign-in the
+Picker opened and an Android snapshot JSON from Drive rendered in Chrome
+(desktop) and Safari (iPhone). A zip from Drive is not yet tested. The
+privacy notice on glimta.app covers the viewer's Google Drive use.
+
+1. `googleDrive` is `"on"`: the button shows for everyone. `?gdrive` stays
+   harmless (it still shows the button and changes nothing else). The
+   scripts stay click-gated (D50) and the sign-in stays on the second click
+   (D52); the browser tests still prove no Google request before the click.
+2. The Picker also lists `application/x-zip-compressed` and
+   `application/x-zip`: Drive keeps the MIME type the uploader sent, and
+   some uploaders send these for a zip. The list is a filter for what the
+   Picker shows; a file is still told by its signature.
+3. `scripts/check-deploy.mjs` runs its header and page checks up to five
+   times, waiting 10, 20, 30 and 40 s between tries (about two minutes),
+   and fails only if the last try fails. Twice a deploy was marked failed
+   while Cloudflare still served the previous headers for a short time
+   after the new commit was already live.

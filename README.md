@@ -8,7 +8,8 @@ on Linux, Windows and Android.
 
 ## What it does
 
-Open a Glimta file (drag-and-drop, file picker, the Dropbox Chooser, or "Try
+Open a Glimta file (drag-and-drop, file picker, the Dropbox Chooser, Google
+Drive, or "Try
 a demo") and the page shows it as the shared export contract
 (`schema/shared-export-schema-v1-draft.md`) defines it:
 
@@ -45,8 +46,8 @@ Nothing leaves the page. There is no backend, no storage, no account.
 - A strict Content-Security-Policy is sent with every response. The only
   third-party origins allowed are the ones the Dropbox Chooser and the
   Google Drive Picker need, and each provider's scripts are loaded only when
-  you click its button. "Open from Google Drive" is hidden (shown with
-  `?gdrive`) until it has been tested with real accounts (D50, D51).
+  you click its button; Google sign-in opens on a second click, "Continue
+  with Google" (D50-D53).
 - `Referrer-Policy: strict-origin`: requests send only `https://web.glimta.app/`,
   never a path or query; the Google Picker's referrer-restricted key needs
   the origin (D52).

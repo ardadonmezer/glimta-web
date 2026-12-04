@@ -17,8 +17,9 @@ the live site, as noted; "open" means it still needs someone.
 | `legalPagesLive` flag | done (2026-11-25, D45) | glimta.app, /privacy, /terms and /web each returned HTTP 200 with an HTML page (`curl -L`); `"legalPagesLive": true` in `site.json`; the footer test expects Privacy and Terms, and the live check opened every footer link |
 | "Source" link | done (2026-12-04, D49) | the repository is public; `links.source` is `https://github.com/ardadonmezer/glimta-web`; the footer tests expect the link, and the live check opened it |
 | "Licenses" page | done (D48) | `public/licenses.html`, linked from the footer; `tests/e2e/licenses.spec.ts`, `tests/unit/licenses.test.ts`, post-deploy check |
+| Open from Google Drive | on (2026-12-04, D53) | Picker + Identity Services, click-gated (D50, D51), sign-in on a second click (D52); Arda's manual test: a snapshot JSON opened in Chrome (desktop) and Safari (iPhone); a zip from Drive not yet tested |
 | Contract rev 13 vendored | done (Phase 2b) | sha256 matches the announced value; reader checked against the exact text (D43) |
 
-After launch: walk-test bundles. Open from Google Drive (Phase 3, D50, D51) is built and hidden behind `?gdrive`; `googleDrive` goes `"on"` only after Arda's manual test with real accounts.
+After launch: walk-test bundles.
 
 Context, reported by Arda on 2026-12-02: Glimta for Android is in Google Play closed testing.

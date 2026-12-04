@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import site from "../../site.json";
 import { ScanReadError } from "../../src/reader/types";
 import { DownloadError, downloadLimited } from "../../src/sources/download";
-import { DRIVE_FILES_URL, driveDownload, driveEnabled } from "../../src/sources/gdrive";
+import { DRIVE_FILES_URL, PICKER_MIME_TYPES, driveDownload, driveEnabled } from "../../src/sources/gdrive";
 
 /** A body delivered in chunks, recording whether the reader cancelled it. */
 function chunked(sizes: number[]): { body: ReadableStream<Uint8Array>; pulled: () => number; cancelled: () => boolean } {
@@ -24,12 +24,16 @@ function chunked(sizes: number[]): { body: ReadableStream<Uint8Array>; pulled: (
 const fetcherFor = (response: Response) => vi.fn<typeof fetch>(async () => response);
 
 describe("Google Drive source (D50)", () => {
-  it("ships hidden: the button needs ?gdrive", () => {
-    expect(site.googleDrive).toBe("hidden");
-    expect(driveEnabled("")).toBe(false);
-    expect(driveEnabled("?demo")).toBe(false);
+  it("is on for everyone, and ?gdrive is harmless (D53)", () => {
+    expect(site.googleDrive).toBe("on");
+    expect(driveEnabled("")).toBe(true);
+    expect(driveEnabled("?demo")).toBe(true);
     expect(driveEnabled("?gdrive")).toBe(true);
     expect(driveEnabled("?x=1&gdrive")).toBe(true);
+  });
+
+  it("lists JSON and every zip type an uploader may have given, and nothing else (D53)", () => {
+    expect(PICKER_MIME_TYPES.split(",")).toEqual(["application/json", "application/zip", "application/x-zip-compressed", "application/x-zip", "application/octet-stream"]);
   });
 
   it("asks for drive.file only, with the public identifiers of the Web client", () => {

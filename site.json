@@ -1,5 +1,5 @@
 {
-  "_comment": "Host-dependent values and links (docs/DECISIONS.md, D31, D34, D38, D39). An empty URL hides its link. Privacy and Terms show only when legalPagesLive is true (true since 2026-11-25: glimta.app/privacy and /terms are published, D45). links.source is the public repository (D49). googleDrive is \"hidden\" (the button shows only with ?gdrive) or \"on\"; google holds the Picker's public identifiers - client ID, API key, app ID (the Cloud project number) and the one scope (D50). demo.path is a same-origin file under public/; switching the demo is this value plus the new file.",
+  "_comment": "Host-dependent values and links (docs/DECISIONS.md, D31, D34, D38, D39). An empty URL hides its link. Privacy and Terms show only when legalPagesLive is true (true since 2026-11-25: glimta.app/privacy and /terms are published, D45). links.source is the public repository (D49). googleDrive is \"on\" since D53 (\"hidden\" would show the button only with ?gdrive); google holds the Picker's public identifiers - client ID, API key, app ID (the Cloud project number) and the one scope (D50). demo.path is a same-origin file under public/; switching the demo is this value plus the new file.",
   "siteUrl": "https://web.glimta.app",
   "links": {
     "glimta": "https://glimta.app",
@@ -10,7 +10,7 @@
     "source": "https://github.com/ardadonmezer/glimta-web"
   },
   "legalPagesLive": true,
-  "googleDrive": "hidden",
+  "googleDrive": "on",
   "google": {
     "clientId": "444129201678-g490gbr08nmer7cfqopa2ne4fdsdbeoe.apps.googleusercontent.com",
     "apiKey": "AIzaSyAvQ3NxeZdbzdxlG101ryAEhs-8gWFknFM",
