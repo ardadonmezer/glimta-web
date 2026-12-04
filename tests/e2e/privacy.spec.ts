@@ -85,6 +85,7 @@ test("the viewer stores nothing: after load, a file, a zip, the demo, the PDF, t
   await stubGoogleForStorage(page);
   await page.goto("/?gdrive", { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Open from Google Drive" }).click();
+  await page.getByRole("button", { name: "Continue with Google" }).click();
   await expect(page.getByRole("table")).toContainText("From-Drive");
   expect(await storage(page), "after Open from Google Drive").toEqual(EMPTY);
   expect(await writes(), "writes after the Google Drive flow").toEqual([]);

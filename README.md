@@ -47,7 +47,9 @@ Nothing leaves the page. There is no backend, no storage, no account.
   Google Drive Picker need, and each provider's scripts are loaded only when
   you click its button. "Open from Google Drive" is hidden (shown with
   `?gdrive`) until it has been tested with real accounts (D50, D51).
-- `Referrer-Policy: no-referrer`.
+- `Referrer-Policy: strict-origin`: requests send only `https://web.glimta.app/`,
+  never a path or query; the Google Picker's referrer-restricted key needs
+  the origin (D52).
 
 See `docs/DECISIONS.md` for every decision behind this.
 

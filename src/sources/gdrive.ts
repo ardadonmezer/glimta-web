@@ -197,17 +197,36 @@ export function driveDownload(fileId: string, accessToken: string, fetcher: type
   return downloadLimited(`${DRIVE_FILES_URL}${encodeURIComponent(fileId)}?alt=media`, { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store", credentials: "omit" }, undefined, fetcher);
 }
 
+/** True once both libraries have loaded in this page: the next click signs in (D52). */
+let ready = false;
+
+function loadedGoogle(): GoogleNamespace | undefined {
+  const google = window.google;
+  return ready && google?.accounts?.oauth2 && google.picker ? google : undefined;
+}
+
 export const driveSource: FileSource = {
   id: "gdrive",
   labelKey: "open.gdrive",
   noteKey: "open.gdrive_note",
   hintKey: "open.gdrive_hint",
+  currentLabelKey: () => (loadedGoogle() ? "open.gdrive_continue" : "open.gdrive"),
   async open() {
-    // Both libraries are requested together, on this click and not before.
-    const gis = loadScript("gis", GIS_URL);
-    await Promise.all([gis, loadPicker()]);
-    const google = window.google;
-    if (!google?.accounts?.oauth2 || !google.picker) throw new DriveError("script");
+    const google = loadedGoogle();
+    if (!google) {
+      // First click: both libraries are requested together, on this click and
+      // not before. Signing in waits for the next click, because a browser may
+      // no longer count a pop-up opened after a script load as the user's (D52).
+      await Promise.all([loadScript("gis", GIS_URL), loadPicker()]);
+      ready = true;
+      if (!loadedGoogle()) {
+        ready = false;
+        throw new DriveError("script");
+      }
+      return "ready";
+    }
+    // Second click: nothing is awaited before this point, so the sign-in
+    // window opens inside the click.
     const accessToken = await requestToken(google);
     const doc = await pick(google, accessToken);
     if (!doc) return null;

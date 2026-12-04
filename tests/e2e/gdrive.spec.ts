@@ -66,6 +66,8 @@ async function stubGoogle(page: Page, scenario: Scenario, seen: { picker?: Recor
         window.google.accounts = { oauth2: {
           initTokenClient(c) { return { requestAccessToken() {
             const scenario = ${JSON.stringify(scenario)};
+            // Was this called inside the user's click? (undefined where the engine has no userActivation.)
+            (window.__tokenRequests = window.__tokenRequests || []).push(navigator.userActivation ? navigator.userActivation.isActive : null);
             window.__tokenConfig = { client_id: c.client_id, scope: c.scope };
             if (scenario === "popup-blocked") c.error_callback({ type: "popup_failed_to_open" });
             else if (scenario === "consent-closed") c.error_callback({ type: "popup_closed" });
@@ -77,6 +79,13 @@ async function stubGoogle(page: Page, scenario: Scenario, seen: { picker?: Recor
     });
   });
   return fetched;
+}
+
+/** The two clicks (D52): the first loads Google's scripts, the second signs in inside the click. */
+async function openDrive(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Open from Google Drive" }).click();
+  await expect(page.locator("#status")).toHaveText('Google is ready. Click "Continue with Google" to sign in and choose a file.');
+  await page.getByRole("button", { name: "Continue with Google" }).click();
 }
 
 const SCAN = JSON.stringify({ schema_version: 3, scanned_at: "2026-10-06T00:00:00+00:00", source_platform: "android", networks: [{ bssid: "00:00:0c:00:00:01", ssid: "From-Drive" }] });
@@ -121,7 +130,7 @@ test("the click loads the two Google scripts, asks for drive.file, opens the Pic
   page.on("console", (m) => consoleText.push(m.text()));
   await page.goto("/?gdrive", { waitUntil: "networkidle" });
   const log = requestLog(page);
-  await page.getByRole("button", { name: "Open from Google Drive" }).click();
+  await openDrive(page);
   await expect(page.getByRole("table")).toContainText("From-Drive");
   await expect(page.locator(".details")).toContainText("drive-scan.json");
 
@@ -157,13 +166,13 @@ test("a picked zip is told by its signature and opens as a snapshot", async ({ p
     route.fulfill({ status: 200, contentType: "application/octet-stream", body: Buffer.from(zipFixtures()["valid-deflate.zip"]!), headers: { "access-control-allow-origin": "*" } }),
   );
   await page.goto("/?gdrive", { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: "Open from Google Drive" }).click();
+  await openDrive(page);
   await expect(page.locator(".snapshot-details")).toBeVisible();
 });
 
 for (const [scenario, message] of [
   ["cancel-picker", "Cancelled."],
-  ["popup-blocked", 'The Google sign-in window was blocked. Click "Open from Google Drive" again, or allow pop-ups for this site.'],
+  ["popup-blocked", 'The Google sign-in window was blocked. Click "Continue with Google" again, or allow pop-ups for this site.'],
   ["consent-closed", "Google sign-in was cancelled, or access to Drive was not given."],
   ["consent-denied", "Google sign-in was cancelled, or access to Drive was not given."],
 ] as const) {
@@ -177,9 +186,9 @@ for (const [scenario, message] of [
       return route.abort();
     });
     await page.goto("/?gdrive", { waitUntil: "networkidle" });
-    await page.getByRole("button", { name: "Open from Google Drive" }).click();
+    await openDrive(page);
     await expect(page.locator("#status")).toHaveText(message);
-    await expect(page.getByRole("button", { name: "Open from Google Drive" })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Continue with Google" })).toBeEnabled();
     expect(downloads).toEqual([]);
     expect(errors).toEqual([]);
   });
@@ -198,7 +207,7 @@ test("the Google scripts not loading, a failed download and a file over the limi
   await stubGoogle(page, "pick");
   await page.route("https://www.googleapis.com/**", (route) => route.fulfill({ status: 404, body: "", headers: { "access-control-allow-origin": "*" } }));
   await page.goto("/?gdrive", { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: "Open from Google Drive" }).click();
+  await openDrive(page);
   await expect(page.locator("#status")).toHaveText("The file could not be downloaded from Google Drive (HTTP 404).");
   await page.unrouteAll();
 
@@ -207,7 +216,7 @@ test("the Google scripts not loading, a failed download and a file over the limi
     route.fulfill({ status: 200, contentType: "application/json", body: Buffer.alloc(26 * 1024 * 1024, 0x20), headers: { "access-control-allow-origin": "*" } }),
   );
   await page.goto("/?gdrive", { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: "Open from Google Drive" }).click();
+  await openDrive(page);
   await expect(page.locator(".error")).toContainText("25 MB");
   expect(errors).toEqual([]);
 });
@@ -216,9 +225,28 @@ test("after a Google Drive file, Open another file reloads the page so no Google
   await stubGoogle(page, "pick");
   await page.route("https://www.googleapis.com/**", (route) => route.fulfill({ status: 200, contentType: "application/json", body: SCAN, headers: { "access-control-allow-origin": "*" } }));
   await page.goto("/?gdrive", { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: "Open from Google Drive" }).click();
+  await openDrive(page);
   await expect(page.getByRole("table")).toContainText("From-Drive");
   await Promise.all([page.waitForEvent("load"), page.getByRole("button", { name: "Open another file" }).click()]);
   expect(await page.evaluate(() => "gapi" in window || "google" in window)).toBe(false);
   await expect(page.getByRole("button", { name: "Open from Google Drive" })).toBeVisible();
+});
+
+test("the first click only loads Google's scripts and turns the button into Continue with Google; the second asks for the token inside the click (D52)", async ({ page }) => {
+  const fetched = await stubGoogle(page, "cancel-picker");
+  await page.goto("/?gdrive", { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Open from Google Drive" }).click();
+  const next = page.getByRole("button", { name: "Continue with Google" });
+  await expect(next).toBeVisible();
+  await expect(next).toBeFocused();
+  await expect(page.getByRole("button", { name: "Open from Google Drive" })).toHaveCount(0);
+  expect(fetched.sort()).toEqual([GIS, GAPI].sort());
+  expect(await page.evaluate(() => (window as unknown as { __tokenRequests?: unknown[] }).__tokenRequests)).toBeUndefined();
+  await next.click();
+  await expect(page.locator("#status")).toHaveText("Cancelled.");
+  const requests = await page.evaluate(() => (window as unknown as { __tokenRequests: (boolean | null)[] }).__tokenRequests);
+  expect(requests).toHaveLength(1);
+  // Where the engine reports it, the request ran while the click's activation was live.
+  expect(requests[0]).not.toBe(false);
+  expect(fetched).toHaveLength(2);
 });
