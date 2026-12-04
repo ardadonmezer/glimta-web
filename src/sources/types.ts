@@ -21,6 +21,12 @@ export interface FileSource {
   noteKey?: string;
   /** Locale key of a one-line hint under the note, if any. */
   hintKey?: string;
-  /** Resolve the chosen file, or null when the user cancelled. Called from a click handler. */
-  open(): Promise<OpenedFile | null>;
+  /** Locale key of the label now, when it changes after a first click (Google Drive, D52). */
+  currentLabelKey?(): string;
+  /**
+   * Resolve the chosen file, null when the user cancelled, or "ready" when
+   * this click only prepared the source and the next click opens it (D52).
+   * Called from a click handler.
+   */
+  open(): Promise<OpenedFile | null | "ready">;
 }

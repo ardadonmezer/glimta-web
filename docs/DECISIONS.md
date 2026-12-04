@@ -14,7 +14,8 @@ accounts, no Hedy/AI in v1. Free for everyone.
 "Your file is not sent to Glimta servers; it is read in your browser only."
 Strict CSP; the only third-party origins allowed are those Dropbox needs,
 and only after the user clicks "Open from Dropbox". No analytics beacon,
-no ads network, no other third-party script. Referrer-Policy: no-referrer.
+no ads network, no other third-party script. Referrer-Policy: no-referrer
+(since D52: `strict-origin`).
 
 **D3 Hosting:** Cloudflare Workers static assets only (no Worker script). Security
 headers via a `_headers` file. If `_headers` does not work with Workers static
@@ -1027,3 +1028,28 @@ and the API key is restricted by referrer (`web.glimta.app/*`,
 `docs.google.com`; whether Google also wants the embedding page's
 referrer could not be checked without a real sign-in. If the Picker reports
 an invalid developer key, the referrer policy is the first suspect.
+
+**D52 Referrer-Policy is `strict-origin` (supersedes "no-referrer" in D2);
+the Google sign-in takes a second click.** Arda's manual test on 2026-12-04
+(Safari, iPhone) ended in the Picker's "The API developer key is invalid",
+the failure D51 left open. The API key is restricted to the referrers
+`web.glimta.app/*` and `docs.google.com/*`; with `no-referrer` the requests
+the page makes to Google (`api.js`, the Picker modules, the Picker frame)
+carry no `Referer`, so the key cannot match. The key and its restrictions
+stay as they are.
+
+1. `Referrer-Policy: strict-origin` on every response (the viewer, the 404
+   page, `/licenses`). Every request the page makes over HTTPS sends only
+   the origin, `https://web.glimta.app/`: never a path or a query (so never
+   `?gdrive` or `?demo`), and nothing at all to plain HTTP. Footer and
+   sponsor links keep `rel="noreferrer"`, so following one sends nothing.
+   The header test and the post-deploy check expect the new value on all
+   three paths.
+2. The first click on "Open from Google Drive" only loads the two Google
+   scripts (still click-gated) and turns the button into "Continue with
+   Google". The second click calls `requestAccessToken` synchronously,
+   inside that click, on every engine: browsers that drop the user gesture
+   across a script load (Safari blocked the first pop-up in the test)
+   then open the sign-in window. The blocked-pop-up message stays as a
+   fallback; it now names "Continue with Google". A reload ("Open another
+   file") starts again from the first step.

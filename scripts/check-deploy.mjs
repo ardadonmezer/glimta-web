@@ -40,9 +40,15 @@ const rules = parseHeaders(await readFile(new URL("../public/_headers", import.m
 const expectedFor = (path) => Object.fromEntries(Object.entries(headersFor(rules, path)).map(([k, v]) => [k.toLowerCase(), v]));
 
 const failures = [];
+/** Only the origin may leave as a referrer: the Picker's key needs it, a path or query must not go (D52). */
+function checkReferrerPolicy(path, res) {
+  const value = res.headers.get("referrer-policy");
+  if (value !== "strict-origin") failures.push(`${path} referrer-policy: ${value ?? "(missing)"} - expected: strict-origin (D52)`);
+}
 async function check(path) {
   const res = await get(`${base}${path}`);
   if (!res.ok) failures.push(`${path}: HTTP ${res.status}`);
+  checkReferrerPolicy(path, res);
   for (const [name, expected] of Object.entries(expectedFor(path))) {
     const actual = res.headers.get(name);
     if (actual !== expected) failures.push(`${path} ${name}: ${actual ?? "(missing)"} - expected: ${expected}`);
@@ -57,6 +63,7 @@ const page = await check("/");
   const path = `/no-such-page-${sha.slice(0, 7)}`;
   const res = await get(`${base}${path}`);
   if (res.status !== 404) failures.push(`${path}: HTTP ${res.status}, expected 404`);
+  checkReferrerPolicy(path, res);
   if (!(await res.text()).includes("There is nothing at this address.")) failures.push(`${path}: not the 404 page`);
   for (const [name, expected] of Object.entries(expectedFor(path))) {
     const actual = res.headers.get(name);

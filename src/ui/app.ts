@@ -233,7 +233,7 @@ function openPanel(): HTMLElement {
 
 function sourceButton(source: FileSource): HTMLElement {
   // The local picker is the primary path; a third-party source is the secondary one.
-  const button = h("button", { type: "button", class: source.id === "local" ? "primary" : "", "data-source": source.id }, t(source.labelKey));
+  const button = h("button", { type: "button", class: source.id === "local" ? "primary" : "", "data-source": source.id }, t(source.currentLabelKey?.() ?? source.labelKey));
   button.addEventListener("click", () => void openFrom(source));
   const wrap = h("div", { class: "source" }, button);
   if (source.noteKey) wrap.append(h("p", { class: "small" }, t(source.noteKey)));
@@ -272,6 +272,16 @@ async function openFrom(source: FileSource): Promise<void> {
   state.error = undefined;
   try {
     const opened = await source.open();
+    if (opened === "ready") {
+      // The source is prepared; its button now names the next step (D52).
+      const button = document.querySelector<HTMLButtonElement>(`[data-source="${source.id}"]`);
+      if (button) {
+        button.textContent = t(source.currentLabelKey?.() ?? source.labelKey);
+        button.focus();
+      }
+      setStatus(t("status.gdrive_ready"));
+      return;
+    }
     if (!opened) {
       setStatus(t("status.cancelled"));
       return;

@@ -13,7 +13,7 @@ const csp: Record<string, string[]> = Object.fromEntries(
 
 describe("_headers", () => {
   it("sends the headers D2 asks for", () => {
-    expect(all["Referrer-Policy"]).toBe("no-referrer");
+    expect(all["Referrer-Policy"]).toBe("strict-origin"); // the origin only, for the referrer-restricted Picker key (D52)
     expect(all["X-Content-Type-Options"]).toBe("nosniff");
     expect(all["X-Frame-Options"]).toBe("DENY");
     expect(csp["default-src"]).toEqual(["'none'"]);
