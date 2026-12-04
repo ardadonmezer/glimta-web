@@ -1,9 +1,10 @@
 # Security headers for every response. Cloudflare Workers static assets read
 # this file; scripts/serve-dist.mjs applies it the same way for local tests.
-# The three Dropbox origins are the only third-party origins allowed; nothing
-# from them is loaded until "Open from Dropbox" is clicked (docs/DECISIONS.md).
+# The Dropbox origins (D6) and the Google origins of "Open from Google Drive"
+# (D50, D51) are the only third-party origins allowed; nothing from either is
+# loaded until its button is clicked (docs/DECISIONS.md).
 /*
-  Content-Security-Policy: default-src 'none'; script-src 'self' https://www.dropbox.com; style-src 'self'; img-src 'self' data:; connect-src 'self' https://*.dropboxusercontent.com; frame-src https://www.dropbox.com; font-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'; worker-src 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self' https://www.dropbox.com https://apis.google.com https://accounts.google.com/gsi/client; style-src 'self'; img-src 'self' data:; connect-src 'self' https://*.dropboxusercontent.com https://www.googleapis.com; frame-src https://www.dropbox.com https://docs.google.com; font-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'; worker-src 'none'
   Referrer-Policy: no-referrer
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY

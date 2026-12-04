@@ -13,7 +13,9 @@ import { MAX_FILE_BYTES, checkSize, readDocumentBytes } from "../reader/read";
 import { summarise, type SnapshotSummary } from "../reader/snapshot";
 import { ScanReadError, type ReadError, type ScanDocument, type ScanRecord, type SnapshotBundle } from "../reader/types";
 import { DropboxDownloadError, DropboxScriptError } from "../sources/dropbox";
-import { sources } from "../sources";
+import { activeSources } from "../sources";
+import { DownloadError } from "../sources/download";
+import { DriveError, type DriveFailure } from "../sources/gdrive";
 import { fileInput, fromFile } from "../sources/local";
 import type { FileSource, OpenedFile } from "../sources/types";
 import { resolveVendors, type VendorView } from "../vendor/resolve";
@@ -211,7 +213,7 @@ function openPanel(): HTMLElement {
     h("div", { class: "open-art", "aria-hidden": "true" }, icon("radio")),
     h("h1", { id: "open-heading" }, t("open.heading")),
     h("p", { class: "drop-hint" }, t("open.drop")),
-    h("div", { class: "source-buttons" }, ...sources.map((source) => sourceButton(source))),
+    h("div", { class: "source-buttons" }, ...activeSources().map((source) => sourceButton(source))),
     h("p", { class: "small" }, t("open.size_limit", { mb: Math.round(MAX_FILE_BYTES / 1024 / 1024) })),
     site.demo.path ? h("div", { class: "demo-row" }, demo, h("span", { class: "small" }, t("open.demo_note"))) : null,
   );
@@ -257,6 +259,13 @@ async function openDemo(): Promise<void> {
   }
 }
 
+/** The status line for each way the Google flow can stop (D50). */
+const DRIVE_FAILURE_KEYS: Record<DriveFailure, string> = {
+  script: "status.gdrive_script",
+  popup_blocked: "status.gdrive_popup_blocked",
+  consent: "status.gdrive_consent",
+};
+
 async function openFrom(source: FileSource): Promise<void> {
   if (state.busy) return;
   state.busy = true;
@@ -271,6 +280,7 @@ async function openFrom(source: FileSource): Promise<void> {
   } catch (err) {
     if (err instanceof DropboxScriptError) setStatus(t("status.dropbox_script_failed"));
     else if (err instanceof DropboxDownloadError) setStatus(t("status.dropbox_download_failed", { detail: err.message }));
+    else if (err instanceof DriveError) setStatus(t(DRIVE_FAILURE_KEYS[err.failure]));
     else if (err instanceof ScanReadError) showError(err.error);
     else setStatus(t("status.read_failed"));
   } finally {
@@ -280,7 +290,7 @@ async function openFrom(source: FileSource): Promise<void> {
 
 async function load(opened: OpenedFile): Promise<void> {
   state.error = undefined;
-  setStatus(t(opened.origin === "dropbox" ? "status.downloading" : "status.opening", { name: opened.name }));
+  setStatus(t(opened.origin === "dropbox" ? "status.downloading" : opened.origin === "gdrive" ? "status.downloading_gdrive" : "status.opening", { name: opened.name }));
   try {
     checkSize(opened.size);
     const bytes = await opened.bytes();
@@ -299,6 +309,7 @@ async function load(opened: OpenedFile): Promise<void> {
   } catch (err) {
     if (err instanceof ScanReadError) showError(err.error);
     else if (err instanceof DropboxDownloadError) setStatus(t("status.dropbox_download_failed", { detail: err.message }));
+    else if (err instanceof DownloadError) setStatus(t("status.gdrive_download_failed", { detail: err.message }));
     else setStatus(t("status.read_failed"));
   }
 }
@@ -344,10 +355,11 @@ function toolbar(): HTMLElement {
   printButton.addEventListener("click", () => printer.print());
   const another = h("button", { type: "button", id: "open-another" }, t("open.another"));
   another.addEventListener("click", () => {
-    // Once the Dropbox script has run in this page it stays resident; a file
-    // opened next would be read in a page that still holds third-party code.
-    // A fresh page is the only clean slate (docs/DECISIONS.md, D2/D6).
-    if (window.Dropbox) {
+    // Once the Dropbox or a Google script has run in this page it stays
+    // resident; a file opened next would be read in a page that still holds
+    // third-party code. A fresh page is the only clean slate (docs/DECISIONS.md,
+    // D2/D6, D50); it also drops the Google token.
+    if (window.Dropbox || window.gapi || window.google) {
       location.reload();
       return;
     }

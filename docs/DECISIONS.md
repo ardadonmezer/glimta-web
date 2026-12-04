@@ -953,3 +953,77 @@ outside contributors (a repository setting, not in this tree).
    replaced by short English descriptions; the facts and hashes are
    unchanged. Vendored files are not edited: `schema/design-tokens-v1.json`
    still cites the Linux project's Turkish decision log by name.
+
+## Phase 3 (open from Google Drive)
+
+**D50 "Open from Google Drive" through the Google Picker, hidden behind a
+flag.** A third `FileSource`, `src/sources/gdrive.ts`, built the way
+Dropbox is (D6):
+
+1. `site.json` carries `googleDrive: "hidden" | "on"` and the public
+   identifiers under `google` (OAuth client ID of the Web client
+   "glimta-web", the API key "glimta-web-picker", the app ID = Cloud project
+   number, the scope). None of them is a secret: Google requires them in the
+   page. It ships `"hidden"`: the button shows only when the URL has
+   `?gdrive`, for Arda's manual test; nothing Google-related is loaded or
+   rendered otherwise. Turning it `"on"` is a later, separate decision.
+2. Click-gated: `https://apis.google.com/js/api.js` and
+   `https://accounts.google.com/gsi/client` are added to the page only
+   when the button is clicked. A browser test proves no request to any
+   Google host before the click, with and without `?gdrive`.
+3. The token: Google Identity Services' token model
+   (`google.accounts.oauth2.initTokenClient`), scope
+   `https://www.googleapis.com/auth/drive.file` only (no profile, e-mail or
+   openid). The access token lives in one module variable of this tab, with
+   its expiry; it is never written to storage, a URL or the console, and it
+   goes to Google only (the Picker and the `Authorization` header of the
+   download). A token within a minute of expiry is not reused. It is not
+   revoked: `google.accounts.oauth2.revoke` withdraws the user's grant to
+   the whole Cloud project, which Glimta for Android shares, so it would sign
+   the user's phone out of Drive. The token expires by itself (Google issues
+   it for about an hour); "Open another file" reloads the page once a Google
+   script has run (the D6 rule), which also drops the token.
+4. The Picker: `setAppId(project number)`, `setOAuthToken`,
+   `setDeveloperKey`; one `DocsView` in list mode with folders shown (the
+   user has to reach the Glimta folder), MIME types `application/json`,
+   `application/zip` and `application/octet-stream` (a zip uploaded without a
+   type), single selection. The hint under the button says where Glimta for
+   Android saves.
+5. The download: `GET https://www.googleapis.com/drive/v3/files/{id}?alt=media`
+   with `Authorization: Bearer`, read as a stream and aborted as soon as it
+   passes the 25 MB input limit (a `Content-Length` over the limit stops it
+   before reading); then the same reader path as every source.
+6. Errors are statuses, never thrown at the user: scripts not loaded, sign-in
+   window blocked, sign-in cancelled or access not given, Picker cancelled
+   ("Cancelled."), download failed (with the HTTP status), too large (the
+   existing error box).
+
+**D51 The CSP gains three Google hosts; the Picker's frame CSS is ours.**
+Hosts, from Google's documentation (Picker, Identity Services) and checked
+against the real scripts in a browser with this CSP (2026-12-04):
+
+- `script-src https://apis.google.com` - `api.js` and the modules
+  `gapi.load("picker")` fetches (`/_/scs/...`), all on that host;
+- `script-src https://accounts.google.com/gsi/client` - the Identity
+  Services library, exact path;
+- `frame-src https://docs.google.com` - the Picker is an iframe from
+  `docs.google.com/picker`;
+- `connect-src https://www.googleapis.com` - the Drive download.
+
+Not added: the GIS sign-in window is a pop-up, not a frame, and the token
+model made no request from this page to `accounts.google.com/gsi/*` (the
+`frame-src`/`connect-src`/`style-src .../gsi/` entries Google lists are for
+the One Tap and button widgets, not used). `style-src` stays `'self'`:
+the Picker injects two `<style>` blocks; one (about 10 kB) styles no element
+of this page, the other only positions the dialog (`.picker-dialog*`), and
+that rule is copied into `app.css`. The browser therefore reports two
+blocked inline styles when the Picker opens; they are expected and harmless.
+`Cross-Origin-Opener-Policy: same-origin-allow-popups` (already set) is what
+the sign-in pop-up needs.
+
+Open for the manual test: the page sends `Referrer-Policy: no-referrer`
+and the API key is restricted by referrer (`web.glimta.app/*`,
+`docs.google.com/*`). The Picker frame's own requests carry
+`docs.google.com`; whether Google also wants the embedding page's
+referrer could not be checked without a real sign-in. If the Picker reports
+an invalid developer key, the referrer policy is the first suspect.

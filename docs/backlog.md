@@ -4,8 +4,6 @@ Ideas and requests that are out of scope for the current phase. Nothing here
 is a commitment; each item moves into a phase brief (and a decision in
 `DECISIONS.md`) before any code is written.
 
-- Google Drive file source (planned for a later phase; the `FileSource`
-  interface is already shaped for it).
 - Scope `script-src` to the exact `dropins.js` path and drop `frame-src` if
   the real Chooser never frames - needs verification against the live
   script, not its test stub.
@@ -22,8 +20,7 @@ is a commitment; each item moves into a phase brief (and a decision in
   back to the system stack.
 - The PDF is untagged (no structure tree); Chromium's `page.pdf` cannot
   tag it, a print dialog's "Save as PDF" may.
-- Session (auto-scan) and walk-test bundles; the Google Drive picker (after
-  launch, docs/LAUNCH.md).
+- Session (auto-scan) and walk-test bundles (after launch, docs/LAUNCH.md).
 - A shared demo-network definition from the handoff folder, when one
   appears: switching to it is `site.json` `demo.path` plus the file (D38).
 - The 2.4 GHz chart can draw several bells of near hues when their BSSIDs

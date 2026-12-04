@@ -43,8 +43,10 @@ Nothing leaves the page. There is no backend, no storage, no account.
 - The scan file is parsed with `JSON.parse` in your tab and rendered as
   text. No analytics, no third-party scripts, no ads.
 - A strict Content-Security-Policy is sent with every response. The only
-  third-party origins allowed are the ones the Dropbox Chooser needs, and
-  the Dropbox script is loaded only when you click "Open from Dropbox".
+  third-party origins allowed are the ones the Dropbox Chooser and the
+  Google Drive Picker need, and each provider's scripts are loaded only when
+  you click its button. "Open from Google Drive" is hidden (shown with
+  `?gdrive`) until it has been tested with real accounts (D50, D51).
 - `Referrer-Policy: no-referrer`.
 
 See `docs/DECISIONS.md` for every decision behind this.

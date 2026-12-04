@@ -16,7 +16,7 @@ async function storage(page: Page) {
 }
 const EMPTY = { local: 0, session: 0, cookie: "", idb: 0, caches: 0, cookies: 0 };
 
-test("the viewer stores nothing: after load, a file, a zip, the demo, the PDF and the Dropbox click", async ({ page, browserName }) => {
+test("the viewer stores nothing: after load, a file, a zip, the demo, the PDF, the Dropbox click and the Google Drive flow", async ({ page, browserName }) => {
   // Every write is caught as it happens, not only what is left at a checkpoint.
   await page.addInitScript(() => {
     const w = window as unknown as { __writes: string[] };
@@ -80,4 +80,41 @@ test("the viewer stores nothing: after load, a file, a zip, the demo, the PDF an
   await expect(page.locator("#status")).toHaveText("Cancelled.");
   expect(await storage(page), "after Open from Dropbox").toEqual(EMPTY);
   expect(await writes(), "writes after the Dropbox click").toEqual([]);
+
+  // The Google Drive flow end to end against stand-ins: token, Picker, download (D50).
+  await stubGoogleForStorage(page);
+  await page.goto("/?gdrive", { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Open from Google Drive" }).click();
+  await expect(page.getByRole("table")).toContainText("From-Drive");
+  expect(await storage(page), "after Open from Google Drive").toEqual(EMPTY);
+  expect(await writes(), "writes after the Google Drive flow").toEqual([]);
 });
+
+/** Minimal stand-ins for the two Google libraries and the Drive download (no real login). */
+async function stubGoogleForStorage(page: Page): Promise<void> {
+  await page.route("https://apis.google.com/**", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "text/javascript",
+      body: `window.gapi = { load(n, o) { class V { setMimeTypes() { return this; } setMode() { return this; } setIncludeFolders() { return this; } setSelectFolderEnabled() { return this; } }
+        class B { setAppId() { return this; } setOAuthToken() { return this; } setDeveloperKey() { return this; } setLocale() { return this; } addView() { return this; } setCallback(c) { this.c = c; return this; }
+          build() { const c = this.c; return { setVisible() { c({ action: "picked", docs: [{ id: "f", name: "drive.json", sizeBytes: 200 }] }); } }; } }
+        window.google = window.google || {}; window.google.picker = { DocsView: V, PickerBuilder: B, ViewId: { DOCS: "all" }, DocsViewMode: { LIST: "list" }, Action: { PICKED: "picked", CANCEL: "cancel" } }; o.callback(); } };`,
+    }),
+  );
+  await page.route("https://accounts.google.com/**", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "text/javascript",
+      body: `window.google = window.google || {}; window.google.accounts = { oauth2: { initTokenClient(c) { return { requestAccessToken() { c.callback({ access_token: "t", expires_in: 3599, scope: c.scope }); } }; } } };`,
+    }),
+  );
+  await page.route("https://www.googleapis.com/**", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      headers: { "access-control-allow-origin": "*" },
+      body: JSON.stringify({ schema_version: 3, scanned_at: "2026-10-06T00:00:00+00:00", source_platform: "android", networks: [{ bssid: "00:00:0c:00:00:01", ssid: "From-Drive" }] }),
+    }),
+  );
+}

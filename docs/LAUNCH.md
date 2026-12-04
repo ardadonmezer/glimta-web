@@ -19,6 +19,6 @@ the live site, as noted; "open" means it still needs someone.
 | "Licenses" page | done (D48) | `public/licenses.html`, linked from the footer; `tests/e2e/licenses.spec.ts`, `tests/unit/licenses.test.ts`, post-deploy check |
 | Contract rev 13 vendored | done (Phase 2b) | sha256 matches the announced value; reader checked against the exact text (D43) |
 
-After launch: walk-test bundles, the Google Drive picker.
+After launch: walk-test bundles. Open from Google Drive (Phase 3, D50, D51) is built and hidden behind `?gdrive`; `googleDrive` goes `"on"` only after Arda's manual test with real accounts.
 
 Context, reported by Arda on 2026-12-02: Glimta for Android is in Google Play closed testing.
