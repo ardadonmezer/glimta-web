@@ -17,19 +17,20 @@ final text.
 <!-- provenance-table -->
 | file | sha256 | revision | source |
 |---|---|---|---|
-| `schema/shared-export-schema-v1-draft.md` | `6bdc78bf7028b95429e62f813ba4864d274770eea3ece5fd6b88d7aae5e9b67f` | v1 draft, rev 13 (2026-11-22), 45773 bytes | shared contract (Linux planning side); copied from `handoff/web-viewer/shared-export-schema-v1-draft.md` (D43) |
-| `schema/design-tokens-v1.json` | `40c9054f8459dc6aefb80537cd98c7d99cc1330f0638996d42d6aa7e16ef163b` | version 1, revision 2 | shared contract; copied from `glimta-android/contract/` at `ef5f3fe` |
+| `schema/shared-export-schema-v1-draft.md` | `6bdc78bf7028b95429e62f813ba4864d274770eea3ece5fd6b88d7aae5e9b67f` | v1 draft, rev 13 (2026-11-22), 45773 bytes | shared contract (owned by the Linux project); copied from the hand-over folder the Glimta projects deliver files to (D43) |
+| `schema/design-tokens-v1.json` | `40c9054f8459dc6aefb80537cd98c7d99cc1330f0638996d42d6aa7e16ef163b` | version 1, revision 2 | shared contract; copied from the `contract/` folder of the Glimta for Android repository at `ef5f3fe` |
 | `schema/oui.tsv` | `7827b1a19b0a026a5ba81b82999fcef7cbb6d6b6ed3612c806c739b0d7e87f62` | IEEE MA-L + MA-M + MA-S, fetched 2026-09-02T11:00:31Z | `glimta/core/data/oui.tsv` in `glimta` at `d47b022` (the hash contract 5.5 names) |
 | `schema/oui-meta.json` | `7279a48d4d870f3ed14593aa6149a0e3d9da338fafd5ffd1fb8e07ad49e054ed` | as `oui.tsv` | `glimta/core/data/oui-meta.json` in `glimta` at `d47b022` |
 
-The Phase 2a brief names `handoff/web-viewer/` as the source of the contract
+The Phase 2a brief names the hand-over folder (a shared folder outside any
+repository) as the source of the contract
 (rev 11) and the design tokens (revision 2), with their sha256. That folder
 holds only the sample files; the two documents with exactly those hashes are
 the copies in the Android repository's `contract/` folder, whose README says
 they are byte copies delivered from the Linux side. The hash is the identity,
 so those bytes were copied (docs/DECISIONS.md, D22).
 
-Rev 13 replaced rev 11 in Phase 2b. Its text reached `handoff/web-viewer/`
+Rev 13 replaced rev 11 in Phase 2b. Its text reached the hand-over folder
 as a byte copy whose sha256 equals the value the Linux side announced
 (`6bdc78bf...9b67f`, 45773 bytes); rev 12 was never vendored (docs/DECISIONS.md,
 D43).

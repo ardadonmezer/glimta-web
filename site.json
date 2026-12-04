@@ -1,5 +1,5 @@
 {
-  "_comment": "Host-dependent values and links (docs/DECISIONS.md, D31, D34, D38, D39). An empty URL hides its link. Privacy and Terms show only when legalPagesLive is true (true since 2026-11-25: glimta.app/privacy and /terms are published, D45). demo.path is a same-origin file under public/; switching the demo is this value plus the new file.",
+  "_comment": "Host-dependent values and links (docs/DECISIONS.md, D31, D34, D38, D39). An empty URL hides its link. Privacy and Terms show only when legalPagesLive is true (true since 2026-11-25: glimta.app/privacy and /terms are published, D45). links.source is the public repository (D49). demo.path is a same-origin file under public/; switching the demo is this value plus the new file.",
   "siteUrl": "https://web.glimta.app",
   "links": {
     "glimta": "https://glimta.app",
@@ -7,7 +7,7 @@
     "privacy": "https://glimta.app/privacy",
     "terms": "https://glimta.app/terms",
     "support": "support@glimta.app",
-    "source": ""
+    "source": "https://github.com/ardadonmezer/glimta-web"
   },
   "legalPagesLive": true,
   "demo": {
