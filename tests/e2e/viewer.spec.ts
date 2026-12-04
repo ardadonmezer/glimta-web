@@ -94,15 +94,18 @@ test("Open another file returns to the open panel", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Choose a file" })).toBeFocused();
 });
 
-test("the footer links come from site.json; Privacy and Terms show with legalPagesLive; Licenses is the viewer's own page; Source stays hidden (L3, D45, D48)", async ({ page }) => {
+test("the footer links come from site.json; Privacy and Terms show with legalPagesLive; Licenses is the viewer's own page; Source opens the public repository (L3, D45, D48, D49)", async ({ page }) => {
   const site = JSON.parse((await import("node:fs")).readFileSync("site.json", "utf8"));
   await loadPage(page);
   const links = page.locator(".footer-meta a");
   const expected = [["Glimta", "https://glimta.app"], ["About the viewer", "https://glimta.app/web"]];
   if (site.legalPagesLive) expected.push(["Privacy", "https://glimta.app/privacy"], ["Terms", "https://glimta.app/terms"]);
-  expected.push(["Licenses", "/licenses"], ["support@glimta.app", "mailto:support@glimta.app"]);
+  expected.push(["Licenses", "/licenses"], ["support@glimta.app", "mailto:support@glimta.app"], ["Source", "https://github.com/ardadonmezer/glimta-web"]);
   await expect(links).toHaveText(expected.map((e) => e[0]!));
   expect(await links.evaluateAll((els) => els.map((a) => a.getAttribute("href")))).toEqual(expected.map((e) => e[1]));
   expect(site.legalPagesLive).toBe(true);
-  expect(site.links.source).toBe("");
+  expect(site.links.source).toBe("https://github.com/ardadonmezer/glimta-web");
+  const source = links.last();
+  await expect(source).toHaveAttribute("target", "_blank");
+  await expect(source).toHaveAttribute("rel", "noopener noreferrer");
 });

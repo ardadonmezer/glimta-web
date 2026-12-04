@@ -466,10 +466,11 @@ nothing is shown that the contract does not let a reader derive.
 (`shared-export-schema-v1-draft.md`, rev 11, sha256 `5a415a1f...a8fdc`), the
 design tokens (`design-tokens-v1.json`, revision 2, `40c9054f...6163b`) and
 the Linux `oui.tsv` (`7827b1a1...87f62`, the hash contract 5.5 names). The
-brief names `handoff/web-viewer/` as their source; that folder holds only the
+brief names the hand-over folder (a shared folder outside any repository,
+where the Glimta projects deliver files) as their source; that folder holds only the
 samples, so the files were copied from the one place where bytes with exactly
-those hashes exist: `glimta-android/contract/` (a byte-copy folder by its own
-README). The hash is the identity; this is recorded as a deviation. The
+those hashes exist: the `contract/` folder of the Glimta for Android
+repository (a byte-copy folder by its own README). The hash is the identity; this is recorded as a deviation. The
 contract is not frozen, so `schema/PROVENANCE.md` records revision and
 sha256 and `scripts/check-provenance.mjs` fails CI when a vendored file does
 not match. The same check covers the logos, the favicon and the handoff
@@ -511,7 +512,8 @@ its reason. `last_seen_boottime_s` is never shown as a clock time.
 Linux 0.1.0 files (section 9): a record is read as a Linux 0.1.0 file when
 `source_platform` is `linux` and it carries none of the 0.2.0 features
 (`not_*_fields`, MLD keys, `ssid_hex`). This is used only for words, never
-for values: `center_freq2_mhz: null` is no claim (L9-4); a hidden BSS may
+for values (the L9 numbers are the items of the Linux project's section 9
+notes, not in this repository): `center_freq2_mhz: null` is no claim (L9-4); a hidden BSS may
 also be one whose SSID element was not received (L9-8, L9-11); an SSID
 holding iw's escape text is shown as written and not decoded (L9-9, L9-21);
 a BSSID not in lower case with colons is shown as written (L9-23). Every
@@ -664,7 +666,7 @@ privacy tests, the CSP and accessibility; its findings are fixed.
 The addendum makes contract rev 12 (sha256
 `3dcd6d7c17ea93d0e11aa5243f328ecd7c56ac09e35918d85bc526f9b9e8af84`, 45279
 bytes) the reference and brings zip import into scope. The file was not in
-`handoff/web-viewer/` (nor anywhere else on this machine) while this work was
+the hand-over folder (nor anywhere else on the development machine) while this work was
 done, so `schema/` still pins rev 11 by hash and the work below follows the
 addendum's own summary of section 7a and section 6. Re-vendoring rev 12 and
 checking against its exact text is in `backlog.md`.
@@ -704,7 +706,7 @@ scans". Statistics are unchanged (fresh samples only).
 Addendum 3 makes contract rev 13 (sha256
 `6bdc78bf7028b95429e62f813ba4864d274770eea3ece5fd6b88d7aae5e9b67f`, 45773
 bytes) the reference. Like rev 12, the file was not in
-`handoff/web-viewer/` while this work was done: `schema/` stays pinned to rev
+the hand-over folder while this work was done: `schema/` stays pinned to rev
 11 by hash, and R4-R7 below follow the addendum's own text. Re-vendoring is
 in `backlog.md`.
 
@@ -810,7 +812,7 @@ headings stay at h2 under the report heading.
 ## Phase 2b (contract rev 13 vendored, Safari print)
 
 **D43 Contract rev 13 vendored (supersedes the rev 11 pin of D22).** The
-full text of rev 13 reached `handoff/web-viewer/shared-export-schema-v1-draft.md`
+full text of rev 13 reached the hand-over folder as `shared-export-schema-v1-draft.md`
 with exactly the announced sha256 (`6bdc78bf...9b67f`, 45773 bytes) and is
 now `schema/shared-export-schema-v1-draft.md`; PROVENANCE and the CI hash
 check pin it. Rev 12 was never vendored. Against rev 11 the text changes
@@ -928,3 +930,26 @@ default HTML handling answers `/licenses.html` with a 307 to `/licenses`, so
 the footer links `/licenses` and the tests and the post-deploy check use
 that path; `scripts/serve-dist.mjs` does the same redirect and clean-path
 lookup, and a browser test checks the redirect.
+
+## Public repository
+
+**D49 The repository is public; new commits are authored as Glimta.**
+Decided by Arda; the repository was made public on 2026-12-04 (option (b)
+of the public-readiness audit run after D48): the files on `main` were
+fixed and the existing history stays visible as it is, with no rewrite.
+The audit found nothing that had to be removed first; the six early
+commits with `Claude-Session:` trailers and the personal author address on
+older commits stay. Pull-request workflows from forks need approval for all
+outside contributors (a repository setting, not in this tree).
+
+1. `links.source` in `site.json` is `https://github.com/ardadonmezer/glimta-web`,
+   so the footer shows "Source" (D39's empty-until-public rule is spent);
+   the footer tests expect the link and the backlog item is gone.
+2. From now on commits are authored and signed off as
+   `Glimta <maintainer@glimta.app>`, set in this repository's local git
+   config, never globally; `CLAUDE.md` carries the rule.
+3. Internal-only references in `schema/PROVENANCE.md` and this file (the
+   hand-over folder's path, the Android repository's folder name) are
+   replaced by short English descriptions; the facts and hashes are
+   unchanged. Vendored files are not edited: `schema/design-tokens-v1.json`
+   still cites the Linux project's Turkish decision log by name.

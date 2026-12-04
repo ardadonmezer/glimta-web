@@ -17,8 +17,13 @@ file is read in the browser and never sent to a server.
   commit message carries are `Co-Authored-By` and `Signed-off-by`: no
   `Claude-Session:` line or any other session or tool reference. Check
   `git log -1 --format=%B` after committing and amend if one was added.
+- Commits are authored and signed off as `Glimta <maintainer@glimta.app>`
+  (D49), set in this repository's local git config (`git config user.name
+  Glimta`, `git config user.email maintainer@glimta.app`), never globally.
+  Check `git log -1 --format='%an <%ae>'`. Older commits keep their author;
+  history is not rewritten.
 - **English only** in everything written: code, comments, commits, docs.
-- Write as if the repository is public today: no employer or organisation
+- The repository is public (D49): no employer or organisation
   names, no place names, no personal data in code, fixtures, comments or
   commit messages. Fixtures are synthetic or fully anonymised.
 - **Scope is locked per phase.** A new idea goes to `docs/backlog.md`, not
