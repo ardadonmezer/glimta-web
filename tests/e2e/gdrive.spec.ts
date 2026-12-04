@@ -90,19 +90,20 @@ async function openDrive(page: Page): Promise<void> {
 
 const SCAN = JSON.stringify({ schema_version: 3, scanned_at: "2026-10-06T00:00:00+00:00", source_platform: "android", networks: [{ bssid: "00:00:0c:00:00:01", ssid: "From-Drive" }] });
 
-test("without ?gdrive there is no Google Drive button and no request to any Google host", async ({ page }) => {
+test("without ?gdrive the button shows too, and nothing from Google is requested before the click (D53)", async ({ page }) => {
   const log = requestLog(page);
   await loadPage(page);
   await expect(page.getByRole("button", { name: "Open from Dropbox" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Open from Google Drive" })).toHaveCount(0);
-  await expect(page.getByText("Glimta for Android saves to the Glimta folder")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Open from Google Drive" })).toBeVisible();
+  await expect(page.getByText("Glimta for Android saves to the Glimta folder in your Drive.")).toBeVisible();
   await openFixture(page, "v3-linux.json");
   await page.getByRole("button", { name: "Open another file" }).click();
   await page.waitForTimeout(300);
   expect(log.filter((r) => isGoogle(r.url())).map((r) => r.url())).toEqual([]);
+  expect(await page.locator("script#gapi, script#gis").count()).toBe(0);
 });
 
-test("with ?gdrive the button shows with its hint, and nothing from Google is requested before the click", async ({ page }) => {
+test("?gdrive is harmless: the same button with its hint, and nothing from Google before the click", async ({ page }) => {
   const log = requestLog(page);
   await page.goto("/?gdrive", { waitUntil: "networkidle" });
   const button = page.getByRole("button", { name: "Open from Google Drive" });
@@ -144,7 +145,7 @@ test("the click loads the two Google scripts, asks for drive.file, opens the Pic
   });
   expect(seen.picker).toEqual({
     view: "all",
-    mimeTypes: "application/json,application/zip,application/octet-stream",
+    mimeTypes: "application/json,application/zip,application/x-zip-compressed,application/x-zip,application/octet-stream",
     mode: "list",
     folders: true,
     selectFolder: false,

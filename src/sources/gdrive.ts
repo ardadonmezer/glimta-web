@@ -12,8 +12,12 @@ import type { FileSource, OpenedFile } from "./types";
 export const GAPI_URL = "https://apis.google.com/js/api.js";
 export const GIS_URL = "https://accounts.google.com/gsi/client";
 export const DRIVE_FILES_URL = "https://www.googleapis.com/drive/v3/files/";
-/** The Picker's view: scan files and the zips Glimta writes (a zip may arrive untyped). */
-export const PICKER_MIME_TYPES = "application/json,application/zip,application/octet-stream";
+/**
+ * The Picker's view: scan files and zips under every type an uploader may
+ * have given them (Drive keeps the uploader's type, D53). Only a filter: a
+ * file is told by its signature once downloaded.
+ */
+export const PICKER_MIME_TYPES = ["application/json", "application/zip", "application/x-zip-compressed", "application/x-zip", "application/octet-stream"].join(",");
 
 /** Why the Google flow stopped; each code has its own status line. */
 export type DriveFailure = "script" | "popup_blocked" | "consent";

@@ -71,7 +71,7 @@ test("the Chooser offers .json and .zip, with the Android hint beside the button
     route.fulfill({ status: 200, contentType: "text/javascript", body: "window.Dropbox = { choose(o) { window.__ext = o.extensions; o.cancel(); } };" }),
   );
   await loadPage(page);
-  await expect(page.locator(".source-hint")).toHaveText("Glimta for Android saves to Apps/Glimta in your Dropbox.");
+  await expect(page.locator(".source:has([data-source=\"dropbox\"]) .source-hint")).toHaveText("Glimta for Android saves to Apps/Glimta in your Dropbox.");
   await page.getByRole("button", { name: "Open from Dropbox" }).click();
   await expect(page.locator("#status")).toHaveText("Cancelled.");
   expect(await page.evaluate(() => (window as unknown as { __ext: string[] }).__ext)).toEqual([".json", ".zip"]);
