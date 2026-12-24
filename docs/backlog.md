@@ -25,3 +25,6 @@ is a commitment; each item moves into a phase brief (and a decision in
   appears: switching to it is `site.json` `demo.path` plus the file (D38).
 - The 2.4 GHz chart can draw several bells of near hues when their BSSIDs
   hash close (the shared rule, D26); labels and tooltips carry identity.
+- Browser tests in CI: now and then WebKit's first `page.goto` gets no
+  response at all and times out, also with the long keep-alive of D44; the
+  same commit passes on a re-run. Find the cause.

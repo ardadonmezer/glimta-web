@@ -20,7 +20,8 @@ async function openRecord(page: Page, networks: Net[]): Promise<void> {
 }
 
 const box = (l: Locator) => l.evaluate((el) => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height }; });
-const boxes = async (l: Locator) => Promise.all((await l.all()).map(box));
+/** Every box from one moment: a redraw between two measurements would leave a detached element, which measures 0. */
+const boxes = (l: Locator) => l.evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height }; }));
 const spreadOf = (values: number[]): number => Math.max(...values) - Math.min(...values);
 const colour = (l: Locator) => l.evaluate((el) => getComputedStyle(el).color);
 
@@ -147,8 +148,11 @@ test("row 1: five equal centred tiles with their small lines; no security tile (
   expect(await tiles.first().evaluate((el) => getComputedStyle(el).textAlign)).toBe("center");
   await expect(page.locator(".overview")).not.toContainText("Security of your network");
 
+  // The app redraws the results when their width changes: wait for that, not for a fixed time.
+  const before = await tiles.first().elementHandle();
   await page.setViewportSize({ width: 390, height: 900 });
-  await page.waitForTimeout(200);
+  await page.waitForFunction((el) => !el!.isConnected, before);
+  await expect(tiles).toHaveCount(5);
   const phone = await boxes(tiles);
   expect(Math.abs(phone[0]!.top - phone[1]!.top)).toBeLessThanOrEqual(1);
   expect(Math.abs(phone[2]!.top - phone[3]!.top)).toBeLessThanOrEqual(1);
