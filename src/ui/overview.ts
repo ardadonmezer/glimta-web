@@ -10,7 +10,7 @@ import { securityConsistency } from "../reader/security";
 import type { NetworkRecord, ScanRecord } from "../reader/types";
 import { BANDS_IN_ORDER, bandOf } from "./charts";
 import { h, s } from "./dom";
-import { barsText, dbm, fileSize, localTime, missingText, signalClass } from "./format";
+import { barsText, codeText, dbm, fieldText, fileSize, localTime, missingText, signalClass } from "./format";
 import { icon } from "./icons";
 import { nameText } from "./names";
 
@@ -78,15 +78,18 @@ export function detailsCard(record: ScanRecord, { masker, masked, file }: Detail
 
 const signalOf = (n: NetworkRecord): number | undefined => (n.signalDbm.kind === "value" ? n.signalDbm.value : undefined);
 
-/** The stat tiles: counts and facts straight from the networks. */
+/** One centred tile: a small label, the figure, a small line under it (D57). `small`: the value is words, not a figure. */
+export function tile(label: string, value: string | Node, detail?: string, cls = "", small = false): HTMLElement {
+  return h("div", { class: `tile ${cls}`.trim() }, h("span", { class: "tile-label" }, label), h("span", { class: small ? "tile-value tile-words" : "tile-value" }, value), detail ? h("span", { class: "tile-detail" }, detail) : null);
+}
+
+/** The overview (D57): a row of equal tiles, counts and facts straight from the networks, then the Connected card. */
 export function overviewTiles(record: ScanRecord, masker: Masker): HTMLElement {
   const nets = record.networks;
-  const tile = (label: string, value: string | Node, detail?: string | Node, cls = ""): HTMLElement =>
-    h("div", { class: `tile ${cls}`.trim() }, h("span", { class: "tile-label" }, label), h("span", { class: "tile-value" }, value), detail ? h("span", { class: "tile-detail" }, detail) : null);
-
-  const tiles = h("div", { class: "tiles" }, tile(t("overview.total"), String(nets.length)));
+  const tiles = h("div", { class: "tiles" }, tile(t("overview.total"), String(nets.length), t("overview.total_detail")));
   for (const band of BANDS_IN_ORDER) {
-    tiles.append(tile(t("overview.band", { band }), String(nets.filter((n) => bandOf(n) === band).length)));
+    const count = nets.filter((n) => bandOf(n) === band).length;
+    tiles.append(tile(t("overview.band", { band }), String(count), t(count === 1 ? "overview.band_detail_one" : "overview.band_detail")));
   }
   let strongest: NetworkRecord | undefined;
   for (const n of nets) {
@@ -95,35 +98,84 @@ export function overviewTiles(record: ScanRecord, masker: Masker): HTMLElement {
   }
   if (strongest) {
     const v = signalOf(strongest)!;
-    tiles.append(tile(t("overview.strongest"), dbm(v), `${nameText(strongest, masker)} · ${barsText(signalClass(v))}`, "tile-wide"));
+    tiles.append(tile(t("overview.strongest"), dbm(v), `${nameText(strongest, masker)} · ${barsText(signalClass(v))}`, "tile-strongest"));
   } else if (nets.length) {
-    tiles.append(tile(t("overview.strongest"), t("overview.no_signal")));
+    tiles.append(tile(t("overview.strongest"), t("overview.no_signal"), undefined, "tile-strongest", true));
   }
+  return h("section", { class: "overview", "aria-labelledby": "overview-heading" }, h("h2", { id: "overview-heading" }, t("overview.heading")), tiles, connectedCard(record, masker));
+}
+
+const bandText = (n: NetworkRecord): string => {
+  const band = bandOf(n);
+  return band ? t("overview.band", { band }) : t("overview.band_missing", { state: n.band.kind === "value" ? t("value.unknown") : missingText(n.band.kind) });
+};
+
+/** The Connected card (D57): the name, one section per link, and the security of the own network. */
+function connectedCard(record: ScanRecord, masker: Masker): HTMLElement | null {
   // Several BSSes may be associated (MLO links, 3.2): every one is listed.
-  const connected = nets.filter((n) => n.associated.kind === "value" && n.associated.value);
-  if (connected.length) {
-    const links = connected.map((n) => {
-      const sig = signalOf(n);
-      return t("overview.connected_detail", {
-        band: bandOf(n) ?? (n.band.kind === "value" ? t("value.unknown") : missingText(n.band.kind)),
-        channel: n.channel.kind === "value" ? String(n.channel.value) : missingText(n.channel.kind),
-        signal: sig === undefined ? missingText(n.signalDbm.kind === "value" ? "unread" : n.signalDbm.kind) : dbm(sig),
-      });
-    });
-    const names = [...new Set(connected.map((n) => nameText(n, masker)))].join(", ");
-    const detail = h("span", {}, ...links.flatMap((l, i) => (i ? [h("br"), l] : [l])));
-    tiles.append(tile(connected.length > 1 ? t("overview.connected_links", { count: connected.length }) : t("overview.connected"), names, detail, "tile-wide tile-connected"));
-  }
-  // 5.3c, derived when reading: is the own network's security the same on every BSS?
+  const connected = record.networks.filter((n) => n.associated.kind === "value" && n.associated.value);
+  if (!connected.length) return null;
+  const part = (cls: string, ...children: Array<HTMLElement | null>): HTMLElement => h("div", { class: `conn-part ${cls}` }, ...children);
+  const names = [...new Set(connected.map((n) => nameText(n, masker)))].join(", ");
+  return h(
+    "div",
+    { class: "connected-card" },
+    part("conn-network", h("span", { class: "tile-label" }, connected.length > 1 ? t("overview.connected_links", { count: connected.length }) : t("overview.connected")), h("span", { class: "conn-value conn-name" }, names)),
+    ...connected.map((n) =>
+      part(
+        "conn-link",
+        h("span", { class: "tile-label" }, t("overview.connected_link", { band: bandText(n), channel: fieldText(n.channel, String) })),
+        h("span", { class: "conn-value" }, fieldText(n.signalDbm, dbm)),
+      ),
+    ),
+    securityPart(record),
+  );
+}
+
+/** The bands of `some`, each with "(n of total BSS)" when only part of that band's BSSes in `group` is meant. */
+function bandList(some: NetworkRecord[], group: NetworkRecord[]): string {
+  return [...new Set(some.map(bandText))]
+    .map((band) => {
+      const n = some.filter((x) => bandText(x) === band).length;
+      const total = group.filter((x) => bandText(x) === band).length;
+      return n === total ? band : t("overview.band_part", { band, n, total });
+    })
+    .join(", ");
+}
+
+/** Networks by the text a reader sees for them, in record order. */
+function groupByText(nets: NetworkRecord[], text: (n: NetworkRecord) => string): Map<string, NetworkRecord[]> {
+  const out = new Map<string, NetworkRecord[]>();
+  for (const n of nets) out.set(text(n), [...(out.get(text(n)) ?? []), n]);
+  return out;
+}
+
+/** The own network's security. The verdict is 5.3c's (reader/security.ts); this only words it. */
+function securityPart(record: ScanRecord): HTMLElement | null {
   const c = securityConsistency(record);
-  const consistency =
-    c.result === "unknown"
-      ? t(`consistency.${c.reason}`)
-      : c.result === "inconsistent"
-        ? t("consistency.inconsistent_detail", { common: c.common ?? missingText("unread"), count: c.differing.length })
-        : t(`consistency.${c.result}_detail`, { count: c.group.length });
-  if (connected.length) tiles.append(tile(t("overview.consistency"), t(`consistency.${c.result}`), consistency, `tile-wide tile-consistency tile-${c.result}`));
-  return h("section", { class: "overview", "aria-labelledby": "overview-heading" }, h("h2", { id: "overview-heading" }, t("overview.heading")), tiles);
+  if (c.result === "unknown") return null;
+  const label = securityText(c.own);
+  const same = c.result === "consistent" && c.group.length > 1 && c.own.security.kind === "value";
+  const notes: string[] = [];
+  if (c.result !== "consistent") {
+    // For an expected 6 GHz difference, only what is not the shown label; an inconsistent group lists all 5.3c names.
+    const listed = c.result === "expected_6ghz" ? c.differing.filter((n) => securityText(n) !== label) : c.differing;
+    for (const [text, nets] of groupByText(listed, securityText)) notes.push(t(new Set(nets.map(bandText)).size > 1 ? "overview.differ" : "overview.differs", { bands: bandList(nets, c.group), label: text }));
+    const rest = securityText(c.group.find((n) => !c.differing.includes(n))!);
+    if (c.differing.includes(c.own) && rest !== label) notes.push(t(c.result === "expected_6ghz" ? "overview.other_bands" : "overview.common_label", { label: rest }));
+    if (c.result === "expected_6ghz") notes.push(t("overview.expected_6ghz"));
+  }
+  // MFP is no part of 5.3c: one value only when every BSS of the group has it.
+  const mfps = groupByText(c.group, (n) => fieldText(n.mfp, codeText));
+  const mfp = mfps.size === 1 ? [...mfps.keys()][0]! : [...mfps].map(([value, nets]) => t("overview.mfp_on", { value, bands: bandList(nets, c.group) })).join("; ");
+  return h(
+    "div",
+    { class: `conn-part conn-security conn-${c.result}` },
+    h("span", { class: "tile-label" }, same ? t("overview.own_security_same", { count: c.group.length }) : t("overview.own_security")),
+    h("span", { class: "conn-value" }, label),
+    notes.length ? h("span", { class: c.result === "inconsistent" ? "conn-note warn-text" : "conn-note" }, notes.join(" · ")) : null,
+    h("span", { class: "conn-note conn-mfp" }, t("overview.mfp", { value: mfp })),
+  );
 }
 
 export interface Segment {
@@ -146,14 +198,17 @@ export function generationSegments(nets: NetworkRecord[]): Segment[] {
   return [...counts].map(([label, count]) => ({ label, count })).sort((a, b) => order(a.label) - order(b.label) || a.label.localeCompare(b.label));
 }
 
+/** The security label as the table words it (5.3, D25). */
+function securityText(n: NetworkRecord): string {
+  if (n.security.kind === "unread" && n.encrypted.kind === "value" && n.encrypted.value) return t("value.encrypted_type_unknown");
+  return fieldText(n.security, codeText);
+}
+
 /** Networks by the security string exactly as the file writes it (D17), most common first. */
 export function securitySegments(nets: NetworkRecord[]): Segment[] {
   const counts = new Map<string, number>();
   for (const n of nets) {
-    let k: string;
-    if (n.security.kind === "value") k = n.security.value.recognised ? n.security.value.code : t("value.unknown");
-    else if (n.security.kind === "unread" && n.encrypted.kind === "value" && n.encrypted.value) k = t("value.encrypted_type_unknown");
-    else k = missingText(n.security.kind);
+    const k = securityText(n);
     counts.set(k, (counts.get(k) ?? 0) + 1);
   }
   return [...counts].map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));

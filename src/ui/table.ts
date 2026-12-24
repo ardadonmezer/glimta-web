@@ -165,6 +165,20 @@ function chip(text: string, cls: string, title?: string): HTMLElement {
   return h("span", { class: `chip ${cls}`, title }, text);
 }
 
+/** `text` with a line-break opportunity after the part `head` matches; the text itself is unchanged. */
+function breakable(text: string, head: RegExp): Array<string | Node> {
+  const first = head.exec(text)?.[0];
+  return first ? [first, h("wbr"), text.slice(first.length)] : [text];
+}
+
+/** A label up to "WPA2/WPA3" stays on one line; a longer one may wrap after a slash or a hyphen (D59). */
+const LABEL_ONE_LINE = 9;
+function securityChip(label: string): HTMLElement {
+  if (label.length <= LABEL_ONE_LINE) return chip(label, "chip-security");
+  const parts = label.split(/(?<=[/-])/).flatMap((p, i) => (i ? [h("wbr"), p] : [p]));
+  return h("span", { class: "chip chip-security chip-long" }, ...parts);
+}
+
 /** Four bars, `bars` of them filled in the class tone (tokens `signal.shared_class`); the count is the second cue. */
 export function signalBars(value: number): SVGSVGElement {
   const c = signalClass(value);
@@ -208,7 +222,8 @@ function row(n: NetworkRecord, options: TableOptions, state: { dashes: boolean }
     const w = vendorWords(options.vendors.get(n)!);
     if (!w.named && w.text.length === 1) state.dashes = true;
     const vendorCell = h("td", { class: w.named ? "col-vendor" : "col-vendor missing", title: w.named ? undefined : w.title }, h("span", { class: "ellipsis", title: w.named ? (w.title ? `${w.text} - ${w.title}` : w.text) : undefined }, w.text));
-    for (const q of w.qualifiers) vendorCell.append(" ", chip(q, "chip-qualifier", w.title));
+    // The marks sit under the name (D59).
+    if (w.qualifiers.length) vendorCell.append(" ", h("span", { class: "vendor-marks" }, ...w.qualifiers.flatMap((q, i) => (i ? [" ", chip(q, "chip-qualifier", w.title)] : [chip(q, "chip-qualifier", w.title)]))));
     cells.vendor = vendorCell;
   }
 
@@ -258,7 +273,7 @@ function row(n: NetworkRecord, options: TableOptions, state: { dashes: boolean }
   // MLO (4.3): the MLD address (masked mld_<n>) and the link id.
   if (n.mldAddress.kind === "value") {
     const link = n.mloLinkId.kind === "value" ? t("table.mlo_link", { id: n.mloLinkId.value }) : t("table.mlo_link_missing", { state: missingText(n.mloLinkId.kind) });
-    cells.mld = h("td", { class: "col-mld mono" }, masker.mld(n.mldAddress.value), h("span", { class: "secondary-inline" }, ` · ${link}`));
+    cells.mld = h("td", { class: "col-mld mono" }, ...breakable(masker.mld(n.mldAddress.value), /^(?:[0-9a-f]{2}[:-]){3}/i), " ", h("span", { class: `secondary-inline${n.mloLinkId.kind === "value" ? " mlo-link" : ""}` }, `· ${link}`));
   } else cells.mld = missing(n.mldAddress.kind, "col-mld");
 
   return h("tr", { "data-bssid": n.bssid }, ...groupsOf(options).map((g) => (g.length === 1 ? cells[g[0]!]! : stackCell(g, cells))));
@@ -283,7 +298,7 @@ function securityCell(n: NetworkRecord, missing: (kind: Exclude<Field<unknown>["
   const groupCipher = n.groupCipher.kind === "value" ? suiteText(n.groupCipher.value) : missingText(n.groupCipher.kind);
   const title = n.akmSuites.kind === "value" ? t("table.suites", { akm: suites(n.akmSuites), pairwise: suites(n.pairwiseCiphers), group: groupCipher }) : undefined;
   if (n.security.kind === "value") {
-    return h("td", { class: "col-security", title }, n.security.value.recognised ? chip(n.security.value.code, "chip-security") : t("value.unknown"));
+    return h("td", { class: "col-security", title }, n.security.value.recognised ? securityChip(n.security.value.code) : t("value.unknown"));
   }
   if (n.security.kind === "unread" && n.encrypted.kind === "value" && n.encrypted.value) {
     const reason = nullLabelReason(n);

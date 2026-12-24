@@ -186,8 +186,7 @@ a {
   padding: var(--space-6) var(--space-5);
   text-align: center;
   background: var(--panel);
-  margin: var(--space-6) auto;
-  max-width: 44rem;
+  margin: var(--space-5) 0;
   box-shadow: var(--shadow);
   transition: border-color var(--ease), box-shadow var(--ease), background-color var(--ease);
 }
@@ -215,15 +214,57 @@ a {
   margin: 0 0 var(--space-4);
   color: var(--dim);
 }
-.source-buttons {
+/* One card per way in (D56): equal, in one row; the button sits at the bottom. */
+.source-cards {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+.source {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3) var(--space-5);
-  justify-content: center;
-  align-items: flex-start;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--bg);
+}
+.source > .icon {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  color: var(--accent);
+}
+.source h2 {
+  margin: var(--space-2) 0 var(--space-1);
 }
 .source p {
-  margin: var(--space-1) 0 0;
+  margin: 0 0 var(--space-3);
+  overflow-wrap: anywhere;
+}
+.source .status {
+  min-height: 0;
+  font-size: 0.82rem;
+  color: var(--text);
+}
+.source .status:empty {
+  margin: 0;
+}
+.source button {
+  margin-top: auto;
+  max-width: 100%;
+}
+.cloud-note {
+  margin: var(--space-4) 0 0;
+}
+@media (max-width: 60rem) {
+  .source-cards {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: 1fr;
+  }
 }
 
 /* ---------- controls ---------- */
@@ -414,18 +455,21 @@ select:hover {
 }
 .tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: var(--space-3);
-  margin-bottom: var(--space-4);
+  margin-bottom: var(--space-3);
 }
 .tile {
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--radius-m);
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-3);
   box-shadow: var(--shadow);
   display: flex;
   flex-direction: column;
+  align-items: center;
+  text-align: center;
   gap: 0.15rem;
   min-width: 0;
   transition: border-color var(--ease);
@@ -433,27 +477,72 @@ select:hover {
 .tile:hover {
   border-color: var(--line-strong);
 }
-.tile-wide {
-  grid-column: span 2;
-}
-.tile-connected {
-  border-color: rgba(111, 179, 210, 0.35);
-  box-shadow: var(--glow), var(--shadow);
-}
 .tile-label {
   color: var(--dim);
   font-size: 0.8rem;
 }
 .tile-value {
-  font-size: 1.5rem;
+  font-size: 2rem;
   font-weight: 700;
   line-height: 1.2;
+  max-width: 100%;
   overflow-wrap: anywhere;
+}
+.tile-words {
+  font-size: 1rem;
+  line-height: 1.4;
+  margin: auto 0;
 }
 .tile-detail {
   color: var(--dim);
   font-size: 0.8rem;
+  max-width: 100%;
   overflow-wrap: anywhere;
+}
+
+/* ---------- the Connected card (D57) ---------- */
+.connected-card {
+  display: flex;
+  background: var(--panel);
+  border: 1px solid rgba(111, 179, 210, 0.35);
+  border-radius: var(--radius-m);
+  box-shadow: var(--glow), var(--shadow);
+  padding: var(--space-3) 0;
+  margin-bottom: var(--space-4);
+}
+.conn-part {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0 var(--space-4);
+}
+.conn-part + .conn-part {
+  border-left: 1px solid var(--line-strong);
+}
+.conn-security {
+  flex-grow: 1.6;
+}
+.conn-value {
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.conn-note {
+  font-size: 0.82rem;
+}
+.conn-note:not(.warn-text) {
+  color: var(--dim);
+}
+@media screen and (max-width: 56rem) {
+  .tile {
+    padding: var(--space-3) var(--space-2);
+  }
+  .tile-value:not(.tile-words) {
+    font-size: 1.35rem;
+  }
 }
 
 /* ---------- distribution bars ---------- */
@@ -550,8 +639,7 @@ svg.dist .seg-0 .seg-label {
   margin-bottom: var(--space-4);
 }
 .chart-card {
-  margin: 0 auto var(--space-4);
-  max-width: calc(960px + 2 * var(--space-4) + 2px);
+  margin: 0 0 var(--space-4);
   padding: var(--space-3) var(--space-4) var(--space-2);
 }
 .chart-head {
@@ -706,8 +794,7 @@ svg.spectrum .tip-title {
 .legend {
   list-style: none;
   padding: 0;
-  margin: 0 auto;
-  max-width: calc(960px + 2 * var(--space-4) + 2px);
+  margin: 0;
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem 0.5rem;
@@ -811,7 +898,7 @@ table.networks {
 table.networks th,
 table.networks td {
   text-align: left;
-  padding: 0.38rem 0.55rem;
+  padding: 0.38rem 0.4rem;
   border-bottom: 1px solid var(--line);
   vertical-align: middle;
   white-space: nowrap;
@@ -834,7 +921,30 @@ table.networks td.num {
 table.networks td.wrap {
   white-space: normal;
   overflow-wrap: anywhere;
-  min-width: 8rem;
+  min-width: 4.5rem;
+}
+/* D59: these wrap so that every column fits from a 1200 px window up. */
+table.networks td.col-ssid,
+table.networks td.col-network {
+  min-width: 7.25rem;
+}
+.mlo-link {
+  white-space: nowrap;
+}
+table.networks td.missing,
+table.networks td.col-security,
+table.networks td.col-vendor,
+table.networks td.col-mld {
+  white-space: normal;
+}
+.chip-long {
+  white-space: normal;
+  border-radius: 0.7rem;
+}
+.vendor-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.25rem;
 }
 table.networks tbody tr {
   transition: background-color var(--ease);
@@ -852,12 +962,11 @@ table.networks tbody tr.hl-row {
   color: var(--dim);
 }
 .ellipsis {
-  display: inline-block;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   max-width: 12rem;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  vertical-align: bottom;
 }
 .signal {
   white-space: nowrap;
@@ -980,11 +1089,28 @@ table.networks tbody tr.hl-row {
   .tagline {
     display: none;
   }
-  .tile-wide {
-    grid-column: span 1;
-  }
   .tiles {
-    grid-template-columns: repeat(2, 1fr);
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  /* The odd one out at the end of a row takes the full width: Strongest signal, or a snapshot's last fact. */
+  .tile:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .source-cards {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: auto;
+  }
+  .connected-card {
+    flex-direction: column;
+    padding: 0 var(--space-4);
+  }
+  .conn-part {
+    padding: var(--space-3) 0;
+  }
+  .conn-part + .conn-part {
+    border-left: 0;
+    border-top: 1px solid var(--line-strong);
   }
   .details-grid {
     grid-template-columns: 1fr;
@@ -1046,17 +1172,6 @@ td.missing {
 }
 .warn-text {
   color: var(--warn);
-}
-.demo-row {
-  margin-top: var(--space-4);
-  display: flex;
-  gap: var(--space-3);
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-}
-.source-hint {
-  max-width: 18rem;
 }
 .scan-list {
   list-style: none;
@@ -1127,9 +1242,6 @@ table.stats .col-presence .secondary {
   display: block;
   color: var(--dim);
   font-size: 0.8rem;
-}
-.tile-consistency .tile-value {
-  font-size: 1rem;
 }
 .print-only.report-break,
 .report-break {

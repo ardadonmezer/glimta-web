@@ -1073,3 +1073,70 @@ privacy notice on glimta.app covers the viewer's Google Drive use.
    and fails only if the last try fails. Twice a deploy was marked failed
    while Cloudflare still served the previous headers for a short time
    after the new commit was already live.
+
+## UI corrections (layout and wording)
+
+Approved by Arda on 2026-12-24. Layout and wording only: parsing, the
+contract, the masking rules, the CSP, the headers and the Google and Dropbox
+identifiers are unchanged.
+
+**D54 Charts at full width (supersedes the 960 px maximum of D18).** The
+chart cards and the legends under them have the same left and right edges as
+every other card. The viewBox is still the card's measured inner width, so
+one unit stays one CSS pixel and text and strokes do not scale; the ratios
+(16:7, 4:3 below 600 px), the 220 px floor and the label rules stand, and the
+charts get taller with the width.
+
+**D55 The promo bar has no label (amends D9).** The line "From the makers of
+Glimta" and its string are gone; the bar is the logo, the sentence and "Get
+Glimta". A real sponsor is still labelled "Sponsor".
+
+**D56 The open screen (supersedes the hints of D32 and D50.4).** One
+dashed box as wide as the content cards, all of it the drop target: icon,
+title, one line with the size limit from `MAX_FILE_BYTES`, and one inner card
+per way in - this device, Dropbox, Google Drive, demo - each with a generic
+icon, a title, a line and a button at the bottom. Four in a row, two by two
+below 960 px, one column on a phone. The platform hints ("Glimta for Android
+saves to ...") are gone: a file from any Glimta app can be opened from either
+cloud. The status line moves into the card whose button was used, so a
+loading, error or "Continue with Google" state stays there and the row grows
+together. The click gating (D6, D50) and the second click (D52) do not
+change. That the Dropbox and Google scripts load only after a click is said
+on `/licenses` (a test pins it). "About the viewer" is glimta.app/web, a page
+of another repository; the sentence it still needs is a change there.
+
+**D57 The single-scan overview (supersedes the tiles of D17 and the
+consistency tile of D23).** Row 1: Networks, 2.4, 5, 6 GHz and Strongest
+signal as equal, centred tiles. Row 2: a full-width Connected card with the
+network name, one section per link, and security. The verdict is
+`securityConsistency` (5.3c) and nothing else:
+
+1. consistent: "same on all N BSS", N being the 5.3c group, left out for one
+   BSS and when the label was not read (an unread label is not "the same");
+2. inconsistent: the label of the connected BSS (5.3c: the first associated
+   one) and, in the warning colour, the BSSes 5.3c calls differing, by band
+   and label; "(1 of 2 BSS)" when not the whole band differs. When the
+   connected BSS is itself a differing one, the common label is named too;
+3. expected_6ghz: what differs with "expected on 6 GHz", no warning colour;
+4. unknown (own network hidden or its name not read): no security section.
+
+MFP is not part of 5.3c. It is listed beside the label; when it differs in
+the group, each value names its bands.
+
+**D58 The snapshot overview's summary (amends D29).** It had no tiles but a
+key/value card. The same facts are now tiles in the style of D57: file, site,
+area, started, ended in one row, duration, scans, warm-up scans, skipped (if
+any) and platform in the next. Nothing is added or dropped.
+
+**D59 The networks table fits from 1200 px (amends D19).** From a 1200 px
+wide window up, all fourteen columns fit the card with no sideways scroll:
+"from address" and "inferred" sit under the vendor name, long names, security
+labels and state words wrap, an MLD address may break after its third octet,
+the cell padding is smaller. The BSSID stays on one line and the font size
+is unchanged. Below 1200 px the table may still scroll in its own box.
+
+**D60 Print keeps a light colour scheme (amends D20).** With "Background
+graphics" on, Chromium painted the page margins in the screen's dark scheme;
+`color-scheme: light` in the print styles makes the whole page white. The
+overview's print spacing is a little tighter, so the first band chart still
+fits on the first page of a typical report.

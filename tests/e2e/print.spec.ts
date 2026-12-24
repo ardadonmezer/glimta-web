@@ -24,8 +24,8 @@ test("masking is on by default, mirrors the Linux tokens, is applied before prin
   await expect(page.locator(".details")).not.toContainText("v3-linux.json");
   await expect(page.locator(".details")).toContainText("2026-10-03T14:21:48+00:00");
   await expect(page.locator(".details")).not.toContainText("GMT+2");
-  // One token per network everywhere: the connected tile, its bell's label and its table row agree.
-  const connectedToken = await page.locator(".tile-connected .tile-value").textContent();
+  // One token per network everywhere: the Connected card, its bell's label and its table row agree.
+  const connectedToken = await page.locator(".connected-card .conn-name").textContent();
   expect(connectedToken).toMatch(/^network_\d+$/);
   await expect(page.locator('svg.spectrum .net-label[data-bssid="00:00:01:aa:bb:01"]')).toHaveText(connectedToken!);
   await expect(page.locator('tr[data-bssid="00:00:01:aa:bb:01"] .net-name')).toHaveText(connectedToken!);
@@ -181,6 +181,7 @@ test("in print the table has its own landscape pages and fits them without break
   await avoid(".card");
   await avoid(".chart-card");
   await avoid(".tile");
+  await avoid(".connected-card");
   const sizes = await page.locator("svg text").evaluateAll((els) => els.map((el) => parseFloat(getComputedStyle(el).fontSize)));
   expect(Math.min(...sizes)).toBeGreaterThanOrEqual(10.6);
 });

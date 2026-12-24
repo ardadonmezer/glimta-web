@@ -58,6 +58,9 @@ export function fileInput(onFile?: (file: OpenedFile) => void): HTMLInputElement
 export const localSource: FileSource = {
   id: "local",
   labelKey: "open.local",
+  icon: "device",
+  titleKey: "open.local_title",
+  textKey: "open.local_text",
   open() {
     const picker = fileInput();
     picker.value = "";

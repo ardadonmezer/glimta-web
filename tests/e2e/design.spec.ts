@@ -24,7 +24,7 @@ async function labelBoxes(page: Page): Promise<Box[][]> {
 const overlap = (a: Box, b: Box): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 for (const [width, ratio, tolerance] of [
-  [1280, 16 / 7, 0.02],
+  [1440, 16 / 7, 0.02],
   [390, 4 / 3, 0.02],
 ] as const) {
   test(`at ${width} px the charts keep their ratio, text size and label spacing, and a screenshot is written`, async ({ page }) => {
@@ -47,7 +47,6 @@ for (const [width, ratio, tolerance] of [
       expect(b.par).not.toBe("none");
       expect(Math.abs(b.w / b.h - ratio)).toBeLessThanOrEqual(ratio * tolerance);
       expect(b.rh).toBeGreaterThanOrEqual(220);
-      expect(b.rw).toBeLessThanOrEqual(960);
       // Rendered at its own size: no stretching in either direction.
       expect(Math.abs(b.rw / b.rh - b.w / b.h)).toBeLessThan(0.02);
     }
@@ -98,7 +97,7 @@ test("no screenshot, demo or document uses the Android sample derived from a rea
 });
 
 test("the open view at both widths is captured too", async ({ page }) => {
-  for (const width of [1280, 390]) {
+  for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 800 });
     await loadPage(page);
     await page.screenshot({ path: resolve(ARTIFACTS, `open-${width}.png`), fullPage: true });
@@ -148,7 +147,7 @@ test("the header, toolbar and footer are the compact pieces the brief names", as
   await expect(page.locator(".privacy")).toHaveText("Read in your browser - not sent to Glimta");
   expect(await page.locator(".footer-logo").evaluate((el) => el.getBoundingClientRect().height)).toBeLessThanOrEqual(20);
   expect(await page.locator(".sponsor-image").evaluate((el) => el.getBoundingClientRect().height)).toBeLessThanOrEqual(24);
-  await expect(page.locator(".sponsor")).toContainText("From the makers of Glimta");
+  await expect(page.locator(".sponsor .sponsor-label")).toHaveCount(0); // D55
   await expect(page.locator(".sponsor .sponsor-button")).toHaveText("Get Glimta");
   await expect(page.locator(".footer-meta a", { hasText: "Source" })).toHaveAttribute("href", "https://github.com/ardadonmezer/glimta-web"); // the public repository (D49)
   await openFixture(page, "v3-linux.json");
@@ -159,11 +158,11 @@ test("the header, toolbar and footer are the compact pieces the brief names", as
   await expect(page.locator(".site-header button, .site-header select")).toHaveCount(0);
 });
 
-test("every fact on the page comes from the file: an empty scan shows counts of zero and no strongest or connected tile", async ({ page }) => {
+test("every fact on the page comes from the file: an empty scan shows counts of zero and no strongest tile or Connected card", async ({ page }) => {
   await loadPage(page);
   await openFixture(page, "v3-empty.json");
   await expect(page.locator(".tiles .tile")).toHaveCount(4);
-  await expect(page.locator(".tile-consistency")).toHaveCount(0);
+  await expect(page.locator(".connected-card")).toHaveCount(0);
   await expect(page.locator(".tiles")).toContainText("Networks0");
   await expect(page.locator(".distributions")).toHaveCount(0);
   await expect(page.locator("svg.spectrum")).toHaveCount(0);

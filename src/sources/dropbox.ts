@@ -80,8 +80,9 @@ function opened(file: ChooserFile): OpenedFile {
 export const dropboxSource: FileSource = {
   id: "dropbox",
   labelKey: "open.dropbox",
-  noteKey: "open.dropbox_note",
-  hintKey: "open.dropbox_hint",
+  icon: "folder",
+  titleKey: "open.dropbox_title",
+  textKey: "open.dropbox_text",
   async open() {
     await loadDropins();
     const dropbox = window.Dropbox;

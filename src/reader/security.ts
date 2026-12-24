@@ -7,8 +7,10 @@ import type { NetworkRecord, ScanRecord } from "./types";
 
 /** 5.3c: the derived consistency of the user's own network. */
 export type Consistency =
-  | { result: "consistent" | "expected_6ghz"; group: NetworkRecord[] }
-  | { result: "inconsistent"; group: NetworkRecord[]; common: string | null; differing: NetworkRecord[] }
+  | { result: "consistent"; group: NetworkRecord[]; own: NetworkRecord }
+  /** `differing`: the 6 GHz BSSes step 2 leaves out. */
+  | { result: "expected_6ghz"; group: NetworkRecord[]; own: NetworkRecord; differing: NetworkRecord[] }
+  | { result: "inconsistent"; group: NetworkRecord[]; own: NetworkRecord; common: string | null; differing: NetworkRecord[] }
   | { result: "unknown"; reason: "own_network_hidden" | "no_own_network" };
 
 /** A BSS's label as 5.3c compares it: the string, or null (a label of its own). */
@@ -28,16 +30,16 @@ export function securityConsistency(record: ScanRecord): Consistency {
   const group = record.networks.filter((n) => !n.hidden && n.ssid.kind === "value" && n.ssid.value === ssid);
   const distinct = (list: NetworkRecord[]): Set<string | null> => new Set(list.map(labelOf));
   // 1. One distinct label -> consistent (a single BSS too).
-  if (distinct(group).size === 1) return { result: "consistent", group };
+  if (distinct(group).size === 1) return { result: "consistent", group, own };
   // 2. Drop 6 GHz BSSes labelled WPA3 or OWE; exactly one distinct label left -> expected_6ghz.
   const rest = group.filter((n) => !(isSix(n) && (labelOf(n) === "WPA3" || labelOf(n) === "OWE")));
-  if (rest.length && distinct(rest).size === 1) return { result: "expected_6ghz", group };
+  if (rest.length && distinct(rest).size === 1) return { result: "expected_6ghz", group, own, differing: group.filter((n) => !rest.includes(n)) };
   // 3. Otherwise inconsistent; the common label is the most frequent, ties to the first in record order.
   const counts = new Map<string | null, number>();
   for (const n of group) counts.set(labelOf(n), (counts.get(labelOf(n)) ?? 0) + 1);
   let common: string | null = labelOf(group[0]!);
   for (const n of group) if ((counts.get(labelOf(n)) ?? 0) > (counts.get(common) ?? 0)) common = labelOf(n);
-  return { result: "inconsistent", group, common, differing: group.filter((n) => labelOf(n) !== common) };
+  return { result: "inconsistent", group, own, common, differing: group.filter((n) => labelOf(n) !== common) };
 }
 
 /**

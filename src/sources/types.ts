@@ -1,3 +1,5 @@
+import type { IconName } from "../ui/icons";
+
 /**
  * A place a scan file can come from. Each source is one small module; adding
  * a provider (Google Drive, D50) means one more object in `sources`
@@ -17,10 +19,10 @@ export interface FileSource {
   id: string;
   /** Locale key of the button label. */
   labelKey: string;
-  /** Locale key of a short note under the button, if any. */
-  noteKey?: string;
-  /** Locale key of a one-line hint under the note, if any. */
-  hintKey?: string;
+  /** The source's card on the open screen (D56): its icon, and the locale keys of its title and its one line. */
+  icon: IconName;
+  titleKey: string;
+  textKey: string;
   /** Locale key of the label now, when it changes after a first click (Google Drive, D52). */
   currentLabelKey?(): string;
   /**

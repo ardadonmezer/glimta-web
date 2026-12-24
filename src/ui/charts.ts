@@ -54,18 +54,17 @@ export interface ChartLayout {
 
 /** The printable width of an A4 page at 96 dpi with the print margins of print.css (210 - 2 x 14 mm). */
 export const PRINT_WIDTH = 688;
-export const MAX_WIDTH = 960;
 export const NARROW_BELOW = 600;
 export const MIN_HEIGHT = 220;
 
 /**
  * The viewBox for a container: units are CSS pixels, so an 11-unit label is
- * 11 px on screen whatever the width. Wide: 16:7, capped at 960. Narrow
- * (below 600 px): 4:3. Print: the page width, 16:7.
+ * 11 px on screen whatever the width. Wide: 16:7, as wide as its card
+ * (D54). Narrow (below 600 px): 4:3. Print: the page width, 16:7.
  */
 export function chartLayout(containerWidth: number, print: boolean): ChartLayout {
   if (print) return { width: PRINT_WIDTH, height: Math.max(MIN_HEIGHT, Math.round((PRINT_WIDTH * 7) / 16)) };
-  const width = Math.max(280, Math.min(MAX_WIDTH, Math.floor(containerWidth)));
+  const width = Math.max(280, Math.floor(containerWidth));
   const ratio = containerWidth < NARROW_BELOW ? 3 / 4 : 7 / 16;
   return { width, height: Math.max(MIN_HEIGHT, Math.round(width * ratio)) };
 }

@@ -12,8 +12,8 @@ import { bandOf, CHAR_W, LABEL_H, PAD, tooltip, yRange, type ChartLayout } from 
 import { h, s } from "./dom";
 import { dbm, durationText, localTime, missingText, utcText } from "./format";
 import { bssidHue, hueColours, normalBssid } from "./hue";
-import { icon } from "./icons";
 import { nameNode, nameText } from "./names";
+import { tile } from "./overview";
 
 export interface SnapshotOptions {
   masker: Masker;
@@ -28,25 +28,26 @@ function timeValue(iso: string, masked: boolean): HTMLElement {
   return h("span", { class: "value mono", title: utcText(iso) }, when.local ?? iso);
 }
 
-/** D29: site, area or "No area", started / ended, duration, scan and warm-up counts. */
+/** D29, D58: file, site, area, started / ended, then duration, scan and warm-up counts and platform, as the overview's tiles. */
 export function snapshotHeader(bundle: SnapshotBundle, summary: SnapshotSummary, { masker, masked, file }: SnapshotOptions): HTMLElement {
-  const rows: Array<[Parameters<typeof icon>[0], string, HTMLElement]> = [];
-  if (file && !masked) rows.push(["file", t("header.file"), h("span", { class: "value mono" }, file.name)]);
-  rows.push(["tag", t("snapshot.site"), h("span", { class: "value" }, masker.area(bundle.site.name))]);
-  rows.push(["tag", t("snapshot.area"), bundle.area ? h("span", { class: "value" }, masker.area(bundle.area.name)) : h("span", { class: "value dim-name" }, t("snapshot.no_area"))]);
-  rows.push(["clock", t("snapshot.started"), timeValue(bundle.startedAt, masked)]);
-  rows.push(["clock", t("snapshot.ended"), timeValue(bundle.endedAt, masked)]);
+  const words = (label: string, value: string | Node): HTMLElement => tile(label, value, undefined, "", true);
+  const facts = h("div", { class: "tiles" });
+  if (file && !masked) facts.append(words(t("header.file"), h("span", { class: "value mono" }, file.name)));
+  facts.append(
+    words(t("snapshot.site"), masker.area(bundle.site.name)),
+    words(t("snapshot.area"), bundle.area ? masker.area(bundle.area.name) : h("span", { class: "dim-name" }, t("snapshot.no_area"))),
+    words(t("snapshot.started"), timeValue(bundle.startedAt, masked)),
+    words(t("snapshot.ended"), timeValue(bundle.endedAt, masked)),
+  );
+  const figures = h("div", { class: "tiles" });
   const duration = durationText(bundle.startedAt, bundle.endedAt);
-  if (duration) rows.push(["clock", t("snapshot.duration"), h("span", { class: "value mono" }, duration)]);
-  rows.push(["hash", t("snapshot.scans"), h("span", { class: "value mono" }, String(bundle.scans.length))]);
-  rows.push(["layers", t("snapshot.warmup"), h("span", { class: "value mono" }, String(bundle.warmupScans))]);
-  if (summary.invalid) rows.push(["hash", t("snapshot.skipped"), h("span", { class: "value mono warn-text" }, String(summary.invalid))]);
-  if (bundle.sourcePlatform) rows.push(["chip", t("header.platform"), h("span", { class: "value mono" }, bundle.sourcePlatform.recognised ? bundle.sourcePlatform.code : t("value.unknown"))]);
-  const dl = h("dl", { class: "details-grid" });
-  for (const [ic, label, value] of rows) dl.append(h("dt", {}, icon(ic), h("span", {}, label)), h("dd", {}, value));
-  const card = h("section", { class: "card details snapshot-details", "aria-labelledby": "snapshot-heading" }, h("h2", { id: "snapshot-heading" }, t("snapshot.heading")), dl);
-  if (masked) card.append(h("p", { class: "masked-note" }, t("print.masked_note_snapshot")));
-  return card;
+  if (duration) figures.append(tile(t("snapshot.duration"), duration));
+  figures.append(tile(t("snapshot.scans"), String(bundle.scans.length)), tile(t("snapshot.warmup"), String(bundle.warmupScans)));
+  if (summary.invalid) figures.append(tile(t("snapshot.skipped"), h("span", { class: "warn-text" }, String(summary.invalid))));
+  if (bundle.sourcePlatform) figures.append(tile(t("header.platform"), bundle.sourcePlatform.recognised ? bundle.sourcePlatform.code : t("value.unknown")));
+  const section = h("section", { class: "overview snapshot-details", "aria-labelledby": "snapshot-heading" }, h("h2", { id: "snapshot-heading" }, t("snapshot.heading")), facts, figures);
+  if (masked) section.append(h("p", { class: "masked-note" }, t("print.masked_note_snapshot")));
+  return section;
 }
 
 /** "Scan 3" with its time. */

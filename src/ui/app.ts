@@ -23,7 +23,7 @@ import type { NetworkRecord } from "../reader/types";
 import { BANDS_IN_ORDER, bandOf, chartLayout, spectrumChart, type ChartLayout } from "./charts";
 import { clear, h } from "./dom";
 import { dbm, localTime } from "./format";
-import { icon } from "./icons";
+import { icon, type IconName } from "./icons";
 import { notesSection } from "./notes";
 import { PRINT_BAR_WIDTH, detailsCard, distributionSection, overviewTiles } from "./overview";
 import { detectNamedPages, portraitPrint, removePageFooter, setPageFooter, setupPrint } from "./print";
@@ -67,6 +67,8 @@ let root: HTMLElement;
 let statusEl: HTMLElement;
 let resultsEl: HTMLElement | undefined;
 let lastWidth = 0;
+/** The input limit in the unit the page names it in. */
+const MAX_MB = Math.round(MAX_FILE_BYTES / 1024 / 1024);
 /** The third-party notices page, served by this origin (public/licenses.html, D48). Cloudflare serves it at
  * /licenses and redirects /licenses.html there, so the link uses the clean path. */
 const LICENSES_PATH = "/licenses";
@@ -129,9 +131,20 @@ function setStatus(text: string): void {
   statusEl.textContent = text;
 }
 
+/** On the open screen the status line sits in the card in use (D56); for a drop, or with no such card, under the box. */
+function placeStatus(card?: string): void {
+  const zone = document.querySelector(".open");
+  if (!zone) return;
+  setStatus("");
+  const button = card ? zone.querySelector(`[data-card="${card}"] button`) : null;
+  if (button) button.before(statusEl);
+  else zone.after(statusEl);
+}
+
 function layoutFor(width: number): ChartLayout {
-  // The chart card's inner width: the results column minus the card's padding and border.
-  return chartLayout(width - 34, state.printing);
+  // The chart card's inner width: the results column minus the card's padding (--space-4, 1rem) and border.
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 14;
+  return chartLayout(width - 2 * rem - 2, state.printing);
 }
 
 function render(): void {
@@ -207,15 +220,21 @@ function printFooterText(): string {
 function openPanel(): HTMLElement {
   const demo = h("button", { type: "button", class: "demo-button", id: "demo" }, t("open.demo"));
   demo.addEventListener("click", () => void openDemo());
+  const active = activeSources();
+  const clouds = ["dropbox", "gdrive"].every((id) => active.some((source) => source.id === id));
   const zone = h(
     "section",
     { class: "open no-print", "aria-labelledby": "open-heading" },
     h("div", { class: "open-art", "aria-hidden": "true" }, icon("radio")),
     h("h1", { id: "open-heading" }, t("open.heading")),
-    h("p", { class: "drop-hint" }, t("open.drop")),
-    h("div", { class: "source-buttons" }, ...activeSources().map((source) => sourceButton(source))),
-    h("p", { class: "small" }, t("open.size_limit", { mb: Math.round(MAX_FILE_BYTES / 1024 / 1024) })),
-    site.demo.path ? h("div", { class: "demo-row" }, demo, h("span", { class: "small" }, t("open.demo_note"))) : null,
+    h("p", { class: "drop-hint" }, t("open.drop", { mb: MAX_MB })),
+    h(
+      "div",
+      { class: "source-cards" },
+      ...active.map((source) => sourceCard(source.id, source.icon, source.titleKey, source.textKey, sourceButton(source))),
+      site.demo.path ? sourceCard("demo", "play", "open.demo_title", "open.demo_text", demo) : null,
+    ),
+    clouds ? h("p", { class: "small cloud-note" }, t("open.cloud_note")) : null,
   );
   zone.addEventListener("dragover", (event) => {
     event.preventDefault();
@@ -235,16 +254,19 @@ function sourceButton(source: FileSource): HTMLElement {
   // The local picker is the primary path; a third-party source is the secondary one.
   const button = h("button", { type: "button", class: source.id === "local" ? "primary" : "", "data-source": source.id }, t(source.currentLabelKey?.() ?? source.labelKey));
   button.addEventListener("click", () => void openFrom(source));
-  const wrap = h("div", { class: "source" }, button);
-  if (source.noteKey) wrap.append(h("p", { class: "small" }, t(source.noteKey)));
-  if (source.hintKey) wrap.append(h("p", { class: "small source-hint" }, t(source.hintKey)));
-  return wrap;
+  return button;
+}
+
+/** One way to open a file (D56): icon, title, one line, and the button at the bottom. */
+function sourceCard(id: string, iconName: IconName, titleKey: string, textKey: string, button: HTMLElement): HTMLElement {
+  return h("div", { class: "source", "data-card": id }, icon(iconName), h("h2", {}, t(titleKey)), h("p", { class: "small" }, t(textKey)), button);
 }
 
 /** The demo: a same-origin static file named in site.json (D31). */
 async function openDemo(): Promise<void> {
   if (state.busy) return;
   state.busy = true;
+  placeStatus("demo");
   try {
     const response = await fetch(site.demo.path, { cache: "no-store" });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -270,6 +292,7 @@ async function openFrom(source: FileSource): Promise<void> {
   if (state.busy) return;
   state.busy = true;
   state.error = undefined;
+  placeStatus(source.id);
   try {
     const opened = await source.open();
     if (opened === "ready") {
@@ -300,6 +323,7 @@ async function openFrom(source: FileSource): Promise<void> {
 
 async function load(opened: OpenedFile): Promise<void> {
   state.error = undefined;
+  placeStatus(opened.origin);
   setStatus(t(opened.origin === "dropbox" ? "status.downloading" : opened.origin === "gdrive" ? "status.downloading_gdrive" : "status.opening", { name: opened.name }));
   try {
     checkSize(opened.size);
@@ -334,7 +358,7 @@ function showError(error: ReadError): void {
 }
 
 function errorBox(error: ReadError): HTMLElement {
-  const params = { version: error.version ?? "", found: error.found ?? "", minimum: 3, current: 3, bundle: 1, mb: Math.round(MAX_FILE_BYTES / 1024 / 1024) };
+  const params = { version: error.version ?? "", found: error.found ?? "", minimum: 3, current: 3, bundle: 1, mb: MAX_MB };
   const key = error.code === "zip" ? `error.zip.${error.reason}` : error.code === "bundle_version" && error.version !== undefined ? "error.bundle_version_newer" : `error.${error.code}`;
   const box = h("section", { class: "error", role: "alert", tabindex: "-1" }, h("h2", {}, t("error.title")), h("p", {}, t(key, params)));
   if (error.problems?.length) box.append(h("ul", { class: "problems" }, ...error.problems.map((p) => h("li", {}, p))));

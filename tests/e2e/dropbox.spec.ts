@@ -66,12 +66,12 @@ test("after a Dropbox file, Open another file reloads the page so no third-party
   expect(await page.locator("script#dropboxjs").count()).toBe(0);
 });
 
-test("the Chooser offers .json and .zip, with the Android hint beside the button (F3, Z2)", async ({ page }) => {
+test("the Chooser offers .json and .zip and the card names no platform (Z2, D56)", async ({ page }) => {
   await page.route("https://www.dropbox.com/**", (route) =>
     route.fulfill({ status: 200, contentType: "text/javascript", body: "window.Dropbox = { choose(o) { window.__ext = o.extensions; o.cancel(); } };" }),
   );
   await loadPage(page);
-  await expect(page.locator(".source:has([data-source=\"dropbox\"]) .source-hint")).toHaveText("Glimta for Android saves to Apps/Glimta in your Dropbox.");
+  await expect(page.locator('.source[data-card="dropbox"]')).toHaveText("DropboxA scan you saved to your Dropbox.Open from Dropbox");
   await page.getByRole("button", { name: "Open from Dropbox" }).click();
   await expect(page.locator("#status")).toHaveText("Cancelled.");
   expect(await page.evaluate(() => (window as unknown as { __ext: string[] }).__ext)).toEqual([".json", ".zip"]);
