@@ -1036,7 +1036,9 @@ table.networks tbody tr.hl-row {
   width: 13px;
   height: 13px;
 }
-.sponsor {
+/* A real sponsor, and Glimta's own bar in the same place (D69). */
+.sponsor,
+.glimta-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1054,20 +1056,22 @@ table.networks tbody tr.hl-row {
   color: var(--dim);
   flex: none;
 }
-.sponsor-image {
+.sponsor-image,
+.glimta-bar-logo img {
   height: 24px;
   width: auto;
   display: block;
 }
-.sponsor-text {
+.glimta-bar-text {
   margin: 0;
   flex: 1 1 16rem;
   color: var(--text);
 }
-.sponsor a.sponsor-link {
+.sponsor a.sponsor-link,
+.glimta-bar a.glimta-bar-logo {
   display: inline-flex;
 }
-.sponsor .sponsor-button {
+.glimta-bar .glimta-bar-button {
   text-decoration: none;
   border: 1px solid var(--accent);
   color: var(--accent);
@@ -1077,7 +1081,7 @@ table.networks tbody tr.hl-row {
   white-space: nowrap;
   transition: background-color var(--ease), color var(--ease);
 }
-.sponsor .sponsor-button:hover {
+.glimta-bar .glimta-bar-button:hover {
   background: var(--accent);
   color: var(--on-accent);
 }

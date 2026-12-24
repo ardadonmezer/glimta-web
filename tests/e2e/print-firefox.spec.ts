@@ -13,7 +13,7 @@ test("Firefox: the print styles apply and the in-flow footer line stands in for 
   const display = (selector: string) => page.locator(selector).first().evaluate((el) => getComputedStyle(el).display);
   expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(255, 255, 255)");
   expect(await display(".toolbar")).toBe("none");
-  expect(await display(".sponsor")).toBe("none");
+  expect(await display(".glimta-bar")).toBe("none");
   expect(await display(".print-header")).toBe("flex");
   const marginBoxes = await page.evaluate(() => document.body.classList.contains("margin-boxes"));
   expect(await display(".print-footer")).toBe(marginBoxes ? "none" : "block");

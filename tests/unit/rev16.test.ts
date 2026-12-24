@@ -113,6 +113,15 @@ describe("delivery times (6, D63)", () => {
     expect(rangeText(s.stats[0]!, s)).toBe("-52 dBm (one scan)");
   });
 
+  it("a BSS without a usable value in a delivery-time file is listed like the others, never undecided", () => {
+    const b = timed([[1, 1.001, undefined, null, 1e10], [9, 9.001, 9.002, 9.003, "9"]]);
+    const s = summarise(b);
+    expect(s.deliveryTimes).toBe(true);
+    expect(s.stats.map((st) => [st.undecided, st.values.length, presenceText(st, s)])).toEqual(Array(5).fill([0, 2, "listed in 2 of 2 scans"]));
+    expect(s.series.flatMap((x) => x.samples.map((y) => y.freshness)).every((f) => f === "listed")).toBe(true);
+    expect([...s.stats.map((st) => rangeText(st, s)), ...snapshotNoteItems(b, s)].join(" ")).not.toMatch(/fresh|repeat/i);
+  });
+
   it("not met: the values decide, not the platform", () => {
     const heard = summarise(bundleFixture(R("android-heard-snapshot.json")));
     expect(heard.deliveryTimes).toBe(false);

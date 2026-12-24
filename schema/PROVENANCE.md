@@ -61,7 +61,7 @@ From `packaging/icons/` in `glimta` at `6c253bb`.
 | `src/assets/wordmark-on-dark.svg` | `900a919b94d49d9cc8a9d6cee97f4eee736260c5c6b6c5d24ee520c5f860c291` | - | `packaging/icons/svg/wordmark-on-dark.svg` |
 | `src/assets/wordmark-on-light.svg` | `99e08810f672938ded52b882943b1c11627550a96f9e8a60b63ce13d14e45a84` | - | `packaging/icons/svg/wordmark-on-light.svg` |
 | `src/assets/icon-teal.svg` | `06b04e3dc526005b789a760869d4d6d3f689ae1f3a7fe15ff35c78bef03c060b` | - | `packaging/icons/svg/icon-teal.svg` |
-| `public/sponsors/glimta-on-dark.svg` | `900a919b94d49d9cc8a9d6cee97f4eee736260c5c6b6c5d24ee520c5f860c291` | - | `packaging/icons/svg/wordmark-on-dark.svg` |
+| `public/brand/glimta-on-dark.svg` | `900a919b94d49d9cc8a9d6cee97f4eee736260c5c6b6c5d24ee520c5f860c291` | - | `packaging/icons/svg/wordmark-on-dark.svg` |
 | `public/favicon.ico` | `01ce77db5c744874b2b79e5e93e8797750e6d07155603f297435bdcab8e97fe9` | - | `packaging/icons/favicon/favicon.ico` |
 | `public/favicon-16.png` | `1a9bc20a447217b791ebfbe0d7dd96a7a4116c854436c0e4a9097fd31d4e3380` | - | `packaging/icons/favicon/favicon-16.png` |
 | `public/favicon-32.png` | `491beb6d79cc1a5c503a4a08767672db55082f9e97b8730272d66e65237326b8` | - | `packaging/icons/favicon/favicon-32.png` |

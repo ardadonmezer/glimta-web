@@ -63,18 +63,18 @@ for (const width of [390, 800, 1200, 1440, 1920]) {
   });
 }
 
-test("the promo bar: no label, the logo first at the card's padding and centred, then the sentence, then the button (D55)", async ({ page }) => {
+test("the Glimta bar: no label, the logo first at the card's padding and centred, then the sentence, then the button (D55)", async ({ page }) => {
   await loadPage(page);
-  const bar = page.locator(".sponsor");
+  const bar = page.locator(".glimta-bar");
   await expect(bar).not.toContainText(/from the makers/i);
   await expect(bar).toContainText("Glimta scans your WiFi on Linux, Windows and Android and writes the files this viewer opens.");
-  const [b, logo, text, button] = [await box(bar), await box(bar.locator(".sponsor-image")), await box(bar.locator(".sponsor-text")), await box(bar.locator(".sponsor-button"))];
+  const [b, logo, text, button] = [await box(bar), await box(bar.locator(".glimta-bar-logo img")), await box(bar.locator(".glimta-bar-text")), await box(bar.locator(".glimta-bar-button"))];
   const padding = await bar.evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft) + 1);
   expect(Math.abs(logo.left - b.left - padding)).toBeLessThanOrEqual(1);
   expect(Math.abs((logo.top + logo.bottom) / 2 - (b.top + b.bottom) / 2)).toBeLessThanOrEqual(1);
   expect(text.left).toBeGreaterThan(logo.right);
   expect(button.left).toBeGreaterThanOrEqual(text.right);
-  await expect(bar.locator(".sponsor-button")).toHaveAttribute("href", "https://glimta.app");
+  await expect(bar.locator(".glimta-bar-button")).toHaveAttribute("href", "https://glimta.app");
 });
 
 const CARDS = [

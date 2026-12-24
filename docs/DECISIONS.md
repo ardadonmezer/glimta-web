@@ -1229,3 +1229,21 @@ they hold.
 **D68 Section 9 "until which version".** The older-Linux wordings hold for all
 of 0.1.x, so they say "Linux 0.1.x". A file with origin `nl80211` was not
 written by 0.1.x and does not get them.
+
+**D69 Our own bar is not a sponsor (amends D9 and D55).** The fallback of the
+sponsor slot is Glimta's own bar, not an advertisement, but it carried the
+slot's class names. EasyList hides `.sponsor-link` and `.sponsor-text`
+everywhere, so with an ad blocker only the button was left.
+
+1. The bar has names of its own: `glimta-bar`, `glimta-bar-logo`,
+   `glimta-bar-text`, `glimta-bar-button`. No `sponsor` class anywhere in its
+   markup, and its links are `rel="noopener noreferrer"`, without `sponsored`.
+2. The Glimta logo files moved from `public/sponsors/` to `public/brand/`,
+   same bytes; the path in `schema/PROVENANCE.md`, our own record, moved along.
+3. **The boundary:** a real sponsor entry keeps the `sponsor` class names, the
+   "Sponsor" label, `rel="sponsored noopener noreferrer"` and its images under
+   `/sponsors/`. A visitor's blocker may hide it, and that is respected: third-
+   party advertising is never renamed, moved or disguised to get past one.
+4. The look does not change, and neither block is in the print or PDF output.
+5. The names and the path were checked by hand against EasyList of 2026-12-24.
+   The tests carry a fixed list of hiding rules and fetch nothing.

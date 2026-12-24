@@ -146,9 +146,10 @@ test("the header, toolbar and footer are the compact pieces the brief names", as
   expect(logo).toBeLessThanOrEqual(32);
   await expect(page.locator(".privacy")).toHaveText("Read in your browser - not sent to Glimta");
   expect(await page.locator(".footer-logo").evaluate((el) => el.getBoundingClientRect().height)).toBeLessThanOrEqual(20);
-  expect(await page.locator(".sponsor-image").evaluate((el) => el.getBoundingClientRect().height)).toBeLessThanOrEqual(24);
-  await expect(page.locator(".sponsor .sponsor-label")).toHaveCount(0); // D55
-  await expect(page.locator(".sponsor .sponsor-button")).toHaveText("Get Glimta");
+  expect(await page.locator(".glimta-bar-logo img").evaluate((el) => el.getBoundingClientRect().height)).toBeLessThanOrEqual(24);
+  await expect(page.locator(".glimta-bar")).toHaveText(/^Glimta scans your WiFi .* opens\.Get Glimta$/); // no label (D55)
+  await expect(page.locator('[class*="sponsor"], [rel~="sponsored"]')).toHaveCount(0); // D69
+  await expect(page.locator(".glimta-bar .glimta-bar-button")).toHaveText("Get Glimta");
   await expect(page.locator(".footer-meta a", { hasText: "Source" })).toHaveAttribute("href", "https://github.com/ardadonmezer/glimta-web"); // the public repository (D49)
   await openFixture(page, "v3-linux.json");
   const toolbar = page.locator(".toolbar");

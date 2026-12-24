@@ -8,8 +8,8 @@ test("a malicious SSID is rendered as text and runs nothing", async ({ page }) =
     void d.dismiss();
   });
   await loadPage(page);
-  // Every image on the page is a bundled asset or a sponsor file from this origin.
-  const foreignImages = page.locator('img:not([src^="data:"]):not([src^="/sponsors/"])');
+  // Every image on the page is a bundled asset, a Glimta logo or a sponsor file from this origin.
+  const foreignImages = page.locator('img:not([src^="data:"]):not([src^="/brand/"]):not([src^="/sponsors/"])');
   expect(await foreignImages.count()).toBe(0);
   await openFixture(page, "v3-malicious-ssid.json");
   await expect(page.getByRole("table")).toBeVisible();
