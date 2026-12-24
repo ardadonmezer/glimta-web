@@ -58,14 +58,14 @@ test("an interface name that embeds a MAC becomes a card token; the source is re
 
 const PDF_ONLY = "page.pdf is Chromium only; Firefox and WebKit check the print media instead";
 
-test("the print view is a white report with our footer and no sponsor; the masked PDF carries no name, address, vendor, card or file name (E3)", async ({ page, browserName }, testInfo) => {
+test("the print view is a white report with our footer and no Glimta bar; the masked PDF carries no name, address, vendor, card or file name (E3)", async ({ page, browserName }, testInfo) => {
   await loadPage(page);
   await openFixture(page, "v3-linux.json");
   await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
   await page.emulateMedia({ media: "print" });
 
   const display = (selector: string) => page.locator(selector).first().evaluate((el) => getComputedStyle(el).display);
-  expect(await display(".sponsor")).toBe("none");
+  expect(await display(".glimta-bar")).toBe("none");
   expect(await display(".toolbar")).toBe("none");
   expect(await display(".site-header")).toBe("none");
   expect(await display(".print-header")).toBe("flex");
