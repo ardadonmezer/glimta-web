@@ -8,7 +8,8 @@ import { t } from "../i18n";
 import type { Masker } from "../mask";
 import type { NetworkRecord } from "../reader/types";
 import { h } from "./dom";
-import { DASH, hasControl, missingText, nameParts, namePlain } from "./format";
+import { hasControl } from "./control";
+import { DASH, missingText, nameParts, namePlain } from "./format";
 
 type Name =
   | { kind: "masked"; token: string; hidden: boolean }
@@ -50,8 +51,17 @@ export function nameText(n: NetworkRecord, masker: Masker): string {
 /** Whether a shown name holds characters the display rule boxes (for the notes). */
 export const nameHasControl = (n: NetworkRecord): boolean => !n.hidden && n.ssid.kind === "value" && hasControl(n.ssid.value);
 
-/** Linux 0.1.0 writes iw's escape text for some names (L9-9, L9-21); it is shown as written. */
+/** Linux 0.1.x writes iw's escape text for some names (L9-9, L9-21); it is shown as written. */
 export const looksEscaped = (n: NetworkRecord): boolean => n.ssid.kind === "value" && /\\x[0-9a-f]{2}/i.test(n.ssid.value);
+
+/** Text of a file as HTML children: boxed codes for control characters, faint edge spaces (3.3). */
+export function markedText(raw: string): Array<string | HTMLElement> {
+  return nameParts(raw).map((part) => {
+    if (part.kind === "text") return part.text;
+    if (part.kind === "code") return h("span", { class: "ctl-code" }, part.code);
+    return h("span", { class: "edge-space", title: t("name.edge_space") }, "␠");
+  });
+}
 
 /** The name as HTML: boxed codes and faint edge spaces, a hex chip, the hidden word. */
 export function nameNode(n: NetworkRecord, masker: Masker, linux010 = false): HTMLElement {
@@ -59,15 +69,8 @@ export function nameNode(n: NetworkRecord, masker: Masker, linux010 = false): HT
   switch (name.kind) {
     case "masked":
       return h("span", { class: "net-name" }, name.token, name.hidden ? h("span", { class: "chip chip-hidden" }, t("value.hidden")) : null);
-    case "name": {
-      const el = h("span", { class: "net-name", title: linux010 && looksEscaped(n) ? t("name.escape_text") : undefined });
-      for (const part of nameParts(name.raw)) {
-        if (part.kind === "text") el.append(part.text);
-        else if (part.kind === "code") el.append(h("span", { class: "ctl-code" }, part.code));
-        else el.append(h("span", { class: "edge-space", title: t("name.edge_space") }, "␠"));
-      }
-      return el;
-    }
+    case "name":
+      return h("span", { class: "net-name", title: linux010 && looksEscaped(n) ? t("name.escape_text") : undefined }, ...markedText(name.raw));
     case "hex":
       return h("span", { class: "net-name" }, h("span", { class: "mono" }, name.hex), " ", h("span", { class: "chip chip-qualifier", title: t("name.hex_title") }, t("name.hex_chip")));
     case "hidden":

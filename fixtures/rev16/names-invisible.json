@@ -1,0 +1,206 @@
+{
+  "kind": "snapshot",
+  "bundle_version": 1,
+  "source_platform": "linux",
+  "meta": {
+    "site": {
+      "id": "s",
+      "name": "Site؜‎‏  "
+    },
+    "area": {
+      "id": "a",
+      "name": "Area؜‎‏  "
+    },
+    "started_at": "2026-12-20T10:00:00+00:00",
+    "ended_at": "2026-12-20T10:00:12+00:00",
+    "warmup_scans": 0
+  },
+  "scans": [
+    {
+      "schema_version": 3,
+      "scanned_at": "2026-12-20T10:00:04+00:00",
+      "source_platform": "linux",
+      "interface": "card؜‎‏  ",
+      "source": "nl80211:card؜‎‏  ",
+      "networks": [
+        {
+          "bssid": "02:00:00:16:00:01",
+          "ssid": "A؜‎‏  B",
+          "hidden": false,
+          "freq_mhz": 2437,
+          "band": "2.4",
+          "channel": 6,
+          "channel_source": "ds",
+          "width_mhz": 20,
+          "center_freq_mhz": 2437,
+          "center_source": "primary",
+          "signal_dbm": -52,
+          "generation": 7,
+          "generation_basis": {
+            "ie": "eht",
+            "ignored": null
+          },
+          "associated": true,
+          "station_count": null,
+          "channel_utilisation": null,
+          "encrypted": true,
+          "security": "WPA3",
+          "mfp": "required",
+          "group_cipher": "CCMP-128",
+          "pairwise_ciphers": [
+            "CCMP-128"
+          ],
+          "akm_suites": [
+            "SAE"
+          ],
+          "wps": false,
+          "rm_neighbor_report": true,
+          "bss_transition": true,
+          "ft": false,
+          "not_applicable_fields": [
+            "center_freq2_mhz",
+            "mld_address",
+            "mlo_link_id"
+          ],
+          "vendor": "V؜‎‏  ",
+          "vendor_basis": "oui",
+          "last_seen_boottime_s": 1000
+        },
+        {
+          "bssid": "02:00:00:16:00:02",
+          "ssid": "Meadow",
+          "hidden": false,
+          "freq_mhz": 5180,
+          "band": "5",
+          "channel": 36,
+          "channel_source": "ht",
+          "width_mhz": 80,
+          "center_freq_mhz": 5210,
+          "center_source": "vht",
+          "signal_dbm": -72,
+          "generation": 7,
+          "generation_basis": {
+            "ie": "eht",
+            "ignored": null
+          },
+          "associated": false,
+          "station_count": null,
+          "channel_utilisation": null,
+          "encrypted": true,
+          "security": "WPA3",
+          "mfp": "required",
+          "group_cipher": "CCMP-128",
+          "pairwise_ciphers": [
+            "CCMP-128"
+          ],
+          "akm_suites": [
+            "SAE"
+          ],
+          "wps": false,
+          "rm_neighbor_report": true,
+          "bss_transition": true,
+          "ft": false,
+          "not_applicable_fields": [
+            "center_freq2_mhz",
+            "mld_address",
+            "mlo_link_id"
+          ],
+          "last_seen_boottime_s": 1001
+        }
+      ]
+    },
+    {
+      "schema_version": 3,
+      "scanned_at": "2026-12-20T10:00:12+00:00",
+      "source_platform": "linux",
+      "interface": "card؜‎‏  ",
+      "source": "nl80211:card؜‎‏  ",
+      "networks": [
+        {
+          "bssid": "02:00:00:16:00:01",
+          "ssid": "A؜‎‏  B",
+          "hidden": false,
+          "freq_mhz": 2437,
+          "band": "2.4",
+          "channel": 6,
+          "channel_source": "ds",
+          "width_mhz": 20,
+          "center_freq_mhz": 2437,
+          "center_source": "primary",
+          "signal_dbm": -54,
+          "generation": 7,
+          "generation_basis": {
+            "ie": "eht",
+            "ignored": null
+          },
+          "associated": true,
+          "station_count": null,
+          "channel_utilisation": null,
+          "encrypted": true,
+          "security": "WPA3",
+          "mfp": "required",
+          "group_cipher": "CCMP-128",
+          "pairwise_ciphers": [
+            "CCMP-128"
+          ],
+          "akm_suites": [
+            "SAE"
+          ],
+          "wps": false,
+          "rm_neighbor_report": true,
+          "bss_transition": true,
+          "ft": false,
+          "not_applicable_fields": [
+            "center_freq2_mhz",
+            "mld_address",
+            "mlo_link_id"
+          ],
+          "vendor": "V؜‎‏  ",
+          "vendor_basis": "oui",
+          "last_seen_boottime_s": 1008
+        },
+        {
+          "bssid": "02:00:00:16:00:02",
+          "ssid": "Meadow",
+          "hidden": false,
+          "freq_mhz": 5180,
+          "band": "5",
+          "channel": 36,
+          "channel_source": "ht",
+          "width_mhz": 80,
+          "center_freq_mhz": 5210,
+          "center_source": "vht",
+          "signal_dbm": -69,
+          "generation": 7,
+          "generation_basis": {
+            "ie": "eht",
+            "ignored": null
+          },
+          "associated": false,
+          "station_count": null,
+          "channel_utilisation": null,
+          "encrypted": true,
+          "security": "WPA3",
+          "mfp": "required",
+          "group_cipher": "CCMP-128",
+          "pairwise_ciphers": [
+            "CCMP-128"
+          ],
+          "akm_suites": [
+            "SAE"
+          ],
+          "wps": false,
+          "rm_neighbor_report": true,
+          "bss_transition": true,
+          "ft": false,
+          "not_applicable_fields": [
+            "center_freq2_mhz",
+            "mld_address",
+            "mlo_link_id"
+          ],
+          "last_seen_boottime_s": 1009
+        }
+      ]
+    }
+  ]
+}

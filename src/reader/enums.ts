@@ -1,10 +1,12 @@
 /**
- * The closed value lists of the shared contract rev 13
+ * The closed value lists of the shared contract rev 16
  * (schema/shared-export-schema-v1-draft.md, sections 3.1, 3.2, 5). A value
  * outside its list is shown as "unknown" and the file is kept (principle 4):
  * a newer writer may add one, and a reader never refuses a file over a label.
  */
 export const PLATFORMS = ["linux", "windows", "android"] as const;
+/** 3.1: the part of `source` before the first colon. */
+export const SOURCE_ORIGINS = ["iw", "nl80211", "wifimanager", "wlanapi", "mock"] as const;
 export const BANDS = ["2.4", "5", "6"] as const;
 export const CHANNEL_SOURCES = ["ds", "ht", "freq"] as const;
 /** 5.1. */
@@ -37,4 +39,10 @@ export interface Coded {
 
 export function coded(code: string, list: readonly string[]): Coded {
   return { code, recognised: list.includes(code) };
+}
+
+/** 3.1: `<origin>:<detail>`. The detail is text and is never parsed for meaning. */
+export function sourceOf(source: string): { origin: Coded; detail: string | undefined } {
+  const colon = source.indexOf(":");
+  return { origin: coded(colon < 0 ? source : source.slice(0, colon), SOURCE_ORIGINS), detail: colon < 0 ? undefined : source.slice(colon + 1) };
 }

@@ -1,0 +1,49 @@
+{
+  "schema_version": 3,
+  "scanned_at": "2026-12-20T10:00:04+00:00",
+  "source_platform": "linux",
+  "interface": "card 1",
+  "source": "carrier-pigeon:loft 3",
+  "networks": [
+    {
+      "bssid": "02:00:00:16:00:01",
+      "ssid": "Orchard",
+      "hidden": false,
+      "freq_mhz": 2437,
+      "band": "2.4",
+      "channel": 6,
+      "channel_source": "ds",
+      "width_mhz": 20,
+      "center_freq_mhz": 2437,
+      "center_source": "primary",
+      "signal_dbm": -52,
+      "generation": 7,
+      "generation_basis": {
+        "ie": "eht",
+        "ignored": null
+      },
+      "associated": false,
+      "station_count": null,
+      "channel_utilisation": null,
+      "encrypted": true,
+      "security": "WPA3",
+      "mfp": "required",
+      "group_cipher": "CCMP-128",
+      "pairwise_ciphers": [
+        "CCMP-128"
+      ],
+      "akm_suites": [
+        "SAE"
+      ],
+      "wps": false,
+      "rm_neighbor_report": true,
+      "bss_transition": true,
+      "ft": false,
+      "not_applicable_fields": [
+        "center_freq2_mhz",
+        "mld_address",
+        "mlo_link_id"
+      ]
+    }
+  ]
+}

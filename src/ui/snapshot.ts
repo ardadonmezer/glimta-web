@@ -12,7 +12,7 @@ import { bandOf, CHAR_W, LABEL_H, PAD, tooltip, yRange, type ChartLayout } from 
 import { h, s } from "./dom";
 import { dbm, durationText, localTime, missingText, utcText } from "./format";
 import { bssidHue, hueColours, normalBssid } from "./hue";
-import { nameNode, nameText } from "./names";
+import { markedText, nameNode, nameText } from "./names";
 import { tile } from "./overview";
 
 export interface SnapshotOptions {
@@ -32,10 +32,10 @@ function timeValue(iso: string, masked: boolean): HTMLElement {
 export function snapshotHeader(bundle: SnapshotBundle, summary: SnapshotSummary, { masker, masked, file }: SnapshotOptions): HTMLElement {
   const words = (label: string, value: string | Node): HTMLElement => tile(label, value, undefined, "", true);
   const facts = h("div", { class: "tiles" });
-  if (file && !masked) facts.append(words(t("header.file"), h("span", { class: "value mono" }, file.name)));
+  if (file && !masked) facts.append(words(t("header.file"), h("span", { class: "value mono" }, ...markedText(file.name))));
   facts.append(
-    words(t("snapshot.site"), masker.area(bundle.site.name)),
-    words(t("snapshot.area"), bundle.area ? masker.area(bundle.area.name) : h("span", { class: "dim-name" }, t("snapshot.no_area"))),
+    words(t("snapshot.site"), h("span", {}, ...markedText(masker.area(bundle.site.name)))),
+    words(t("snapshot.area"), bundle.area ? h("span", {}, ...markedText(masker.area(bundle.area.name))) : h("span", { class: "dim-name" }, t("snapshot.no_area"))),
     words(t("snapshot.started"), timeValue(bundle.startedAt, masked)),
     words(t("snapshot.ended"), timeValue(bundle.endedAt, masked)),
   );
@@ -152,7 +152,7 @@ export function signalChart(bundle: SnapshotBundle, summary: SnapshotSummary, op
     const colour = hueColours.bellStroke(hue, print);
     const name = nameText(series.first, masker);
     const st = statsBy.get(series.bssid)!;
-    const lineText = [name, masker.ap(series.bssid), presenceText(st, summary.counted), rangeText(st)];
+    const lineText = [name, masker.ap(series.bssid), presenceText(st, summary), rangeText(st, summary)];
     const group = s("g", { class: "net-group series", "data-bssid": series.bssid, tabindex: 0, role: "img", "aria-label": lineText.join(", ") });
     // Lines join consecutive scans in which the BSS has a signal; a gap stays a gap.
     let run: string[] = [];
@@ -174,9 +174,9 @@ export function signalChart(bundle: SnapshotBundle, summary: SnapshotSummary, op
     flush();
     for (const sample of series.samples) {
       if (sample.signal === undefined) continue;
-      // Fresh samples filled, cache repeats as rings (section 6); warm-up dimmed.
+      // Fresh samples filled, repeats as rings, with delivery times every sample alike (section 6); warm-up dimmed.
       const cls = `point point-${sample.freshness}${sample.warmup ? " point-warmup" : ""}`;
-      group.append(s("circle", { cx: x(sample.scanIndex), cy: y(sample.signal), r: 3.2, class: cls, stroke: colour, ...(sample.freshness === "fresh" ? { fill: colour } : {}) }));
+      group.append(s("circle", { cx: x(sample.scanIndex), cy: y(sample.signal), r: 3.2, class: cls, stroke: colour, ...(sample.freshness === "fresh" || sample.freshness === "listed" ? { fill: colour } : {}) }));
     }
     group.append(s("title", {}, lineText.join(", ")));
     const last = [...series.samples].reverse().find((x) => x.signal !== undefined);
@@ -215,15 +215,15 @@ export function signalChart(bundle: SnapshotBundle, summary: SnapshotSummary, op
   return { svg, labelsOmitted };
 }
 
-/** Section 6 presence: fresh in x of N scans (addendum R2). */
-export function presenceText(st: NetworkStats, counted: number): string {
-  return t("snapshot.presence", { x: st.freshScans, n: counted });
+/** Section 6 presence: listed in x of N scans with delivery times, else reported as fresh in x of N (D63). */
+export function presenceText(st: NetworkStats, summary: SnapshotSummary): string {
+  return summary.deliveryTimes ? t("snapshot.presence_listed", { x: st.returned, n: summary.counted }) : t("snapshot.presence", { x: st.freshScans, n: summary.counted });
 }
 
-/** min / mean / max over fresh samples (section 6); one value is one value; none is a sentence (section 6). */
-export function rangeText(st: NetworkStats): string {
-  if (st.fresh.length === 0) return t("snapshot.no_fresh_signal");
-  if (st.fresh.length === 1) return t("snapshot.one_value", { value: dbm(st.fresh[0]!) });
+/** min / mean / max over the values of section 6; one value is one value; none is a sentence (section 6). */
+export function rangeText(st: NetworkStats, summary: SnapshotSummary): string {
+  if (st.values.length === 0) return t("snapshot.no_fresh_signal");
+  if (st.values.length === 1) return t(summary.deliveryTimes ? "snapshot.one_value_listed" : "snapshot.one_value", { value: dbm(st.values[0]!) });
   return t("snapshot.range", { min: dbm(st.min!), mean: dbm(st.mean!), max: dbm(st.max!) });
 }
 
@@ -242,10 +242,10 @@ export function statsTable(summary: SnapshotSummary, masker: Masker, print: bool
         h("td", { class: "col-bssid mono" }, masker.ap(st.bssid)),
         h("td", { class: "col-band" }, bandOf(n) ? t("unit.ghz_band", { band: bandOf(n)! }) : n.band.kind === "value" ? t("value.unknown") : missingText(n.band.kind)),
         h("td", { class: "col-channel num" }, n.channel.kind === "value" ? String(n.channel.value) : missingText(n.channel.kind)),
-        h("td", { class: "col-presence", title: st.undecided ? t("snapshot.undecided", { count: st.undecided }) : undefined }, presenceText(st, summary.counted), st.undecided ? h("span", { class: "secondary" }, t("snapshot.undecided", { count: st.undecided })) : null),
+        h("td", { class: "col-presence", title: st.undecided ? t("snapshot.undecided", { count: st.undecided }) : undefined }, presenceText(st, summary), st.undecided ? h("span", { class: "secondary" }, t("snapshot.undecided", { count: st.undecided })) : null),
       ];
-      if (st.fresh.length >= 2) cells.push(h("td", { class: "num mono" }, dbm(st.min!)), h("td", { class: "num mono" }, dbm(st.mean!)), h("td", { class: "num mono" }, dbm(st.max!)));
-      else cells.push(h("td", { class: "stat-merged", colspan: 3 }, rangeText(st)));
+      if (st.values.length >= 2) cells.push(h("td", { class: "num mono" }, dbm(st.min!)), h("td", { class: "num mono" }, dbm(st.mean!)), h("td", { class: "num mono" }, dbm(st.max!)));
+      else cells.push(h("td", { class: "stat-merged", colspan: 3 }, rangeText(st, summary)));
       return h("tr", { "data-bssid": st.bssid }, ...cells);
     });
   const table = h("table", { class: "networks stats" }, h("caption", { class: "visually-hidden" }, t("snapshot.stats_caption", { count: summary.stats.length, n: summary.counted })), h("thead", {}, head), h("tbody", {}, ...rows));
@@ -254,7 +254,7 @@ export function statsTable(summary: SnapshotSummary, masker: Masker, print: bool
 
 /** The notes of a snapshot: warm-up excluded, invalid scans, order, freshness (D27-D29). */
 export function snapshotNoteItems(bundle: SnapshotBundle, summary: SnapshotSummary): string[] {
-  const items: string[] = [t("snapshot.note_freshness")];
+  const items: string[] = [t(summary.deliveryTimes ? "snapshot.note_delivery" : "snapshot.note_freshness")];
   items.push(bundle.warmupScans ? t("snapshot.note_warmup", { count: summary.warmup }) : t("snapshot.note_no_warmup"));
   if (summary.warmupExceeds) items.push(t("snapshot.note_warmup_exceeds", { warmup: bundle.warmupScans, scans: bundle.scans.length }));
   if (summary.invalid) items.push(t("snapshot.note_invalid", { count: summary.invalid }));

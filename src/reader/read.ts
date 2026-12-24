@@ -21,9 +21,11 @@ import {
   SECURITY_LABELS,
   VENDOR_BASIS,
   coded,
+  sourceOf,
   type Coded,
 } from "./enums";
 import { MANIFEST, entryNameProblem, isZip, readEntries } from "./zip";
+import { NUMERIC_FIELDS, OBSERVATION_FIELDS, isUnusable } from "./ranges";
 import { ScanReadError, type BundleScan, type Field, type NetworkRecord, type ReadError, type ScanDocument, type ScanRecord, type SnapshotBundle } from "./types";
 
 /** The schema version this reader is written against. */
@@ -45,7 +47,6 @@ type Raw = Record<string, unknown>;
 const UPGRADERS: Array<(version: number, record: Raw) => [number, Raw]> = [];
 
 const isInt = (v: unknown): v is number => Number.isInteger(v);
-const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const isStr = (v: unknown): v is string => typeof v === "string";
 const isBool = (v: unknown): v is boolean => typeof v === "boolean";
 const isStrList = (v: unknown): v is string[] => Array.isArray(v) && v.every(isStr);
@@ -58,7 +59,8 @@ const orNull =
     v === null || check(v);
 
 // Type predicates per key. A key that is present must pass; absence is a
-// real state (not recorded) and is never a problem here.
+// real state (not recorded) and is never a problem here. The number fields are
+// not here: an unusable number is unknown, not a broken file (3.6, ranges.ts).
 const TOP_REQUIRED: Record<string, (v: unknown) => boolean> = {
   scanned_at: isStr,
   source_platform: isStr,
@@ -74,25 +76,15 @@ const NET_OPTIONAL: Record<string, (v: unknown) => boolean> = {
   ssid: orNull(isStr),
   ssid_hex: isHex,
   hidden: isBool,
-  freq_mhz: orNull(isInt),
   band: orNull(isStr),
-  channel: orNull(isInt),
   channel_source: orNull(isStr),
-  width_mhz: orNull(isInt),
-  center_freq_mhz: orNull(isInt),
-  center_freq2_mhz: orNull(isInt),
   center_source: orNull(isStr),
-  signal_dbm: orNull(isNum),
-  last_seen_boottime_s: orNull(isNum),
   encrypted: orNull(isBool),
   security: orNull(isStr),
-  generation: orNull(isInt),
   generation_basis: (v) => v === null || isBasis(v),
   associated: isBool,
   vendor: orNull(isStr),
   vendor_basis: isStr,
-  station_count: orNull(isInt),
-  channel_utilisation: orNull(isInt),
   mfp: orNull(isStr),
   group_cipher: orNull(isStr),
   pairwise_ciphers: orNull(isStrList),
@@ -102,11 +94,10 @@ const NET_OPTIONAL: Record<string, (v: unknown) => boolean> = {
   bss_transition: orNull(isBool),
   ft: orNull(isBool),
   mld_address: orNull(isStr),
-  mlo_link_id: orNull(isInt),
   not_applicable_fields: isStrList,
 };
 const TOP_KNOWN = new Set(["schema_version", ...Object.keys(TOP_REQUIRED), ...Object.keys(TOP_OPTIONAL)]);
-const NET_KNOWN = new Set(["bssid", ...Object.keys(NET_OPTIONAL)]);
+const NET_KNOWN = new Set(["bssid", ...Object.keys(NET_OPTIONAL), ...Object.keys(NUMERIC_FIELDS), ...OBSERVATION_FIELDS]);
 /** Section 4.3: the fields whose not_applicable claim needs the record's own evidence. */
 const MLD_FIELDS = ["mld_address", "mlo_link_id"];
 
@@ -142,8 +133,11 @@ function upgrade(data: unknown): { record: Raw; original: number } {
   return { record, original: version };
 }
 
-/** A key that is present with a value other than null (section 4.1: "carries a value"). */
-const carries = (obj: Raw, key: string): boolean => Object.hasOwn(obj, key) && obj[key] !== null;
+/** A key that is present with a value other than null (section 4.1: "carries a value"); an unusable number is none (3.6). */
+const carries = (obj: Raw, key: string): boolean => Object.hasOwn(obj, key) && obj[key] !== null && !isUnusable(key, obj[key]);
+
+/** A not_*_fields list without the observation fields, which are ignored here too (3.7). */
+const listOf = (value: unknown): string[] => (isStrList(value) ? value.filter((f) => !OBSERVATION_FIELDS.includes(f)) : []);
 
 /** Every shape problem in one pass - a hand-edited file is easier to fix from the whole list. */
 function validate(record: Raw): string[] {
@@ -171,7 +165,7 @@ function validate(record: Raw): string[] {
   // same scope. A record-level list covers the record and every BSS (the
   // contract's own example: not_available fields are omitted on every BSS).
   for (const list of ["not_available_fields", "not_applicable_fields"] as const) {
-    const names = isStrList(record[list]) ? record[list] : [];
+    const names = listOf(record[list]);
     for (const name of names) {
       if (carries(record, name)) problems.push(`${name} is listed in ${list} but carries a value`);
       networks.forEach((network, i) => {
@@ -180,8 +174,8 @@ function validate(record: Raw): string[] {
     }
   }
   networks.forEach((network, i) => {
-    if (!isObj(network) || !isStrList(network["not_applicable_fields"])) return;
-    for (const name of network["not_applicable_fields"]) {
+    if (!isObj(network)) return;
+    for (const name of listOf(network["not_applicable_fields"])) {
       if (carries(network, name)) problems.push(`networks[${i}].${name} is listed in its not_applicable_fields but carries a value`);
     }
   });
@@ -196,13 +190,15 @@ interface Lists {
 /**
  * Resolve one key to its Field, applying section 4 of the contract: a value
  * wins (validate() has refused a listed field that carries one); otherwise a
- * listing; otherwise null is "unread" and absence is "not recorded".
+ * listing; otherwise an unusable number is unknown (3.6), null is "unread" and
+ * absence is "not recorded".
  */
 function field<T>(raw: Raw, key: string, lists: Lists, map: (v: unknown) => T = (v) => v as T): Field<T> {
   if (carries(raw, key)) return { kind: "value", value: map(raw[key]) };
   if (lists.notAvailable.has(key)) return { kind: "not_available" };
   if (lists.notApplicable.has(key)) return { kind: "not_applicable" };
-  return key in raw ? { kind: "unread" } : { kind: "not_recorded" };
+  if (!Object.hasOwn(raw, key)) return { kind: "not_recorded" };
+  return { kind: raw[key] === null ? "unread" : "unusable" };
 }
 
 /** generation_basis is one object; its two codes become two fields. */
@@ -219,7 +215,7 @@ function network(raw: Raw, recordLists: Lists, context: { linux010: boolean; mld
   // Section 4.3, reader rule: a not_applicable claim for an MLD field in a
   // record where no BSS carries the key is unsupported - read as no claim,
   // also in the list every other consumer (the notes) reads.
-  const own = supported(isStrList(raw["not_applicable_fields"]) ? raw["not_applicable_fields"] : [], context.mldEvidence);
+  const own = supported(listOf(raw["not_applicable_fields"]), context.mldEvidence);
   const notApplicable = new Set([...recordLists.notApplicable, ...own]);
   const lists: Lists = { notAvailable: recordLists.notAvailable, notApplicable };
   const str = (v: unknown) => String(v);
@@ -229,7 +225,7 @@ function network(raw: Raw, recordLists: Lists, context: { linux010: boolean; mld
   const suites = (names: readonly string[]) => (v: unknown) => (v as unknown[]).map((s) => coded(String(s), names));
 
   let centerFreq2Mhz = field(raw, "center_freq2_mhz", lists, num);
-  // L9-4: Linux 0.1.0 writes null on every non-80+80 BSS; in its files that null is no claim.
+  // L9-4: Linux 0.1.x writes null on every non-80+80 BSS; in its files that null is no claim.
   if (context.linux010 && centerFreq2Mhz.kind === "unread") centerFreq2Mhz = { kind: "not_recorded" };
 
   return {
@@ -269,6 +265,7 @@ function network(raw: Raw, recordLists: Lists, context: { linux010: boolean; mld
     mldAddress: field(raw, "mld_address", lists, str),
     mloLinkId: field(raw, "mlo_link_id", lists, num),
     notApplicable: own,
+    unusable: Object.keys(NUMERIC_FIELDS).filter((k) => Object.hasOwn(raw, k) && isUnusable(k, raw[k])),
     unknownKeys: Object.keys(raw).filter((k) => !NET_KNOWN.has(k)),
   };
 }
@@ -276,10 +273,15 @@ function network(raw: Raw, recordLists: Lists, context: { linux010: boolean; mld
 /** A not_applicable_fields list without the MLD claims 4.3 does not support in this record. */
 const supported = (names: string[], mldEvidence: boolean): string[] => (mldEvidence ? names : names.filter((f) => !MLD_FIELDS.includes(f)));
 
-/** D23: a record as Linux 0.1.0 writes it - platform linux, none of the 0.2.0 features. */
+/**
+ * D23, D68: a record as Linux 0.1.x writes it - platform linux, none of the
+ * 0.2.0 features. 0.1.x names the origin `iw` on every route (L9-25), so
+ * `nl80211` is a later writer.
+ */
 function isLinux010(record: Raw, networks: Raw[]): boolean {
   if (record["source_platform"] !== "linux") return false;
   if ("not_available_fields" in record || "not_applicable_fields" in record) return false;
+  if (isStr(record["source"]) && sourceOf(record["source"]).origin.code === "nl80211") return false;
   return !networks.some((n) => ["not_applicable_fields", "mld_address", "mlo_link_id", "ssid_hex"].some((k) => k in n));
 }
 
@@ -293,8 +295,8 @@ export function readScanData(data: unknown): ScanRecord {
   const linux010 = isLinux010(record, rawNetworks);
   // Section 4.3: the record's evidence is a BSS carrying the mld_address key (value or null).
   const mldEvidence = rawNetworks.some((n) => "mld_address" in n);
-  const notAvailable = isStrList(record["not_available_fields"]) ? record["not_available_fields"] : [];
-  const notApplicable = supported(isStrList(record["not_applicable_fields"]) ? record["not_applicable_fields"] : [], mldEvidence);
+  const notAvailable = listOf(record["not_available_fields"]);
+  const notApplicable = supported(listOf(record["not_applicable_fields"]), mldEvidence);
   const lists: Lists = { notAvailable: new Set(notAvailable), notApplicable: new Set(notApplicable) };
   return {
     schemaVersion: CURRENT_SCHEMA,

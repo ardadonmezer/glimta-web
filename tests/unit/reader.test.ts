@@ -148,7 +148,6 @@ describe("refusals", () => {
       "source_platform has the wrong type: 7",
       "networks[0] missing bssid",
       "networks[1] is not an object",
-      'networks[2].signal_dbm has the wrong type: "loud"',
       "networks[2].akm_suites has the wrong type: [1]",
     ]);
   });

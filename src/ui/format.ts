@@ -2,11 +2,13 @@
 import { t } from "../i18n";
 import type { Coded } from "../reader/enums";
 import type { Field, MissingKind } from "../reader/types";
+import { codePoint, hasControl } from "./control";
 
 /**
  * The shared words for "no value" (design tokens `shared_words`; D25):
  * null -> "unread", absent -> "not recorded", not_available -> "not
- * collected", not_applicable -> "not applicable".
+ * collected", not_applicable -> "not applicable"; an unusable number (3.6)
+ * -> "unknown".
  */
 export function missingText(kind: MissingKind): string {
   return t(`value.${kind}`);
@@ -59,15 +61,6 @@ export function signalClass(dbmValue: number): SignalClass {
 }
 export const barsText = (c: SignalClass): string => t("signal.bars", { n: c.bars });
 
-/**
- * SSID display (tokens `ssid_display`; 3.3): these characters are never
- * shown raw - Unicode Cc, the bidi controls, the line and paragraph
- * separators, the direction marks and the Arabic letter mark.
- */
-const CONTROL_RE = /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069\u2028\u2029\u200e\u200f\u061c]/u;
-export const hasControl = (text: string): boolean => CONTROL_RE.test(text);
-const codePoint = (ch: string): string => `U+${ch.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}`;
-
 export type NamePart = { kind: "text"; text: string } | { kind: "code"; code: string } | { kind: "edge_space" };
 
 /** A name split into text runs, boxed codes and faint edge spaces; the stored value is untouched. */
@@ -75,7 +68,7 @@ export function nameParts(name: string): NamePart[] {
   const parts: NamePart[] = [];
   const chars = Array.from(name);
   chars.forEach((ch, i) => {
-    if (CONTROL_RE.test(ch)) parts.push({ kind: "code", code: codePoint(ch) });
+    if (hasControl(ch)) parts.push({ kind: "code", code: codePoint(ch) });
     else if (ch === " " && (i === 0 || i === chars.length - 1)) parts.push({ kind: "edge_space" });
     else {
       const last = parts[parts.length - 1];

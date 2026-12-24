@@ -21,12 +21,13 @@ a demo") and the page shows it as the shared export contract
 - **a snapshot** (a JSON bundle, or a zip with a `manifest.json`): the site,
   area, times and scan counts, a list of the scans (each opens as a single
   scan), the signal of every network over the scans and, per network, in how
-  many scans it had a fresh sample, with min / max / mean over fresh samples
-  only; warm-up scans are drawn but never counted;
+  many scans the platform reported it as fresh, with min / max / mean over
+  those; or, when the file records only when each scan list was delivered, in
+  how many scans it was listed. Warm-up scans are drawn but never counted;
 - what the file does not say, in the contract's words: **unread** (null),
   **not recorded** (absent; a dash in the tables), **not collected**,
   **not applicable**, and **unknown** only for a value the viewer does not
-  recognise - shown, never refused, never guessed;
+  recognise or a number outside the contract's range - shown, never refused, never guessed;
 - vendor names from the file, or derived from the address by the contract's
   rule 5.5 and marked so;
 - "Save as PDF" through the browser's print dialog: a white report, with

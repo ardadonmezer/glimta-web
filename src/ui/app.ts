@@ -21,6 +21,7 @@ import type { FileSource, OpenedFile } from "../sources/types";
 import { resolveVendors, type VendorView } from "../vendor/resolve";
 import type { NetworkRecord } from "../reader/types";
 import { BANDS_IN_ORDER, bandOf, chartLayout, spectrumChart, type ChartLayout } from "./charts";
+import { neutral } from "./control";
 import { clear, h } from "./dom";
 import { dbm, localTime } from "./format";
 import { icon, type IconName } from "./icons";
@@ -128,7 +129,7 @@ export function mount(container: HTMLElement): void {
 }
 
 function setStatus(text: string): void {
-  statusEl.textContent = text;
+  statusEl.textContent = neutral(text);
 }
 
 /** On the open screen the status line sits in the card in use (D56); for a drop, or with no such card, under the box. */
@@ -538,8 +539,8 @@ function renderSnapshotSummary(container: HTMLElement, bundle: SnapshotBundle): 
         "ul",
         { class: "legend", "aria-label": t("chart.legend") },
         h("li", { class: "pill" }, h("span", { class: "swatch swatch-hue", "aria-hidden": "true" }), t("chart.legend_hue")),
-        h("li", { class: "pill" }, h("span", { class: "swatch swatch-point", "aria-hidden": "true" }), t("snapshot.legend_fresh")),
-        h("li", { class: "pill" }, h("span", { class: "swatch swatch-ring", "aria-hidden": "true" }), t("snapshot.legend_repeat")),
+        h("li", { class: "pill" }, h("span", { class: "swatch swatch-point", "aria-hidden": "true" }), t(s.deliveryTimes ? "snapshot.legend_listed" : "snapshot.legend_fresh")),
+        s.deliveryTimes ? null : h("li", { class: "pill" }, h("span", { class: "swatch swatch-ring", "aria-hidden": "true" }), t("snapshot.legend_repeat")),
         s.stats.some((st) => st.undecided) ? h("li", { class: "pill" }, h("span", { class: "swatch swatch-ring swatch-dashed", "aria-hidden": "true" }), t("snapshot.legend_undecided")) : null,
         bundle.warmupScans ? h("li", { class: "pill" }, h("span", { class: "swatch swatch-warmup", "aria-hidden": "true" }), t("snapshot.legend_warmup")) : null,
       ),
@@ -598,8 +599,10 @@ function renderScan(container: HTMLElement, record: ScanRecord): void {
   }
   notDrawn += record.networks.filter((n) => bandOf(n) === undefined).length;
   if (record.networks.length) {
+    // With no `true` in the record the page says nothing about the connection, in the legend either (L9-26, D64).
+    const connected = record.networks.some((n) => n.associated.kind === "value" && n.associated.value);
     const pill = (cls: string, text: string): HTMLElement => h("li", { class: "pill" }, h("span", { class: `swatch swatch-${cls}`, "aria-hidden": "true" }), text);
-    charts.append(h("ul", { class: "legend", "aria-label": t("chart.legend") }, pill("hue", t("chart.legend_hue")), pill("spread", t("chart.legend_spread")), pill("marker", t("chart.legend_marker")), pill("connected", t("chart.legend_connected"))));
+    charts.append(h("ul", { class: "legend", "aria-label": t("chart.legend") }, pill("hue", t("chart.legend_hue")), pill("spread", t("chart.legend_spread")), pill("marker", t("chart.legend_marker")), connected ? pill("connected", t("chart.legend_connected")) : null));
   }
 
   const plan = planColumns(record.networks, vendors, state.masked);

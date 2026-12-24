@@ -6,13 +6,14 @@
  */
 import { t } from "../i18n";
 import type { Masker } from "../mask";
+import { sourceOf } from "../reader/enums";
 import { securityConsistency } from "../reader/security";
 import type { NetworkRecord, ScanRecord } from "../reader/types";
 import { BANDS_IN_ORDER, bandOf } from "./charts";
 import { h, s } from "./dom";
 import { barsText, codeText, dbm, fieldText, fileSize, localTime, missingText, signalClass } from "./format";
 import { icon } from "./icons";
-import { nameText } from "./names";
+import { markedText, nameText } from "./names";
 
 export interface DetailsOptions {
   masker: Masker;
@@ -21,6 +22,13 @@ export interface DetailsOptions {
 }
 
 type Row = { icon: Parameters<typeof icon>[0]; label: string; value: string; mono?: boolean; secondary?: string; badge?: string };
+
+/** 3.1: the source as written; an origin outside the closed list is "unknown". Masked: the origin only (D30, D62). */
+function sourceText(source: string, masker: Masker): string {
+  const { origin, detail } = sourceOf(source);
+  if (origin.recognised) return masker.source(source);
+  return masker.masked || detail === undefined ? t("value.unknown") : `${t("value.unknown")}:${detail}`;
+}
 
 /** The key/value card. Only fields the file carries make a row. */
 export function detailsCard(record: ScanRecord, { masker, masked, file }: DetailsOptions): HTMLElement {
@@ -54,14 +62,14 @@ export function detailsCard(record: ScanRecord, { masker, masked, file }: Detail
     rows.push({ icon: "radio", label: t("header.interface"), value: record.interface.kind === "value" ? masker.card(record.interface.value) : missingText(record.interface.kind), mono: true });
   }
   if (record.source.kind !== "not_recorded") {
-    rows.push({ icon: "tag", label: t("header.source"), value: record.source.kind === "value" ? masker.source(record.source.value) : missingText(record.source.kind), mono: true });
+    rows.push({ icon: "tag", label: t("header.source"), value: record.source.kind === "value" ? sourceText(record.source.value, masker) : missingText(record.source.kind), mono: true });
   }
   rows.push({ icon: "hash", label: t("header.networks"), value: String(record.networks.length), mono: true });
 
   const dl = h("dl", { class: "details-grid" });
   for (const row of rows) {
     const dt = h("dt", {}, icon(row.icon), h("span", {}, row.label));
-    const dd = h("dd", {}, h("span", { class: row.mono ? "value mono" : "value" }, row.value));
+    const dd = h("dd", {}, h("span", { class: row.mono ? "value mono" : "value" }, ...markedText(row.value)));
     if (row.badge) dd.append(" ", h("span", { class: "chip chip-ok" }, row.badge));
     if (row.secondary) dd.append(h("span", { class: "secondary" }, row.secondary));
     dl.append(dt, dd);
@@ -114,13 +122,16 @@ const bandText = (n: NetworkRecord): string => {
 function connectedCard(record: ScanRecord, masker: Masker): HTMLElement | null {
   // Several BSSes may be associated (MLO links, 3.2): every one is listed.
   const connected = record.networks.filter((n) => n.associated.kind === "value" && n.associated.value);
+  // None: no card and no statement. Producers still write false where they do not know the link (L9-26).
   if (!connected.length) return null;
+  // The key missing on any BSS: the links shown may not be all of them, so their number is not given as a total (3.2, D64).
+  const partial = record.networks.some((n) => n.associated.kind !== "value");
   const part = (cls: string, ...children: Array<HTMLElement | null>): HTMLElement => h("div", { class: `conn-part ${cls}` }, ...children);
   const names = [...new Set(connected.map((n) => nameText(n, masker)))].join(", ");
   return h(
     "div",
     { class: "connected-card" },
-    part("conn-network", h("span", { class: "tile-label" }, connected.length > 1 ? t("overview.connected_links", { count: connected.length }) : t("overview.connected")), h("span", { class: "conn-value conn-name" }, names)),
+    part("conn-network", h("span", { class: "tile-label" }, connected.length > 1 && !partial ? t("overview.connected_links", { count: connected.length }) : t("overview.connected")), h("span", { class: "conn-value conn-name" }, names), partial ? h("span", { class: "conn-note" }, t("overview.other_links")) : null),
     ...connected.map((n) =>
       part(
         "conn-link",
@@ -154,24 +165,28 @@ function groupByText(nets: NetworkRecord[], text: (n: NetworkRecord) => string):
 function securityPart(record: ScanRecord): HTMLElement | null {
   const c = securityConsistency(record);
   if (c.result === "unknown") return null;
-  const label = securityText(c.own);
-  const same = c.result === "consistent" && c.group.length > 1 && c.own.security.kind === "value";
+  // The connected BSS's label; when the file does not record it, the one the others agree on (D64).
+  const shown = c.compared.includes(c.own) ? c.own : c.compared.find((n) => c.result === "consistent" || !c.differing.includes(n))!;
+  const label = securityText(shown);
+  const same = c.result === "consistent" && c.compared.length > 1 && shown.security.kind === "value";
+  const missing = c.group.length - c.compared.length;
   const notes: string[] = [];
   if (c.result !== "consistent") {
     // For an expected 6 GHz difference, only what is not the shown label; an inconsistent group lists all 5.3c names.
     const listed = c.result === "expected_6ghz" ? c.differing.filter((n) => securityText(n) !== label) : c.differing;
     for (const [text, nets] of groupByText(listed, securityText)) notes.push(t(new Set(nets.map(bandText)).size > 1 ? "overview.differ" : "overview.differs", { bands: bandList(nets, c.group), label: text }));
-    const rest = securityText(c.group.find((n) => !c.differing.includes(n))!);
-    if (c.differing.includes(c.own) && rest !== label) notes.push(t(c.result === "expected_6ghz" ? "overview.other_bands" : "overview.common_label", { label: rest }));
+    const rest = securityText(c.compared.find((n) => !c.differing.includes(n))!);
+    if (c.differing.includes(shown) && rest !== label) notes.push(t(c.result === "expected_6ghz" ? "overview.other_bands" : "overview.common_label", { label: rest }));
     if (c.result === "expected_6ghz") notes.push(t("overview.expected_6ghz"));
   }
+  if (missing && !same) notes.push(t("overview.security_missing", { missing, count: c.group.length }));
   // MFP is no part of 5.3c: one value only when every BSS of the group has it.
   const mfps = groupByText(c.group, (n) => fieldText(n.mfp, codeText));
   const mfp = mfps.size === 1 ? [...mfps.keys()][0]! : [...mfps].map(([value, nets]) => t("overview.mfp_on", { value, bands: bandList(nets, c.group) })).join("; ");
   return h(
     "div",
     { class: `conn-part conn-security conn-${c.result}` },
-    h("span", { class: "tile-label" }, same ? t("overview.own_security_same", { count: c.group.length }) : t("overview.own_security")),
+    h("span", { class: "tile-label" }, !same ? t("overview.own_security") : missing ? t("overview.own_security_same_part", { same: c.compared.length, count: c.group.length, missing }) : t("overview.own_security_same", { count: c.group.length })),
     h("span", { class: "conn-value" }, label),
     notes.length ? h("span", { class: c.result === "inconsistent" ? "conn-note warn-text" : "conn-note" }, notes.join(" · ")) : null,
     h("span", { class: "conn-note conn-mfp" }, t("overview.mfp", { value: mfp })),

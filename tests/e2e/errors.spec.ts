@@ -25,7 +25,8 @@ test("a malformed file lists what is wrong; a not_available conflict is invalid"
   await loadPage(page);
   await openFixture(page, "invalid-shape.json");
   await expect(page.getByRole("alert")).toContainText("does not match");
-  await expect(page.locator(".problems li")).toHaveCount(6);
+  // Contract 3.6: a string in signal_dbm is unknown, no longer a reason to refuse the file (D65).
+  await expect(page.locator(".problems li")).toHaveCount(5);
   await openFixture(page, "v3-not-available-conflict.json");
   await expect(page.locator(".problems li")).toHaveText(["networks[0].station_count is listed in the record's not_available_fields but carries a value"]);
   await openFixture(page, "not-json.txt");
@@ -63,7 +64,7 @@ test("unrecognised values are shown as unknown, never refused", async ({ page })
   const row = page.locator("table.networks tbody tr").first();
   await expect(row.locator("td.col-band")).toHaveText("unknown");
   await expect(row.locator("td.col-mfp")).toHaveText("unknown");
-  await expect(page.locator(".notes")).toContainText("shown as \"unknown\": source_platform=ios, band=60");
+  await expect(page.locator(".notes")).toContainText("shown as \"unknown\": source_platform=ios, source=future, band=60");
 });
 
 test("a minimal record says not recorded and unread rather than inventing values", async ({ page }) => {

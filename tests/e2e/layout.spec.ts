@@ -189,7 +189,8 @@ test("Connected card: one link and one BSS says no 'same on all'; unread values 
     { ...N5, security: null, mfp: null, associated: true, signal_dbm: null },
     { ...N24, security: null, mfp: null },
   ]);
-  await expect(page.locator(".conn-part")).toHaveText(["ConnectedOrchard", "5 GHz · channel 100unread", "Securityencrypted, type unknownMFP unread"]);
+  // The second BSS has no `associated` key: contract 3.2 (D64).
+  await expect(page.locator(".conn-part")).toHaveText(["ConnectedOrchardOther links may not be recorded.", "5 GHz · channel 100unread", "Securityencrypted, type unknownMFP unread"]);
 });
 
 test("Connected card: inconsistent security names what differs in words, in the warning colour (D57)", async ({ page }) => {
