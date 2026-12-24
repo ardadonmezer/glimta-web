@@ -48,7 +48,8 @@ export function sortNetworks(networks: NetworkRecord[], key: SortKey): NetworkRe
 export type ColumnKey = "ssid" | "bssid" | "vendor" | "band" | "channel" | "width" | "signal" | "security" | "mfp" | "generation" | "stations" | "utilisation" | "features" | "mld";
 export const COLUMNS: ColumnKey[] = ["ssid", "bssid", "vendor", "band", "channel", "width", "signal", "security", "mfp", "generation", "stations", "utilisation", "features", "mld"];
 
-const hasValue = (f: Field<unknown>): boolean => f.kind === "value";
+/** A value, or a number that cannot be used: the file carries the field either way. */
+const hasValue = (f: Field<unknown>): boolean => f.kind === "value" || f.kind === "unusable";
 
 /** Whether at least one row has something to show in the column (D19). */
 function columnHasData(key: ColumnKey, n: NetworkRecord, vendors: Map<NetworkRecord, VendorView>): boolean {
@@ -263,12 +264,7 @@ function row(n: NetworkRecord, options: TableOptions, state: { dashes: boolean }
   cells.stations = valueCell(n.stationCount, "col-stations num", String);
   cells.utilisation = valueCell(n.channelUtilisation, "col-utilisation num", (v) => t("unit.percent", { value: utilisationPercent(v) }), n.channelUtilisation.kind === "value" ? `${n.channelUtilisation.value}/255` : undefined);
 
-  const features: string[] = [];
-  if (n.wps.kind === "value" && n.wps.value) features.push(t("table.flag_wps"));
-  if (n.rmNeighborReport.kind === "value" && n.rmNeighborReport.value) features.push("802.11k");
-  if (n.bssTransition.kind === "value" && n.bssTransition.value) features.push("802.11v");
-  if (n.ft.kind === "value" && n.ft.value) features.push("802.11r");
-  cells.features = features.length ? h("td", { class: "col-features wrap" }, features.join(", ")) : n.wps.kind === "value" ? h("td", { class: "col-features wrap" }, t("table.flags_none")) : missing(n.wps.kind, "col-features wrap");
+  cells.features = featuresCell(n, missing);
 
   // MLO (4.3): the MLD address (masked mld_<n>) and the link id.
   if (n.mldAddress.kind === "value") {
@@ -277,6 +273,31 @@ function row(n: NetworkRecord, options: TableOptions, state: { dashes: boolean }
   } else cells.mld = missing(n.mldAddress.kind, "col-mld");
 
   return h("tr", { "data-bssid": n.bssid }, ...groupsOf(options).map((g) => (g.length === 1 ? cells[g[0]!]! : stackCell(g, cells))));
+}
+
+/**
+ * The four flags: the ones that are set, "none" only when every flag was
+ * read, and by name each one the file gives no value for - the block may be
+ * partial (4.4). All four without a value for one reason: that word alone.
+ */
+function featuresCell(n: NetworkRecord, missing: (kind: Exclude<Field<unknown>["kind"], "value">, cls: string) => HTMLTableCellElement): HTMLTableCellElement {
+  const cls = "col-features wrap";
+  const flags: Array<[string, Field<boolean>]> = [
+    [t("table.flag_wps"), n.wps],
+    ["802.11k", n.rmNeighborReport],
+    ["802.11v", n.bssTransition],
+    ["802.11r", n.ft],
+  ];
+  const set: string[] = [];
+  const gaps = new Map<Exclude<Field<unknown>["kind"], "value">, string[]>();
+  for (const [name, f] of flags) {
+    if (f.kind !== "value") gaps.set(f.kind, [...(gaps.get(f.kind) ?? []), name]);
+    else if (f.value) set.push(name);
+  }
+  for (const [kind, names] of gaps) if (names.length === flags.length) return missing(kind, cls);
+  if (!gaps.size) return h("td", { class: cls }, set.length ? set.join(", ") : t("table.flags_none"));
+  const parts = [...gaps].map(([kind, names]) => t("table.flags_missing", { state: missingText(kind), names: names.join(", ") }));
+  return h("td", { class: cls }, [...(set.length ? [set.join(", ")] : []), ...parts].join("; "));
 }
 
 /** D44: one cell holding the group's cells as lines; every line after the first names its column. */
@@ -296,7 +317,7 @@ function stackCell(group: ColumnKey[], cells: Partial<Record<ColumnKey, HTMLTabl
 function securityCell(n: NetworkRecord, missing: (kind: Exclude<Field<unknown>["kind"], "value">, cls: string) => HTMLTableCellElement): HTMLTableCellElement {
   const suites = (f: Field<Coded[]>): string => (f.kind === "value" ? (f.value.length ? f.value.map(suiteText).join(", ") : t("table.suites_none")) : missingText(f.kind));
   const groupCipher = n.groupCipher.kind === "value" ? suiteText(n.groupCipher.value) : missingText(n.groupCipher.kind);
-  const title = n.akmSuites.kind === "value" ? t("table.suites", { akm: suites(n.akmSuites), pairwise: suites(n.pairwiseCiphers), group: groupCipher }) : undefined;
+  const title = [n.akmSuites, n.pairwiseCiphers, n.groupCipher].some((f) => f.kind === "value") ? t("table.suites", { akm: suites(n.akmSuites), pairwise: suites(n.pairwiseCiphers), group: groupCipher }) : undefined;
   if (n.security.kind === "value") {
     return h("td", { class: "col-security", title }, n.security.value.recognised ? securityChip(n.security.value.code) : t("value.unknown"));
   }

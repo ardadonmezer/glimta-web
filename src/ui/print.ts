@@ -4,6 +4,8 @@
  * dialog opens - from the button and from Ctrl+P alike - and undone
  * afterwards; the charts are re-laid out for the page width meanwhile.
  */
+import { neutral } from "./control";
+
 export interface PrintHooks {
   /** Re-render for print (masked when wanted, page-width charts) or back for the screen. Synchronous. */
   setPrinting(printing: boolean, masked: boolean): void;
@@ -64,7 +66,7 @@ export const portraitPrint = (doc: Document = document): boolean => doc.document
 export function setPageFooter(sheet: CSSStyleSheet | undefined, text: string, ofWord: string): number | undefined {
   if (!sheet) return undefined;
   const clean = (v: string): string => v.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/[\n\r]/g, " ");
-  const escaped = clean(text);
+  const escaped = clean(neutral(text));
   ofWord = clean(ofWord);
   // The footer ink is the print token, read from the stylesheet rather than repeated here.
   const ink = getComputedStyle(document.documentElement).getPropertyValue("--print-ink-muted").trim() || "currentColor";

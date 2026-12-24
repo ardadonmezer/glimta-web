@@ -1146,3 +1146,86 @@ GHSA-p4f5-76q4-ffq7, a critical flaw in Vite's development server when it is
 exposed to the network. The published site is static and does not run that
 server. 8.3.7 is the smallest fixed release; the gate stays as it is, and no
 other direct dependency changes (Vite brings its own newer Rolldown and PostCSS).
+
+## Contract rev 16
+
+Approved by Arda on 2026-12-24. The viewer goes from rev 13 straight to rev
+16; `schema_version` stays 3 and files written to an older revision still
+open. Writer rules and the parsing of raw elements (3.5, 4.3, the vector
+files) are not this viewer's. CSP, headers, OAuth scope and identifiers are
+unchanged.
+
+**D62 The contract file, source and interface (3.1).**
+
+1. Vendored: sha256 `0b5ea11c...dfef4`, 65282 bytes, delivered inside the
+   task message and accepted by its hash (`schema/PROVENANCE.md`).
+2. The origins of `source` are a closed list (`iw`, `nl80211`,
+   `wifimanager`, `wlanapi`, `mock`). Another origin reads "unknown", is
+   named in the notes and never refuses the file. What follows the first
+   colon is shown as plain text and not interpreted.
+3. Masked, the interface is `card_<n>` and the source its origin alone, on
+   every platform (D30 already did this; Windows aliases and "card 1" follow
+   it). An unknown origin can be any text, so a masked report says "unknown"
+   and leaves it out of the notes.
+
+**D63 Freshness and delivery times (3.2, 6).** The test looks at the values
+only, never at the platform, and only at a bundle (JSON or zip).
+
+1. Met when every readable scan has two or more BSSes with a usable
+   `last_seen_boottime_s` and the values of each scan lie within 10 ms, the
+   limit included. A scan with fewer than two usable values proves nothing,
+   so the test is not met. Null, missing and unusable values are skipped.
+   Warm-up scans are scans of the bundle and are tested; a scan that cannot
+   be read is skipped, as section 7 skips it. A bundle of one scan counts.
+2. The spread is compared in whole microseconds (the unit the producers
+   round to), so a difference of exactly 10 ms is not decided by floating
+   point.
+3. Met: "listed in N of M scans", min / mean / max over every listed scan
+   with a signal, one kind of dot, no ring and no ring legend, and the one
+   note on delivery. The words "fresh" and "repeated" appear nowhere, also
+   not in class names or accessible names.
+4. Not met: "reported as fresh in N of M scans", the contract's name for it.
+   The column is called "Presence" in both cases.
+5. M still leaves warm-up scans out (D27-D29). Section 7 keeps warm-up open,
+   so there is no conflict.
+
+**D64 Missing keys: `associated` and the element list (3.2, 4.4, 5.3c;
+amends D57).**
+
+1. Several BSSes may be `true`; `mld_address` never makes a link.
+2. No `true`: no Connected card, no "connected" legend entry, nothing said
+   about the connection. Files still write false where the link is not known.
+3. Some `true` and the key missing (or null) on any BSS: the known links,
+   without their number, and "Other links may not be recorded." The notes
+   name the field as not recorded.
+4. The security keys are read one by one; each missing one is "not
+   recorded", never "no" or "none". `encrypted` and `security` both missing
+   are "not recorded", not Open.
+5. 5.3c does not say what a missing label is. Null stays a label of its own;
+   a missing key is no claim, so that BSS is left out and counted in words
+   ("same on 2 of 3 BSS, 1 not recorded"). No label left: no statement.
+6. Contradictory values of older Android files are shown as written.
+
+**D65 Numeric ranges (3.6).** A number outside its range, a bool, a string or
+an infinity is "unknown": never clamped, never drawn, sorted, averaged or
+used in the delivery test, and never a reason to refuse the file. The notes
+name the fields. Read the same way although 3.6 does not name them: arrays,
+objects and fractions in whole-number fields, `mlo_link_id` outside 0..14
+(3.2) and a `generation` that is not a whole number. Such a value beside a
+`not_*_fields` listing is no contradiction, as it carries no value. `NaN` is
+not JSON; a file with it is still "not a JSON file".
+
+**D66 Characters never printed raw (3.3).** U+061C, U+200E, U+200F, U+2028 and
+U+2029 join the control and bidi characters. `dom.ts` passes every text and
+every `title`, `aria-label` and `alt` through one function, so a new view
+cannot forget it. The visible form is unchanged: a boxed code, or `<U+XXXX>`
+where no box can be drawn.
+
+**D67 Observation fields (3.7).** `element_ids`, `element_ids_truncated`,
+`elements_source`, `beacon_interval_tu`, `capability` and `country` are
+accepted and ignored: not shown, not named in a note, not printed, whatever
+they hold.
+
+**D68 Section 9 "until which version".** The older-Linux wordings hold for all
+of 0.1.x, so they say "Linux 0.1.x". A file with origin `nl80211` was not
+written by 0.1.x and does not get them.

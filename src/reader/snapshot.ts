@@ -1,7 +1,8 @@
 /**
  * Aggregates over a snapshot's scans (contract section 6; D28). Nothing is
- * stored in the file; everything here is computed from the scans, and only
- * from fresh samples.
+ * stored in the file; everything here is computed from the scans: from fresh
+ * samples, or from every listed scan when the file's times are delivery times
+ * (D63).
  */
 import type { BundleScan, NetworkRecord, ScanRecord, SnapshotBundle } from "./types";
 
@@ -11,8 +12,12 @@ export interface Sample {
   warmup: boolean;
   network: NetworkRecord;
   signal: number | undefined;
-  /** Section 6: fresh, a repeat (cache), or undecidable (last_seen_boottime_s missing). */
-  freshness: "fresh" | "repeat" | "undecided";
+  /**
+   * Section 6: fresh, a repeat (the value did not advance), or undecidable
+   * (last_seen_boottime_s missing). "listed" when the values are delivery
+   * times: then no sample is told fresh or repeated.
+   */
+  freshness: "fresh" | "repeat" | "undecided" | "listed";
 }
 
 export interface NetworkSeries {
@@ -25,25 +30,29 @@ export interface NetworkSeries {
 export interface NetworkStats {
   bssid: string;
   first: NetworkRecord;
-  /** Non-warm-up valid scans that returned this BSS (cache repeats included). */
+  /** Non-warm-up valid scans that returned this BSS (cache repeats included): presence with delivery times. */
   returned: number;
   /**
-   * Presence (section 6; addendum R2): non-warm-up scans with a fresh sample
-   * of this BSS. A BSS missing from a scan is never "gone"; a repeat is not
-   * a sample.
+   * Presence without delivery times (section 6; addendum R2): non-warm-up
+   * scans in which this BSS was reported as fresh. A BSS missing from a scan
+   * is never "gone"; a repeat is not a sample.
    */
   freshScans: number;
   /** Fresh samples with a signal, outside warm-up. */
   fresh: number[];
   /** Samples outside warm-up whose freshness could not be decided. */
   undecided: number;
+  /** The signals min / mean / max are taken over: the fresh ones, or with delivery times every listed scan's. */
+  values: number[];
   min: number | undefined;
-  /** Section 6: min / max / mean, over fresh samples only. */
+  /** Section 6: min / max / mean, over `values`. */
   mean: number | undefined;
   max: number | undefined;
 }
 
 export interface SnapshotSummary {
+  /** Section 6: last_seen_boottime_s says when the list was delivered, not when a network was heard. */
+  deliveryTimes: boolean;
   /** Valid scans outside warm-up: the N of "seen in x of N". */
   counted: number;
   warmup: number;
@@ -66,6 +75,35 @@ export function mean(values: number[]): number | undefined {
 
 const num = (f: NetworkRecord["signalDbm"]): number | undefined => (f.kind === "value" ? f.value : undefined);
 
+/** Section 6: the values of one scan lie within 10 ms of each other. */
+const DELIVERY_LIMIT_US = 10_000;
+
+/**
+ * Section 6, the delivery-time test: every scan of the bundle has two or more
+ * records with a usable value, and within each scan those values lie within
+ * 10 ms. Told from the values only, never from the platform. A scan that could
+ * not be read is skipped (section 7); warm-up scans count (D63). The spread
+ * is compared in whole microseconds, the finest step a producer writes, so
+ * the binary fraction of a value never decides at the limit.
+ */
+export function hasDeliveryTimes(bundle: SnapshotBundle): boolean {
+  const scans = okScans(bundle);
+  return (
+    scans.length > 0 &&
+    scans.every(({ record }) => {
+      const times = record.networks.map((n) => num(n.lastSeenBoottimeS)).filter((v): v is number => v !== undefined);
+      if (times.length < 2) return false;
+      let lo = Infinity;
+      let hi = -Infinity;
+      for (const v of times) {
+        lo = Math.min(lo, v);
+        hi = Math.max(hi, v);
+      }
+      return Math.round((hi - lo) * 1e6) <= DELIVERY_LIMIT_US;
+    })
+  );
+}
+
 /**
  * Freshness (section 6): fresh when the BSS was absent from the previous scan
  * or its last_seen_boottime_s grew. The previous scan is the bundle's previous
@@ -73,6 +111,7 @@ const num = (f: NetworkRecord["signalDbm"]): number | undefined => (f.kind === "
  * its last_seen_boottime_s grew since the last valid scan, otherwise undecided.
  */
 export function summarise(bundle: SnapshotBundle): SnapshotSummary {
+  const deliveryTimes = hasDeliveryTimes(bundle);
   const seriesBy = new Map<string, NetworkSeries>();
   let previous: Map<string, NetworkRecord> | undefined;
   // After an invalid scan, the true previous scan is unknown: only a grown
@@ -96,7 +135,8 @@ export function summarise(bundle: SnapshotBundle): SnapshotSummary {
       current.set(n.bssid, n);
       const before = previous?.get(n.bssid);
       let freshness: Sample["freshness"];
-      if (afterGap) {
+      if (deliveryTimes) freshness = "listed";
+      else if (afterGap) {
         const a = before ? num(before.lastSeenBoottimeS) : undefined;
         const b = num(n.lastSeenBoottimeS);
         freshness = a !== undefined && b !== undefined && b > a ? "fresh" : "undecided";
@@ -119,7 +159,9 @@ export function summarise(bundle: SnapshotBundle): SnapshotSummary {
   // A network seen only in warm-up scans has no place in the statistics (D28).
   const stats = series.filter((s) => s.samples.some((x) => !x.warmup)).map((s): NetworkStats => {
     const counting = s.samples.filter((x) => !x.warmup);
-    const fresh = counting.filter((x) => x.freshness === "fresh" && x.signal !== undefined).map((x) => x.signal!);
+    const signals = (list: Sample[]): number[] => list.filter((x) => x.signal !== undefined).map((x) => x.signal!);
+    const fresh = signals(counting.filter((x) => x.freshness === "fresh"));
+    const values = deliveryTimes ? signals(counting) : fresh;
     return {
       bssid: s.bssid,
       first: s.first,
@@ -127,12 +169,14 @@ export function summarise(bundle: SnapshotBundle): SnapshotSummary {
       freshScans: counting.filter((x) => x.freshness === "fresh").length,
       fresh,
       undecided: counting.filter((x) => x.freshness === "undecided").length,
-      min: fresh.length ? Math.min(...fresh) : undefined,
-      mean: mean(fresh),
-      max: fresh.length ? Math.max(...fresh) : undefined,
+      values,
+      min: values.length ? Math.min(...values) : undefined,
+      mean: mean(values),
+      max: values.length ? Math.max(...values) : undefined,
     };
   });
   return {
+    deliveryTimes,
     counted,
     warmup: bundle.scans.filter((s) => s.warmup).length,
     invalid: bundle.scans.filter((s) => !s.ok).length,

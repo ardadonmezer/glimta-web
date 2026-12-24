@@ -18,7 +18,7 @@ the live site, as noted; "open" means it still needs someone.
 | "Source" link | done (2026-12-04, D49) | the repository is public; `links.source` is `https://github.com/ardadonmezer/glimta-web`; the footer tests expect the link, and the live check opened it |
 | "Licenses" page | done (D48) | `public/licenses.html`, linked from the footer; `tests/e2e/licenses.spec.ts`, `tests/unit/licenses.test.ts`, post-deploy check |
 | Open from Google Drive | on (2026-12-04, D53) | Picker + Identity Services, click-gated (D50, D51), sign-in on a second click (D52); Arda's manual test: a snapshot JSON opened in Chrome (desktop) and Safari (iPhone); a zip from Drive not yet tested |
-| Contract rev 13 vendored | done (Phase 2b) | sha256 matches the announced value; reader checked against the exact text (D43) |
+| Contract rev 16 vendored | done (2026-12-24; rev 13 in Phase 2b) | sha256 matches the announced value; reader checked against the exact text (D43, D62-D68). Windows files: tested only with fixtures made here from the contract, no sample of the producer yet |
 
 After launch: walk-test bundles.
 

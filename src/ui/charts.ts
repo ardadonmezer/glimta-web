@@ -10,6 +10,7 @@ import { t } from "../i18n";
 import type { Masker } from "../mask";
 import type { NetworkRecord } from "../reader/types";
 import type { VendorView } from "../vendor/resolve";
+import { neutral } from "./control";
 import { s } from "./dom";
 import { barsText, dbm, mhz, signalClass } from "./format";
 import { bssidHue, hueColours, normalBssid, spreadBells, type BellKey, type Spread } from "./hue";
@@ -384,7 +385,7 @@ export function spectrumChart(band: string, networks: NetworkRecord[], options: 
       el.setAttribute("data-bssid", n.bssid);
       el.setAttribute("tabindex", "0");
       el.setAttribute("role", "img");
-      el.setAttribute("aria-label", describe);
+      el.setAttribute("aria-label", neutral(describe));
       const show = (): void => {
         tip.show(lines, cx, anchorTop, W, H);
         el.classList.add("hl");

@@ -1,4 +1,4 @@
-# Glimta shared export schema - v1 DRAFT (2026-11-22, rev 13)
+# Glimta shared export schema - v1 DRAFT (2026-12-24, rev 16)
 
 Status: DRAFT for Android A1. Not frozen. Written by the Linux planning
 side from (a) a read-only discovery of the Linux code at commit f71679a
@@ -8,6 +8,46 @@ SEMA-V1f/g/h, 2026-10-19..20: vendor lookup, security consistency,
 single-scan export; SEMA-V1k, 2026-11-10: import of absent keys) and (b) the Linux <-> Android coordination rounds 1-13
 (2026-09-24 .. 2026-10-12). Freeze happens after Android A0 and the
 golden-table session.
+
+Rev 14 (2026-12-22) adds no behaviour that was open: it writes down what
+the raw-element parser of the open core does and what the shared vector
+file pins (new 3.5; a paragraph in 5.3a; a paragraph in 5.4; "also when
+it is malformed" in 4.3; the list of contract files below).
+
+Rev 15 (2026-12-22): 4.3 reads a Multi-Link field whenever its octets are
+there (this replaces "a fragmented element is treated as malformed" and
+makes the forward-compatibility rule testable); the Android framework
+differences AF-1..3 in Section 8; a sentence in 3.2 on an empty
+capabilities string; 3.5 records the measured Linux text path; the vector
+file is version 2.
+
+Rev 16 (2026-12-24), agreed by Linux, Android, Windows and the web viewer:
+no hardware-derived value in `interface` and `source`, and a closed list
+of origins (3.1); `associated` and `last_seen_boottime_s` redefined (3.2,
+6); numeric ranges (new 3.6); the incomplete element list (new 4.4);
+optional observation fields, candidates (new 3.7); five more characters in
+the display rule (3.3); Linux reads the kernel's scan table since 0.1.4
+(4.3, 8); "until" notes and L9-25, L9-26 in Section 9. `schema_version`
+stays 3: every addition is an optional key. The vector files are
+unchanged.
+
+Contract files distributed with this schema (byte for byte; a change of
+content is a new version and a new file name):
+
+| file | version | sha256 | bytes |
+|---|---|---|---|
+| `security-label-vectors-v1.json` | 1 | `5d2328f7b49caed93ad665c5c6d7552c36e2a9c291071ad62f3d92b3c89022e3` | 10739 |
+| `ie-parser-vectors-v2.json` | 2 | `6fd5837a2802fdd4e6651552df97a3ac58171f24eb6031465227fd0fd964fd66` | 292839 |
+
+`ie-parser-vectors-v2.json`: 256 rows of raw elements (hex) with the
+expected value of every field of 3.2 and the complete-list answer of 4.3;
+each row names the section of this schema that gives its expected values
+(`rule`). All values in it are synthetic. Version 1
+(`ie-parser-vectors-v1.json`, sha256
+`1b496dea66277b348854e2af8cbdfa6f483dd5ce11bd0a1e74d51414e9bdae54`, 280719
+bytes, 246 rows) is superseded: three of its rows expected no
+`mlo_link_id` where 4.3 now reads one, and version 2 adds ten rows; its
+other 243 rows are unchanged in version 2.
 
 Canonical home later: the open-core repo (docs/). Until then this file is
 the reference. Where this draft and the Linux code disagree, Section 9
@@ -29,6 +69,8 @@ decision; the item names what it waits for.
      cannot tell).
    - listed in `not_applicable_fields` / `not_available_fields` = an
      explicit claim (Section 4).
+   A producer that reads raw elements follows 4.3 and 4.4: "absent" is
+   for what it cannot tell, the list is for what the record itself shows.
 3. The file speaks for itself. A reader never infers platform capabilities
    from `source_platform`; it reads the claims in the file.
 4. Closed value lists are owned by the shared contract. Android proposes
@@ -63,8 +105,8 @@ JSON, UTF-8. One object.
 | `scanned_at` | string, ISO-8601 UTC, seconds, `+00:00` suffix | REQUIRED. Wall-clock time the scan result reached the app (Linux: iw returned; Android: scan-results broadcast/callback). Per-BSS timing is in `last_seen_boottime_s`. |
 | `source_platform` | `"linux"` \| `"windows"` \| `"android"` | REQUIRED, exact case |
 | `networks` | list of BSS objects (3.2) | REQUIRED |
-| `interface` | string \| null | Linux: interface name. Android: omit and list in `not_applicable_fields` (single interface; the phone MAC is not exposed). |
-| `source` | string `"<origin>:<detail>"` \| null | Linux: `"iw:<ifname>"`. Android: `"wifimanager:api<SDK_INT>"`, e.g. `"wifimanager:api33"` (API level at scan time, not at export; it changes framework behaviour). No device model (fingerprinting). Not sent to Hedy. |
+| `interface` | string \| null | A label for the card that made the scan. It MUST NOT contain a hardware address or a name built from one. Linux from 0.2.0: the kernel's name when it is not built from the address (e.g. `wlp2s0`); a name of the form `wlx` + 12 hex digits is written as `card <n>`, n counting such cards from 1 in the order the system lists them at scan time. Windows: the interface alias (the name Settings shows; never the GUID, the adapter description or an address). Android: omit and list in `not_applicable_fields` (single interface; the phone MAC is not exposed). Readers show it as text and never parse it. Linux 0.1.x: L9-25. |
+| `source` | string `"<origin>:<detail>"` \| null | `<origin>` is a fixed word from a closed list: `iw` (Linux, iw's text), `nl80211` (Linux, the kernel's scan table), `wifimanager` (Android), `wlanapi` (Windows), `mock` (replayed data). `<detail>`: Android `api<SDK_INT>`, e.g. `"wifimanager:api33"` (API level at scan time, not at export; it changes framework behaviour); Linux and Windows the same label as `interface`, or empty; `mock` a file name without its path. No hardware address, no device model (fingerprinting). Not sent to Hedy. A reader that meets an unknown origin shows "unknown" and does not reject the file. Linux 0.1.x: L9-25. |
 | `not_applicable_fields` | list of field names | optional, Section 4 |
 | `not_available_fields` | list of field names | optional, Section 4 |
 
@@ -72,13 +114,14 @@ JSON, UTF-8. One object.
 
 "Always" = the key is always written by Linux (value may be null).
 Group S = optional security block: written by any current writer; ABSENT
-means "not recorded" (older record); never written as null.
+means "not recorded" (an older record, or a BSS whose element list is
+incomplete, 4.4, where the block can be partial); never written as null.
 
 | name | type | rule / source |
 |---|---|---|
 | `bssid` | string, lower case, colons | REQUIRED |
 | `ssid` | string \| null | The SSID bytes decoded as strict UTF-8 (no other encoding is tried). null when hidden, or when the bytes are not valid UTF-8 (then `ssid_hex`, see 3.3). Linux 0.1.0 also writes null when the SSID element is missing altogether (Section 9). |
-| `ssid_hex` | string | NEW, 3.3. Only when the SSID bytes are not valid UTF-8. Linux writes from 0.2.0. |
+| `ssid_hex` | string | 3.3. Only when the SSID bytes are not valid UTF-8. Linux and Windows write from 0.2.0. |
 | `hidden` | bool | always. The ONLY source for "hidden": SSID element with length 0 or all bytes zero. Do not infer hidden from `ssid == null`. |
 | `freq_mhz` | int \| null | primary channel frequency |
 | `band` | `"2.4"` \| `"5"` \| `"6"` \| null | derived from frequency |
@@ -89,12 +132,12 @@ means "not recorded" (older record); never written as null.
 | `center_freq2_mhz` | int \| null | second segment, 80+80 only; otherwise see Section 4 |
 | `center_source` | closed list, Section 5 | source of width + centre (one element gives both) |
 | `signal_dbm` | number \| null | |
-| `last_seen_boottime_s` | number | seconds since boot when the BSS was last heard. ABSENT if unknown (never null). Android: `ScanResult.timestamp` / 1e6. Only comparable within one device and one boot. Used for the freshness rule (Section 6). |
-| `encrypted` | bool | Privacy bit of Capability Information. Android cannot read the fixed fields; it derives: RSN (48) or WPA vendor element present -> true; else framework capabilities contain `[WEP` (AOSP sets it from the Privacy bit) -> true; else false. Compared in the golden table. Without raw IEs: 4.1 (may then be absent). |
+| `last_seen_boottime_s` | number | The platform's last update time for this BSS, in seconds since boot (time in suspend included). It is not guaranteed to be the moment a frame was heard: a driver may stamp the record when it reports it. ABSENT if unknown (never null). Linux: the kernel's last-seen boot time of the entry. Android: `ScanResult.timestamp` / 1e6. Windows: the driver's host time stamp of the entry, converted with one offset per run of the producer; held at its previous value when the access point's own timestamp shows no new frame. Only comparable within one device and one boot. Used for the freshness rule (Section 6). |
+| `encrypted` | bool; absent in the cases of 4.1, 4.4 and 5.3a | Privacy bit of Capability Information. Android cannot read the fixed fields; it derives: RSN (48) or WPA vendor element present -> true; else framework capabilities contain `[WEP` (AOSP sets it from the Privacy bit) -> true; else false. An empty capabilities string next to raw IEs counts as Privacy off (the framework builds the string from the Capability field; rev 15, from reading AOSP). Compared in the golden table. Without raw IEs: 4.1 (may then be absent). |
 | `security` | label, closed list (5.3) \| null | null = encrypted but type undeterminable; without raw IEs: 4.1 |
 | `generation` | int 4..7 \| null | WiFi generation |
 | `generation_basis` | object `{"ie": X, "ignored": Y}` | closed lists, 5.2 |
-| `associated` | bool | this device is associated to this BSS. MLO: every link of the device's multi-link association is `true` (Android API 34+: MloLink ACTIVE or IDLE; below API 34 only the WifiInfo BSSID). Readers MUST accept more than one `associated: true` per record. |
+| `associated` | bool | This device uses this BSS in its current association, as the platform reports it. Multi-link: `true` for every link that is set up in the association, whether or not it carries traffic at the moment (Android API 34+: MloLink ACTIVE or IDLE; Linux: the kernel marks the BSS entry; Windows: the links the realtime connection quality query lists). Never derived from `mld_address`: a BSS that shares the MLD address of the association but is not one of its links is `false`. If the platform reports the association but cannot tell which links it uses: the BSS whose BSSID the platform names as connected is `true` in every case (Android: the WifiInfo BSSID); when the association is known not to be multi-link, every other BSS is `false`; otherwise the key is omitted on the other BSSes that carry the association's MLD address (no claim) and `false` elsewhere. Readers MUST accept more than one `associated: true` per record, and none. A reader does not state that the device was not connected when the key is omitted on any BSS of the record. Until the producers can omit the key they write `false` there (L9-26). |
 | `vendor` | string \| null | Linux only; Android OMITS (Section 8) |
 | `vendor_basis` | `"oui"` \| `"inferred-from-bssid"` \| `"unknown"` | Linux only; Android OMITS |
 | `station_count` | int \| null | BSS Load element; null = element absent, or body not exactly 5 octets (both BSS Load fields null then); 0 is a real value |
@@ -107,8 +150,8 @@ means "not recorded" (older record); never written as null.
 | `rm_neighbor_report` (S) | bool | 802.11k, RM Enabled Capabilities. A bit beyond the element's length counts as 0 (false). |
 | `bss_transition` (S) | bool | 802.11v, Extended Capabilities. A bit beyond the element's length counts as 0 (false). |
 | `ft` (S) | bool | 802.11r: true iff any AKM name starts with `FT-` |
-| `mld_address` | string (BSSID format) \| null | NEW, Section 4.3. Linux writes from 0.2.0. |
-| `mlo_link_id` | int 0..14 \| null | NEW, Section 4.3. Linux writes from 0.2.0. |
+| `mld_address` | string (BSSID format) \| null | Section 4.3. Linux and Windows write from 0.2.0. |
+| `mlo_link_id` | int 0..14 \| null | Section 4.3. Linux and Windows write from 0.2.0. |
 | `not_applicable_fields` | list of field names | optional, Section 4 |
 
 ### 3.3 SSID encoding [FIXED, 2026-10-17]
@@ -131,9 +174,10 @@ The SSID element carries 0-32 raw bytes with no declared encoding.
   prints a control character (Unicode category Cc: U+0000-001F, U+007F,
   U+0080-009F) or a bidi control (U+202A-202E, U+2066-2069) raw on a
   screen, in a terminal or in a list; it shows it in a visible escaped
-  form. The exact form, and whether further characters (U+2028/2029,
-  U+200E/200F, U+061C, other Cf) are included, is decided together with
-  Linux 0.2.0 and applies to both platforms (Section 11, item 5).
+  form. The same holds for U+061C, U+200E, U+200F, U+2028 and U+2029
+  [rev 16; Linux from 0.1.3, Android already]. Other Cf characters are not
+  in the rule. The exact visible form is decided together with Linux 0.2.0
+  and applies to every platform (Section 11, item 5).
 - `ssid_hex` absent = the SSID is fully given by `ssid` (or the BSS is
   hidden). It is not listed in `not_applicable_fields`.
 - Privacy: `ssid_hex` carries the network name. Anonymised shares and Hedy
@@ -158,6 +202,85 @@ read as missing (channel: next source; width: Section 5.1; BSS Load: both
 fields null). Element presence still counts for generation (5.1b). Linux
 gets this from iw, which decodes these elements only at their exact
 length (per iw source; not verified on 6.17).
+
+### 3.5 Walking the element list [FIXED, rev 14]
+
+The raw IE list is a sequence of elements: one octet id, one octet
+length, then that many body octets. A reader walks it from the start.
+
+- Extension elements: for id 255 the first body octet is the extension
+  id, and the element is known by that. An id 255 element with an empty
+  body is not an extension element; it is skipped.
+- End of the walk: the walk ends at the first place where a whole element
+  cannot be read (fewer than two octets left, or a length that runs past
+  the end of the list). The cut piece, and anything after it, does not
+  exist for any rule: not for presence, not for generation (5.1b), not
+  for the complete-list test (4.3), not for any field. Everything read
+  before that place counts as usual.
+- Presence: an element is present when one whole occurrence of it is in
+  the list, whatever its length, zero included. Generation and the
+  complete-list test use presence only (a zero-length Supported Rates
+  element completes the list). An extension element with a known
+  extension id and no further octets is present; as an operation element
+  it is unusable (5.1).
+- First occurrence: an element whose fields are read is read from its
+  first occurrence in list order, and a later occurrence is never read.
+  If the first one is unusable (a fixed-length element of another length,
+  3.4; an unusable operation element, 5.1; an SSID longer than 32 octets,
+  3.3; an RSN element cut to its defaults, 5.3b), the result is what that
+  first one gives - no value, the default, or the next width source -
+  never the second occurrence. Width passes to the next element KIND in
+  the order of 5.1, not to a second element of the same kind.
+- Two things are not first-occurrence. Vendor elements (221): the old WPA
+  element is present if ANY vendor element with a body of 4 or more
+  octets has OUI 00-50-F2 and type 1, and `wps` is true if any has type
+  4; a vendor element with a shorter body is ignored. The Basic
+  Multi-Link element follows 4.3.
+- Unknown elements are skipped by their length and change no field. So
+  are elements this schema has no field for, also when they carry names
+  or identifiers (Country, SSID List, Mesh ID, Reduced Neighbor Report,
+  other vendor elements).
+
+Vectors: `ie-parser-vectors-v2.json`, rows with rule "3.5". The Linux
+0.1.0 text path treats a repeated element in the same way (measured
+2026-12-22 on synthetic iw text, iw 6.17: first occurrence for every
+element it reads, presence from any occurrence). On Android the framework
+splits the list before the app sees it; Section 8 lists where it differs
+(AF-1, AF-2).
+
+### 3.6 Numeric ranges [FIXED, rev 16; Linux since 0.1.3]
+
+A number outside its range is unknown: a writer writes `null` (or omits
+the key where null is not allowed); a reader reads it as unknown and still
+opens the file. Nothing is clamped to the nearest limit. Ranges, ends
+included: `signal_dbm` -130..30; every frequency in MHz 100..100000;
+`channel` 0..255; `channel_utilisation` 0..255; `station_count` 0..65535;
+`beacon_interval_tu` and `capability` 0..65535; `width_mhz` one of 20, 40,
+80, 160, 320; `last_seen_boottime_s` 0..9999999999. A bool, a string, NaN
+or an infinity where a number is expected is unknown. Linux keeps the
+table in `glimta/core/bounds.py`.
+
+### 3.7 Observation fields [CANDIDATE, rev 16]
+
+Optional per-BSS fields that record what was received without
+interpreting it. Absent = no claim; they are never listed in
+`not_applicable_fields`. No producer writes them yet: Linux and Windows
+can, Android decides after its own measurement of element order and
+cannot write `beacon_interval_tu` and `capability` (the platform does not
+give them).
+
+| name | type | rule |
+|---|---|---|
+| `element_ids` | list of strings | the ids of the elements of this BSS in the order the producer received the list (on Android the framework's order; AF-1 and AF-2 apply). Each entry: the id in decimal (`"0"`, `"48"`); an extension element `"255.<extension id>"`, or `"255"` when its body is empty; a vendor element `"221.<OUI, upper case hex with dashes>.<type>"`, or `"221"` when its body is shorter than 4 octets. At most 256 entries. No element bodies. |
+| `element_ids_truncated` | bool | `true` when the producer cut the list at 256 entries or knows that the list it received was cut. A reader never treats a truncated list as the whole list. The key being absent does not show that the list is whole. |
+| `elements_source` | `"beacon"` \| `"probe_response"` | which frame the list came from; absent when the producer cannot tell |
+| `beacon_interval_tu` | int 0..65535 | as received |
+| `capability` | int 0..65535 | the Capability Information field as received |
+| `country` | string, 2 characters | the code of the Country element, written only when both characters are printable ASCII (0x21-0x7e); otherwise absent |
+
+Privacy: none of these carries a name or an address. Anonymised shares and
+the AI payload do not include them in v1; including them is a separate
+decision.
 
 Not in the schema (by decision): detection ratio (X/N), method counters,
 "interrupted" flag, BSSID aliases, vendor (Android), RSN Override fields.
@@ -214,6 +337,8 @@ field is NEVER listed in `not_applicable_fields`. Per field:
 | `center_freq2_mhz` | `not_applicable_fields` |
 | `mld_address`, `mlo_link_id` | `not_applicable_fields` (4.3) |
 | `interface` (Android) | record-level `not_applicable_fields` |
+| the fields of 3.7 | key absent (never listed) |
+| `associated` | key absent where the producer cannot tell (3.2) |
 
 Any new field states its rule here before it is written.
 
@@ -249,33 +374,83 @@ Reader rule: `not_applicable` for an MLD field in a record where no BSS
 carries the key is an unsupported claim; read it as "no claim", do not
 reject the file.
 
-Parsing the Basic Multi-Link element (MLE):
+Parsing the Basic Multi-Link element (MLE) [rewritten in rev 15]:
 - Only the Basic variant (type 0) counts as evidence and fills the MLD
-  fields; other MLE types are ignored.
-- A malformed Basic MLE is still "MLE present": an MLD address read in
-  full from Common Info is written, any field that cannot be read is
-  `null` (row 2).
+  fields; other MLE types are ignored. An MLE whose body is shorter than
+  2 octets has no readable type: not Basic, not evidence.
+- Common Info begins with its length octet L (L counts itself), then the
+  six octets of the MLD address, then the optional fields in the order of
+  the presence bits; Link ID Info is the first of them.
+- A field is read, and written, when all its octets lie inside L and
+  inside the element as it was received; otherwise it is `null` (row 2).
+  `mld_address`: L >= 7 and its six octets in the element.
+  `mlo_link_id`: the Link ID Info presence bit is set, L >= 8 and that
+  octet is in the element; the value is its low four bits. Without the
+  presence bit the field is `null`, however long Common Info is.
 - Link ID 15 (outside 0..14) -> `mlo_link_id` null.
-- Common Info longer than the defined fields is accepted (forward
-  compatibility); reserved bitmap bits are ignored.
-- More than one Basic MLE in one BSS: the first one counts.
+- Nothing else makes a field `null`: not a Common Info longer than the
+  defined fields (forward compatibility), not reserved presence bits, not
+  an L that runs past the end of the element, not a Fragment element
+  after the MLE.
+- An irregular Basic MLE is still "MLE present": whatever can be read by
+  the rule above is written.
+- More than one Basic MLE in one BSS: the first one counts, also when its
+  own fields come out `null`.
 - A fragmented MLE (continued in Fragment elements, 242) is not
-  reassembled; it is treated as malformed (MLD address written if Common
-  Info in the first fragment holds it in full, later fields null).
-  Fragmented = a Fragment element follows the MLE immediately (the MLE's
-  length of 255 is not checked separately).
-- An MLE whose body is shorter than 2 octets has no readable type: not
-  Basic, not evidence.
+  reassembled in v1: its fields are read from the first element only, by
+  the rule above. Fragmentation is regular 802.11be, not a malformation.
+  (Until rev 14 a fragmented MLE, and one whose L was not exactly the
+  length its presence bits define, gave no link id.)
 
 The pattern applies only to fields where "element present = field
 applies". Optional sub-fields (e.g. EHT Operation Information, which BE90U
 sends only at 320 MHz) are NOT covered: their absence proves nothing.
 
-Linux: writes MLD fields and MLD `not_applicable` from 0.2.0. The source
-is verified (SEMA-V1b, Section 8): iw 6.17 decodes the Basic Multi-Link
-element in the normal dump. Until Linux reads with `-u`, hidden APs look
-incomplete (their zero-length SSID element is not printed), so they get
-"key absent" instead of `not_applicable` - the safe direction.
+Linux and Windows: write MLD fields and MLD `not_applicable` from 0.2.0.
+Since 0.1.4 Linux reads scan results from the kernel's table and passes
+the raw elements to the parser of 3.5, so the zero-length SSID element of
+a hidden AP is seen and the complete-list test needs nothing more [rev
+16; replaces the `-u` note]. Windows reads the raw element block of each
+entry.
+
+### 4.4 A BSS whose element list is incomplete [FIXED, rev 16]
+
+Three cases, per BSS.
+
+1. No raw elements at all: 4.1, unchanged.
+2. The list is not empty but fails the complete-list test of 4.3. A value
+   that an element in the list gives is written as usual. No value that
+   rests on an element being absent is written, and its key is omitted
+   (never null): `mfp` and `group_cipher` `"no_rsn"`, `pairwise_ciphers`
+   and `akm_suites` `[]`, `wps` / `rm_neighbor_report` / `bss_transition`
+   / `ft` `false`, `station_count` and `channel_utilisation` `null`, the
+   MLD fields (4.3). Group S may therefore be partial on such a BSS; a
+   reader does not expect "all eight or none".
+   - `encrypted` and `security`: from the RSN or WPA element when one is
+     in the list, otherwise by the capabilities-string rule of 4.1. Known
+     limit: with RSN found and the WPA vendor element not seen, the
+     `WPA/` prefix of the label may be missing.
+   - `hidden`: an SSID element of length 0 (or all zero) that is in the
+     list gives `true` (the value rests on an element that was found); no
+     SSID element gives `false` (3.3).
+   - Generation: written only when an EHT element is in the list (7,
+     `eht`); otherwise `generation` null, `generation_basis.ie` null and
+     `generation_basis.ignored` null. The ordered rule of 5.1b rests on
+     the higher elements being absent.
+   - Width: a value from a later source of the band's order (5.1) is not
+     written when an earlier source of that band is not in the list: HE on
+     6 GHz without an EHT Operation element, HT on 5 GHz without VHT
+     Operation; all four width fields are then `null`. An earlier source
+     that is in the list and passes on by the rules of 5.1 is not absent:
+     with VHT Operation in the list and width code 0, the HT value is
+     written; with EHT Operation in the list and no Information
+     sub-field, the HE value is written. On 2.4 GHz HT Operation is the
+     only source.
+3. The list is complete: the rules of 3 and 5, unchanged.
+
+These are rules for writers; the vector files do not change. Known limit:
+the complete-list test looks only for SSID and Supported Rates, so a list
+cut after both is taken as complete.
 
 ## 5. Value lists
 
@@ -417,6 +592,13 @@ read.
 `encrypted` = true whenever RSN or WPA is present (even with Privacy off),
 else the Privacy bit.
 
+Privacy bit unknown (raw IEs are there, but the Capability Information
+field is not) [rev 14]: with RSN or WPA present the rules above apply
+unchanged (`encrypted` true, the label from the RSN AKM list or `WPA`).
+With neither present, `Open` and "encrypted, type undeterminable" cannot
+be told apart: the parser gives no value for `encrypted` and `security`,
+and a writer omits both keys (4.1: written together or omitted together).
+
 Reference rows (all verified on Linux):
 
 | RSN AKMs (no WPA unless noted) | label |
@@ -467,6 +649,9 @@ fields are missing. Candidate for a coordinated change in Linux 0.2.0 +
 Android.
 
 ### 5.3c Security consistency [FIXED = Linux 0.1.0] - derived, not stored
+
+The links of one MLD can carry different labels (a 6 GHz link allows
+only WPA3 / OWE); step 2 covers it.
 
 Group: the user's own network = every heard BSS whose SSID equals the
 SSID of the connected BSS (or the SSID the user picked), all APs / mesh
@@ -527,6 +712,17 @@ bits).
 Linux canonical copy: docs/kararlar.md "Guvenlik suite adlari - kapali
 kanonik liste (R4c)"; tests/test_suites.py keeps code and doc equal.
 
+Two tables in the open core [rev 14]. The raw-element parser
+(glimta.core.elements) carries the lists of this section and nothing
+else. The table of the Linux iw text path (glimta.core.scanner.suites)
+equals it on every selector listed above and names four more, which this
+section leaves raw: cipher `00-0F-AC:0` ("USE-GROUP"), cipher
+`00-0F-AC:7` ("NO-GROUP-ADDRESSED"), AKM `50-6F-9A:1` ("OSEN") and AKM
+`50-6F-9A:2` ("DPP"). A test keeps the two tables equal on the listed
+selectors and counts these four by name. This section is the contract:
+the four are written raw; the text path's names are a Linux 0.1.0
+difference (L9-24).
+
 ### 5.5 Vendor lookup [FIXED = Linux 0.1.0]
 
 Table: the open core's `glimta/core/data/oui.tsv` - IEEE RA MA-L + MA-M +
@@ -555,7 +751,20 @@ Aggregates are NOT stored. A reader computes them from the scans of a
 bundle:
 - A sample is fresh if `last_seen_boottime_s` is greater than in the
   previous scan of the same BSS, or the BSS was absent from the previous
-  scan. Repeats served from a cache are not samples.
+  scan. Repeats served from a cache are not samples. The rule is
+  one-directional [rev 16]: a value that did not advance is not a fresh
+  sample; a value that advanced is assumed to be a new hearing, not proven
+  to be one (3.2).
+- Presence over a bundle is "the number of scans in which the platform
+  reported the BSS as fresh", and readers name it so.
+- Delivery times [rev 16]: if every scan of a bundle has two or more
+  records and, within each scan, all `last_seen_boottime_s` values lie
+  within 10 ms of each other, the values are delivery times. A reader then
+  reports presence as "listed in N of M scans" and does not call a sample
+  fresh or repeated. min / max / mean are then taken over every scan in
+  which the BSS is listed. (One phone stamped every record of a result
+  within 0.1 to 1.8 ms; on another the values of one result lay about 3
+  seconds apart, as real hearing times do.)
 - So a producer writes, in each scan, every BSS the platform returned for
   that scan, cache repeats included, each with its `last_seen_boottime_s`.
   Absence from a scan means the platform did not return the BSS; it never
@@ -569,7 +778,8 @@ bundle:
   not from a single scan.
 - min / max / mean only over fresh samples; one fresh sample = one value
   (never a fake range); no fresh sample = "seen, current signal could not
-  be read".
+  be read". With delivery times (above) there are no fresh samples to
+  tell apart: every listed scan counts.
 
 ## 7. Snapshot bundle - DRAFT [FIXED shape, OPEN details]
 
@@ -689,8 +899,48 @@ Android:
   scans (2.4 + 5 + DFS; WifiScanner "band scanned"); whether that covers
   6 GHz and whether vendor builds (Sony) behave the same is not verified
   (Section 11 item 7).
+- Framework differences (AF-n) [rev 15]. On Android the framework, not
+  the app, splits the element list (AOSP InformationElementUtil,
+  parseInformationElements). The rules of 3.5 and 4.3 do not change; in a
+  vector report these rows are "known-A", not failures. Source reading by
+  the Android side (android11-release, android13-release, main), not
+  measured on a phone; vendor builds may differ.
+
+  | id | since | difference |
+  |---|---|---|
+  | AF-1 | API 30 | the framework's walk ends at a second SSID element; 3.5 walks on and reads the first one |
+  | AF-2 | API 30 | an id 255 element with an empty body ends the framework's walk; 3.5 skips it |
+  | AF-3 | main only (not in API 30 or 33) | a Multi-Link element of length 255 is joined with the Fragment elements that follow; 4.3 does not reassemble |
+
+  With an empty capabilities string next to raw IEs Android writes
+  `encrypted` false and `Open` (3.2), where a parser that is given no
+  Capability field writes neither key (5.3a).
+- `last_seen_boottime_s` [rev 16]: the value is `ScanResult.timestamp`;
+  the app adds nothing. On one phone every record of a result carried a
+  stamp within 0.1 to 1.8 ms of the others (41 of 41 results in October
+  2026, again on 2026-12-24): there the stamp is the time the driver
+  reported the record, not the time a frame was heard. On a second phone
+  (API 33) the values of one result lay about 2.9 to 3.5 s apart; the
+  test of Section 6 tells the two apart. The platform gives no separate
+  "heard again" signal.
+- `associated` below API 34: only the WifiInfo BSSID is known. Android
+  writes `false` on the other members until it can omit the key (3.2).
+
+Windows [rev 16]:
+- Scan results from the WLAN API; the raw element block of each entry goes
+  through the parser of 3.5. `source` origin `wlanapi`; `interface` is
+  the interface alias.
+- `last_seen_boottime_s` is stricter than 3.2 asks (held unless the access
+  point's own timestamp moved). "Time in suspend included" is read from
+  the documentation, not yet measured.
+- `associated`: the links come from the realtime connection quality
+  query; when that query gives nothing, see 3.2 and L9-26.
 
 Linux:
+Since 0.1.4 a live scan is read from the kernel's scan table (nl80211) and
+its raw elements go through the parser of 3.5; iw's text is read only
+where the table cannot be read, and for replayed data. The notes below
+describe iw's text (the fallback and Linux up to 0.1.3).
 Verified on iw 6.17 with a live scan (SEMA-V1b, 19 BSS, 2.4/5/6 GHz, two
 MLDs on the RT-BE90U):
 - Basic Multi-Link element: decoded by iw itself, identical with and
@@ -706,7 +956,7 @@ MLDs on the RT-BE90U):
   `Unknown IE (0):` line (no data). Without `-u` nothing about the SSID
   element is printed. So the "complete IE list" test needs `-u` on Linux;
   without it 3 of 19 BSSes were false incompletes in the V1b scan.
-  Linux 0.2.0 reads with `-u`.
+  (The kernel-table route does not have this gap.)
 - Undecoded elements are printed only with `-u`: `Unknown IE (N)` or
   `Unknown Extension ID (N)` (seen: IE 76, 201, 244; Ext 38, 39, 59, 110).
 - A BSS can appear with an empty element list (no SSID, no Supported
@@ -744,6 +994,21 @@ table); R = what Linux does when it reads an imported file.
 | L9-21 | W | Valid UTF-8 SSID holding a control or bidi control character | the whole `ssid` keeps iw's escape text exactly as iw printed it (not re-escaped by Linux), e.g. `"Caf\\xc3\\xa9\\x0a"` in JSON for "Café" + LF; `hidden: false`, no `ssid_hex`. Trigger: at least one character of Unicode category Cc (U+0000-001F, U+007F, U+0080-009F) or one of U+202A-202E, U+2066-2069; nothing else (U+2028/2029, U+200E/200F, U+061C, ZWJ/ZWNJ and other Cf are decoded). Hidden is decided on the bytes first, so an all-zero SSID is still `hidden: true`. Readers treat it like L9-9. Reason: Linux 0.1.0 prints decoded names unescaped to a terminal and into CSV. 0.2.0 writes 3.3 (decoded text) and escapes on display |
 | L9-22 | R | Absent per-BSS keys on import | only `bssid` is required; every other key may be absent and the file is still accepted, with no warning (Linux 0.1.0 has no "accepted with gaps" signal). An absent core key from 3.2 (e.g. `channel`, `station_count`, `channel_utilisation`) becomes `null` in memory, so the UI and Hedy treat "no claim" as "read but unreadable". Linux 0.1.0 cannot re-export an imported scan (the single-scan download is the last live scan only); the in-memory model would write that key as `null`. Absent group S keys and `last_seen_boottime_s` stay absent in the model; a partial group S is kept as given, with no consistency check. The copy kept on disk stays byte-identical. A BSS with no width, centre or signal is listed but not drawn in the spectrum. |
 | L9-23 | R | `bssid` not in lower case with colons | not normalised on import: the value is kept as given. Only matters for files that break 3.2; such a BSS gets a different spectrum colour and sort position than the same BSS from a live Linux scan. |
+| L9-24 | W | Suite names outside the list of 5.4 | cipher `00-0F-AC:0` and `:7` and AKM `50-6F-9A:1` and `:2` are written by name ("USE-GROUP", "NO-GROUP-ADDRESSED", "OSEN", "DPP") instead of raw. Readers show an unknown suite either way (5.4) |
+| L9-25 | W | `interface` and `source` | `interface` holds the kernel's interface name as it is, also when it is built from the hardware address; `source` is `iw:<that name>` on every route, the kernel-table route included (0.2.0 writes 3.1) |
+| L9-26 | W | `associated` where the links are not known | Linux and Windows cannot omit the key yet (the model holds a plain bool): they write `false`. Android below API 34 does the same. Each aligns with 3.2 in its next release that changes the record |
+
+Until which version [rev 16]. L9-12 to L9-17 (width) describe a live
+Linux scan up to and including 0.1.3; from 0.1.4 the live route follows
+5.1. They still hold for iw's text, that is the fallback route and
+replayed data. L9-20 no longer matters from 0.1.4 (the kernel table shows
+the zero-length SSID element), but L9-8, L9-11, L9-18 and L9-19 hold for
+all of 0.1.x: the 0.1.4 route writes what the text route wrote for these.
+L9-21: from 0.1.3 the trigger set also holds U+061C, U+200E, U+200F,
+U+2028 and U+2029. The other writing rows (L9-4, L9-9, L9-24, L9-25) and
+the reading rows (L9-1 to L9-3, L9-5 to L9-7, L9-22, L9-23) hold for all
+of 0.1.x; 0.2.0 closes them unless its release note says otherwise.
+L9-10 was not measured again for this revision.
 
 Not differences (by design, Section 8): Linux writes `vendor` /
 `vendor_basis` and `interface`, Android omits them; `source` and
@@ -785,9 +1050,17 @@ Files with real SSIDs/BSSIDs stay on the desk; reports are masked.
    engine subject selection (0.2.0).
 4. Freeze, after the golden-table session.
 5. Display form of control and bidi control characters in SSIDs (3.3,
-   "Display"); decided with Linux 0.2.0, same on both platforms.
+   "Display"); decided with Linux 0.2.0, same on every platform. Which
+   characters: closed in rev 16.
 6. Android: framework capabilities without raw IEs (4.1) on API 30 and 33
    (emulator + Xperia), and the count of IE-less records with an empty
    string in the A0 data.
 7. Android: per-band BSS counts in results triggered by other apps (Pixel
    and Xperia), to check that they are full-band scans incl. 6 GHz (8).
+8. The 10 ms test of Section 6 against Linux and Windows records (it must
+   not fire on them); Android's count of incomplete element lists (4.4).
+9. The label vector file's `change_rule` names Linux 0.2.0 for label
+   changes; they are not in 0.2.0. Corrected with the next vector
+   version.
+10. Observation fields (3.7): who writes them, and whether shares and the
+    AI payload ever carry them.

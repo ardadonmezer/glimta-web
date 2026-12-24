@@ -5,7 +5,7 @@
  */
 import ouiMeta from "../../schema/oui-meta.json";
 import { t } from "../i18n";
-import type { Coded } from "../reader/enums";
+import { sourceOf, type Coded } from "../reader/enums";
 import { CURRENT_SCHEMA } from "../reader/read";
 import type { Field, NetworkRecord, ScanRecord } from "../reader/types";
 import type { VendorView } from "../vendor/resolve";
@@ -15,6 +15,7 @@ import { looksEscaped, nameHasControl } from "./names";
 import { columnTitle, type ColumnKey } from "./table";
 
 const NETWORK_FIELDS: Array<[string, (n: NetworkRecord) => Field<unknown>]> = [
+  ["associated", (n) => n.associated],
   ["last_seen_boottime_s", (n) => n.lastSeenBoottimeS],
   ["mfp", (n) => n.mfp],
   ["group_cipher", (n) => n.groupCipher],
@@ -52,10 +53,17 @@ export function neverRecorded(record: ScanRecord): string[] {
   return NETWORK_FIELDS.filter(([, get]) => record.networks.every((n) => get(n).kind === "not_recorded")).map(([name]) => name);
 }
 
-/** `field=code` pairs the reader did not recognise, each once. */
-export function unknownCodes(record: ScanRecord): string[] {
+/**
+ * `field=code` pairs the reader did not recognise, each once. A masked report
+ * leaves an unknown source origin out: it can be any text (D62).
+ */
+export function unknownCodes(record: ScanRecord, masked = false): string[] {
   const seen = new Set<string>();
   if (!record.sourcePlatform.recognised) seen.add(`source_platform=${record.sourcePlatform.code}`);
+  if (record.source.kind === "value" && !masked) {
+    const { origin } = sourceOf(record.source.value);
+    if (!origin.recognised) seen.add(`source=${origin.code}`);
+  }
   for (const n of record.networks) {
     for (const [name, get] of CODED_FIELDS) {
       const f = get(n);
@@ -92,7 +100,12 @@ export function noteItems(record: ScanRecord, extras: NotesExtras = {}): string[
   const derived = extras.vendors && [...extras.vendors.values()].some((v) => v.kind === "derived" || v.kind === "derived_none");
   const never = neverRecorded(record).filter((f) => !record.notAvailable.includes(f) && !notApplicable.has(f) && !(f === "vendor" && derived));
   if (never.length) items.push(t("notes.not_recorded", { fields: never.join(", ") }));
-  const codes = unknownCodes(record);
+  // 3.2: a missing `associated` is no claim. Said once, about the file, never about the connection (D64).
+  const unclaimed = record.networks.filter((n) => n.associated.kind === "not_recorded").length;
+  if (unclaimed && unclaimed < record.networks.length) items.push(t("notes.associated_partial", { count: unclaimed, total: record.networks.length }));
+  const unusable = new Set(record.networks.flatMap((n) => n.unusable));
+  if (unusable.size) items.push(t("notes.unusable", { fields: [...unusable].join(", ") }));
+  const codes = unknownCodes(record, extras.masked);
   if (codes.length) items.push(t("notes.unknown_codes", { codes: codes.join(", ") }));
   const keys = new Set(record.unknownKeys);
   for (const n of record.networks) for (const k of n.unknownKeys) keys.add(k);
@@ -100,7 +113,7 @@ export function noteItems(record: ScanRecord, extras: NotesExtras = {}): string[
   if (extras.notDrawn) items.push(t("chart.not_drawn", { count: extras.notDrawn }));
   if (extras.labelsOmitted) items.push(t("chart.labels_omitted", { count: extras.labelsOmitted }));
   if (record.networks.some(nameHasControl) && !extras.masked) items.push(t("notes.control_characters"));
-  // Section 9: words for files as Linux 0.1.0 writes them (D23).
+  // Section 9: words for files as Linux 0.1.x writes them (D23).
   if (record.linux010) {
     if (record.networks.some((n) => n.hidden)) items.push(t("notes.linux010_hidden"));
     if (record.networks.some(looksEscaped) && !extras.masked) items.push(t("notes.linux010_escape"));
