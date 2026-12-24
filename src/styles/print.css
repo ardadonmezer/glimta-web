@@ -23,6 +23,10 @@
   html:not(.no-named-pages) .site-footer {
     page: landscape;
   }
+  /* The page margins follow the colour scheme, not the background of <html>. */
+  :root {
+    color-scheme: light;
+  }
   html,
   body {
     background: var(--print-bg);
@@ -107,6 +111,7 @@
 
   .card,
   .tile,
+  .connected-card,
   .dist-block,
   .chart-card {
     background: var(--print-bg);
@@ -145,6 +150,7 @@
   .tagline,
   .tile-label,
   .tile-detail,
+  .conn-note:not(.warn-text),
   .chart-count,
   .chart-strongest,
   .signal-word,
@@ -162,22 +168,40 @@
     margin-bottom: 8pt;
   }
   .tiles {
-    grid-template-columns: repeat(auto-fit, minmax(60pt, 1fr));
-    gap: 6pt;
-    margin-bottom: 8pt;
+    gap: 5pt;
+    margin-bottom: 5pt;
   }
   .tile {
-    padding: 5pt 7pt;
+    padding: 3pt;
+    gap: 0;
     box-shadow: none;
   }
-  .tile-wide {
-    grid-column: span 2;
-  }
-  .tile-connected {
-    border-color: var(--print-ink-accent);
+  .tile-label,
+  .tile-detail,
+  .conn-note {
+    font-size: 8pt;
   }
   .tile-value {
-    font-size: 13pt;
+    font-size: 14pt;
+    color: var(--print-ink-text);
+  }
+  .tile-words {
+    font-size: 9pt;
+  }
+  .connected-card {
+    border-color: var(--print-ink-accent);
+    padding: 3pt 0;
+    margin-bottom: 5pt;
+  }
+  .conn-part {
+    padding: 0 7pt;
+    gap: 0;
+  }
+  .conn-part + .conn-part {
+    border-color: var(--print-rule-light);
+  }
+  .conn-value {
+    font-size: 11pt;
     color: var(--print-ink-text);
   }
   .distributions {
@@ -185,7 +209,7 @@
     gap: 8pt;
   }
   .dist-block {
-    padding: 5pt 7pt;
+    padding: 4pt 7pt;
   }
   svg.dist .pat-bg,
   .pill-key .pat-bg {
@@ -436,6 +460,9 @@
     max-width: none;
     overflow: visible;
     white-space: normal;
+    display: inline;
+  }
+  table.networks.stacked .vendor-marks {
     display: inline;
   }
   /* The signal cell stacks the word under the number and keeps the bar

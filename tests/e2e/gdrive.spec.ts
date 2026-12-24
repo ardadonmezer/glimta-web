@@ -95,7 +95,7 @@ test("without ?gdrive the button shows too, and nothing from Google is requested
   await loadPage(page);
   await expect(page.getByRole("button", { name: "Open from Dropbox" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Open from Google Drive" })).toBeVisible();
-  await expect(page.getByText("Glimta for Android saves to the Glimta folder in your Drive.")).toBeVisible();
+  await expect(page.getByText("A scan you saved to your Google Drive.")).toBeVisible();
   await openFixture(page, "v3-linux.json");
   await page.getByRole("button", { name: "Open another file" }).click();
   await page.waitForTimeout(300);
@@ -103,13 +103,12 @@ test("without ?gdrive the button shows too, and nothing from Google is requested
   expect(await page.locator("script#gapi, script#gis").count()).toBe(0);
 });
 
-test("?gdrive is harmless: the same button with its hint, and nothing from Google before the click", async ({ page }) => {
+test("?gdrive is harmless: the same button in its card, and nothing from Google before the click", async ({ page }) => {
   const log = requestLog(page);
   await page.goto("/?gdrive", { waitUntil: "networkidle" });
   const button = page.getByRole("button", { name: "Open from Google Drive" });
   await expect(button).toBeVisible();
-  await expect(page.getByText("Glimta for Android saves to the Glimta folder in your Drive.")).toBeVisible();
-  await expect(page.getByText("The Google scripts are loaded only when you click.")).toBeVisible();
+  await expect(page.locator('.source[data-card="gdrive"]')).toHaveText("Google DriveA scan you saved to your Google Drive.Open from Google Drive");
   await openFixture(page, "v3-linux.json");
   await page.getByRole("button", { name: "Open another file" }).click();
   await expect(button).toBeVisible();

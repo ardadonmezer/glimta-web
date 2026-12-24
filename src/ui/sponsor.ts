@@ -57,8 +57,7 @@ export function sponsorBlock(cfg: SponsorConfig = config as SponsorConfig): HTML
   if (!wellFormed(f)) return h("aside", { class: "sponsor no-print", hidden: true });
   return h(
     "aside",
-    { class: "sponsor sponsor-fallback no-print", "aria-label": t("sponsor.fallback_label") },
-    h("p", { class: "sponsor-label" }, t("sponsor.fallback_label")),
+    { class: "sponsor sponsor-fallback no-print", "aria-label": f.label },
     link(f.url, f.label, f.image),
     h("p", { class: "sponsor-text" }, f.text),
     h("a", { href: f.url, rel: "sponsored noopener noreferrer", target: "_blank", class: "sponsor-button" }, t("app.get_glimta")),

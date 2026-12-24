@@ -4,8 +4,8 @@ import { MIN_HEIGHT, PRINT_WIDTH, channelOf, chartLayout, visibleIntervals, yRan
 import { fixture } from "./helpers";
 
 describe("chart layout (D18)", () => {
-  it("is 16:7 and capped at 960 on wide screens, 4:3 below 600 px, page width in print", () => {
-    expect(chartLayout(1216, false)).toEqual({ width: 960, height: 420 });
+  it("is 16:7 at the card's full width on wide screens (D54), 4:3 below 600 px, page width in print", () => {
+    expect(chartLayout(1216, false)).toEqual({ width: 1216, height: 532 });
     expect(chartLayout(700, false)).toEqual({ width: 700, height: Math.round((700 * 7) / 16) });
     expect(chartLayout(358, false)).toEqual({ width: 358, height: Math.round(358 * 0.75) });
     expect(chartLayout(100, false).height).toBeGreaterThanOrEqual(MIN_HEIGHT);

@@ -212,8 +212,9 @@ function loadedGoogle(): GoogleNamespace | undefined {
 export const driveSource: FileSource = {
   id: "gdrive",
   labelKey: "open.gdrive",
-  noteKey: "open.gdrive_note",
-  hintKey: "open.gdrive_hint",
+  icon: "cloud",
+  titleKey: "open.gdrive_title",
+  textKey: "open.gdrive_text",
   currentLabelKey: () => (loadedGoogle() ? "open.gdrive_continue" : "open.gdrive"),
   async open() {
     const google = loadedGoogle();
