@@ -1140,3 +1140,9 @@ graphics" on, Chromium painted the page margins in the screen's dark scheme;
 `color-scheme: light` in the print styles makes the whole page white. The
 overview's print spacing is a little tighter, so the first band chart still
 fits on the first page of a typical report.
+
+**D61 Vite 8.3.4 to 8.3.7.** The CI audit gate (D13) stopped on
+GHSA-p4f5-76q4-ffq7, a critical flaw in Vite's development server when it is
+exposed to the network. The published site is static and does not run that
+server. 8.3.7 is the smallest fixed release; the gate stays as it is, and no
+other direct dependency changes (Vite brings its own newer Rolldown and PostCSS).
