@@ -48,7 +48,7 @@ export function sortNetworks(networks: NetworkRecord[], key: SortKey): NetworkRe
 export type ColumnKey = "ssid" | "bssid" | "vendor" | "band" | "channel" | "width" | "signal" | "security" | "mfp" | "generation" | "stations" | "utilisation" | "features" | "mld";
 export const COLUMNS: ColumnKey[] = ["ssid", "bssid", "vendor", "band", "channel", "width", "signal", "security", "mfp", "generation", "stations", "utilisation", "features", "mld"];
 
-/** A value, or a number that cannot be used: the file carries the field either way. */
+/** A value, or one that cannot be used: the file carries the field either way. */
 const hasValue = (f: Field<unknown>): boolean => f.kind === "value" || f.kind === "unusable";
 
 /** Whether at least one row has something to show in the column (D19). */
@@ -59,7 +59,7 @@ function columnHasData(key: ColumnKey, n: NetworkRecord, vendors: Map<NetworkRec
       return true;
     case "vendor": {
       const v = vendors.get(n);
-      return v?.kind === "file" || v?.kind === "derived";
+      return v?.kind === "file" || v?.kind === "derived" || v?.kind === "file_unusable";
     }
     case "band":
       return hasValue(n.band) || hasValue(n.freqMhz);

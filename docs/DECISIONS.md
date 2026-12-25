@@ -1247,3 +1247,48 @@ everywhere, so with an ad blocker only the button was left.
 4. The look does not change, and neither block is in the print or PDF output.
 5. The names and the path were checked by hand against EasyList of 2026-12-24.
    The tests carry a fixed list of hiding rules and fetch nothing.
+
+## Reader rules shared with Linux
+
+Agreed between the Linux side and the viewer, approved by Arda on 2026-12-25.
+They go into rev 17 of the contract; until then they are a binding reading of
+rev 16, and `schema/` stays pinned to rev 16.
+
+**D70 Damaged files (amends D7, D23, D64 and D65; replaces the reading of
+L9-23).**
+
+1. A wrong type outside the number fields no longer refuses the file. The
+   value is unknown, shown as "unknown" and named in the notes, as a number out
+   of range is (3.6). `encrypted`, `associated`, `wps`, `ft`, `bss_transition`
+   and `rm_neighbor_report` read as if the key were absent instead: "not
+   recorded", and for `associated` no statement about the connection (D64). A
+   wrong type never becomes false, "Open", "hidden", "none" or an empty list.
+   A vendor of the wrong type is unknown and is not looked up.
+2. A record is refused only for `schema_version`, `scanned_at`,
+   `source_platform`, `networks`, `bssid` and a contradiction (4.1). The bundle
+   and zip rules are unchanged.
+3. A `not_*_fields` that is not a list of strings is no list at all: one bad
+   entry drops the whole list.
+4. Contradictions are looked for after the values are read: an unknown value
+   carries nothing, so it contradicts no list; the listing then stands.
+5. `bssid` is six pairs of hex digits with colons. Upper case is accepted and
+   kept in lower case; anything else refuses the record (in a bundle: that scan
+   is skipped and counted). One network is never dropped silently. The note
+   "shown as written" is gone.
+6. Without a vendor name, a `vendor_basis` of "oui" or "inferred-from-bssid"
+   reads as "unknown".
+
+Read the same way although the rules do not name them: an entry of the wrong
+type in `pairwise_ciphers` or `akm_suites` makes the whole list unknown; the
+two parts of `generation_basis` are read one by one; an `ssid_hex` that is not
+lower-case hex is unknown, and a null `ssid` beside it is "unknown", not "name
+not received". In 5.3c a label of the wrong type is no claim, like a missing
+one, and is counted as "unknown". A `mld_address` of the wrong type is still a
+key the BSS carries (4.3). `associated: null` is a wrong type too (3.2
+never allows it), so it reads as absent.
+
+**D71 The Linux side's Android snapshot sample.**
+`fixtures/handoff/linux/android-snapshot-synthetic-v1.json`, pinned by sha256.
+Everything in it is invented. Its values are delivery times (6). The vendors
+the Linux side finds for it are written into the golden test as a table; the
+viewer's own 5.5 lookup is compared with that table, not the other way round.

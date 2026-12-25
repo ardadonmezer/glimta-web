@@ -25,8 +25,8 @@ test("a malformed file lists what is wrong; a not_available conflict is invalid"
   await loadPage(page);
   await openFixture(page, "invalid-shape.json");
   await expect(page.getByRole("alert")).toContainText("does not match");
-  // Contract 3.6: a string in signal_dbm is unknown, no longer a reason to refuse the file (D65).
-  await expect(page.locator(".problems li")).toHaveCount(5);
+  // A string in signal_dbm (3.6, D65) and a number in akm_suites (D70, rule 1) are unknown, not among the reasons.
+  await expect(page.locator(".problems li")).toHaveCount(4);
   await openFixture(page, "v3-not-available-conflict.json");
   await expect(page.locator(".problems li")).toHaveText(["networks[0].station_count is listed in the record's not_available_fields but carries a value"]);
   await openFixture(page, "not-json.txt");

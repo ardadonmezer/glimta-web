@@ -20,7 +20,7 @@ export type Consistency =
   | (Judged & { result: "inconsistent"; common: string | null; differing: NetworkRecord[] })
   | { result: "unknown"; reason: "own_network_hidden" | "no_own_network" | "no_label" };
 
-/** Whether the file makes a claim about the label: a string or null. A missing key is no claim (principle 2, 4.4). */
+/** Whether the file makes a claim about the label: a string or null. A missing key, or a value of the wrong type, is no claim (principle 2, 4.4, D70). */
 const hasLabel = (n: NetworkRecord): boolean => n.security.kind === "value" || n.security.kind === "unread";
 /** A BSS's label as 5.3c compares it: the string, or null (a label of its own). */
 const labelOf = (n: NetworkRecord): string | null => (n.security.kind === "value" ? n.security.value.code : null);

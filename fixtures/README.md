@@ -18,7 +18,7 @@ that appear are those registry entries (`schema/oui.tsv`), not observations. Non
 | `invalid-shape.json`, `no-schema-version.json`, `not-an-object.json`, `not-json.txt` | friendly errors |
 | `v3-synthetic-showcase.json` | an Android-style record with raw IEs, locally administered addresses only (no vendor prefix): MLO links over three bands, 320 MHz, hidden, OWE, Enterprise, unread width. The screenshots use it (D35, I2) |
 | `rev16/` | contract rev 16, built by `scripts/make-rev16-fixtures.mjs`: Android-style snapshots with delivery times and with real hearing times, a Linux-style snapshot with `interface` "card 1", missing `associated` keys, numbers out of range, invisible characters, an unknown origin, observation fields. `windows-scan.json` and `windows-snapshot.json` are made here from the contract; they are **not** a sample of the Windows producer |
-| `handoff/` | the Linux and Android sample files, byte copies with sha256 (`handoff/PROVENANCE.md`) |
+| `handoff/` | the Linux and Android sample files, among them an Android-style snapshot with invented data (D71), byte copies with sha256 (`handoff/PROVENANCE.md`) |
 
 Zip fixtures are not stored: `scripts/make-zip-fixtures.mjs` builds them from
 the handoff Linux bundles in the tests.

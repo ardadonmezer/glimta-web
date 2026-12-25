@@ -7,8 +7,8 @@ import { codePoint, hasControl } from "./control";
 /**
  * The shared words for "no value" (design tokens `shared_words`; D25):
  * null -> "unread", absent -> "not recorded", not_available -> "not
- * collected", not_applicable -> "not applicable"; an unusable number (3.6)
- * -> "unknown".
+ * collected", not_applicable -> "not applicable"; an unusable value (3.6,
+ * D70) -> "unknown".
  */
 export function missingText(kind: MissingKind): string {
   return t(`value.${kind}`);

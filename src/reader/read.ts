@@ -3,7 +3,7 @@
  * (contract section 3) or a snapshot bundle (section 7). For a scan record:
  * version gate, upgrade chain, shape check, then the typed record with the
  * no-value rules of section 4 applied field by field (docs/DECISIONS.md,
- * D23, D27). The contract is schema/shared-export-schema-v1-draft.md.
+ * D23, D27, D70). The contract is schema/shared-export-schema-v1-draft.md.
  *
  * Errors carry codes, not sentences; the wording lives in the locale file.
  */
@@ -26,6 +26,7 @@ import {
 } from "./enums";
 import { MANIFEST, entryNameProblem, isZip, readEntries } from "./zip";
 import { NUMERIC_FIELDS, OBSERVATION_FIELDS, isUnusable } from "./ranges";
+import { BSSID_RE } from "../vendor/mac";
 import { ScanReadError, type BundleScan, type Field, type NetworkRecord, type ReadError, type ScanDocument, type ScanRecord, type SnapshotBundle } from "./types";
 
 /** The schema version this reader is written against. */
@@ -52,50 +53,53 @@ const isBool = (v: unknown): v is boolean => typeof v === "boolean";
 const isStrList = (v: unknown): v is string[] => Array.isArray(v) && v.every(isStr);
 const isObj = (v: unknown): v is Raw => typeof v === "object" && v !== null && !Array.isArray(v);
 const isHex = (v: unknown): v is string => isStr(v) && /^(?:[0-9a-f]{2})+$/.test(v);
-const isBasis = (v: unknown): boolean => isObj(v) && ["ie", "ignored"].every((k) => !(k in v) || v[k] === null || isStr(v[k]));
-const orNull =
-  <T>(check: (v: unknown) => v is T) =>
-  (v: unknown): v is T | null =>
-    v === null || check(v);
+const BASIS_PARTS = ["ie", "ignored"] as const;
+/** Whether a part of generation_basis holds something that is neither a code nor null. */
+const basisPartWrong = (basis: Raw, part: string): boolean => Object.hasOwn(basis, part) && basis[part] !== null && !isStr(basis[part]);
+/** An object with nothing wrong in it, or at least one code to read: its parts are read one by one. */
+const isBasis = (v: unknown): boolean => isObj(v) && (BASIS_PARTS.some((p) => isStr(v[p])) || !BASIS_PARTS.some((p) => basisPartWrong(v, p)));
 
-// Type predicates per key. A key that is present must pass; absence is a
-// real state (not recorded) and is never a problem here. The number fields are
-// not here: an unusable number is unknown, not a broken file (3.6, ranges.ts).
+// Type predicates per key, for values other than null. Only a required field
+// of the wrong type refuses the file; an optional one is unknown (D70), as an
+// unusable number is (3.6, ranges.ts).
 const TOP_REQUIRED: Record<string, (v: unknown) => boolean> = {
   scanned_at: isStr,
   source_platform: isStr,
   networks: Array.isArray,
 };
 const TOP_OPTIONAL: Record<string, (v: unknown) => boolean> = {
-  interface: orNull(isStr),
-  source: orNull(isStr),
+  interface: isStr,
+  source: isStr,
   not_available_fields: isStrList,
   not_applicable_fields: isStrList,
 };
 const NET_OPTIONAL: Record<string, (v: unknown) => boolean> = {
-  ssid: orNull(isStr),
+  ssid: isStr,
   ssid_hex: isHex,
   hidden: isBool,
-  band: orNull(isStr),
-  channel_source: orNull(isStr),
-  center_source: orNull(isStr),
-  encrypted: orNull(isBool),
-  security: orNull(isStr),
-  generation_basis: (v) => v === null || isBasis(v),
+  band: isStr,
+  channel_source: isStr,
+  center_source: isStr,
+  encrypted: isBool,
+  security: isStr,
+  generation_basis: isBasis,
   associated: isBool,
-  vendor: orNull(isStr),
+  vendor: isStr,
   vendor_basis: isStr,
-  mfp: orNull(isStr),
-  group_cipher: orNull(isStr),
-  pairwise_ciphers: orNull(isStrList),
-  akm_suites: orNull(isStrList),
-  wps: orNull(isBool),
-  rm_neighbor_report: orNull(isBool),
-  bss_transition: orNull(isBool),
-  ft: orNull(isBool),
-  mld_address: orNull(isStr),
+  mfp: isStr,
+  group_cipher: isStr,
+  pairwise_ciphers: isStrList,
+  akm_suites: isStrList,
+  wps: isBool,
+  rm_neighbor_report: isBool,
+  bss_transition: isBool,
+  ft: isBool,
+  mld_address: isStr,
   not_applicable_fields: isStrList,
 };
+/** D70: of the wrong type, these read as if the key were absent - no claim, never false. */
+const ABSENT_IF_WRONG: readonly string[] = ["encrypted", "associated", "wps", "ft", "bss_transition", "rm_neighbor_report"];
+const LISTS = ["not_available_fields", "not_applicable_fields"] as const;
 const TOP_KNOWN = new Set(["schema_version", ...Object.keys(TOP_REQUIRED), ...Object.keys(TOP_OPTIONAL)]);
 const NET_KNOWN = new Set(["bssid", ...Object.keys(NET_OPTIONAL), ...Object.keys(NUMERIC_FIELDS), ...OBSERVATION_FIELDS]);
 /** Section 4.3: the fields whose not_applicable claim needs the record's own evidence. */
@@ -133,21 +137,24 @@ function upgrade(data: unknown): { record: Raw; original: number } {
   return { record, original: version };
 }
 
-/** A key that is present with a value other than null (section 4.1: "carries a value"); an unusable number is none (3.6). */
-const carries = (obj: Raw, key: string): boolean => Object.hasOwn(obj, key) && obj[key] !== null && !isUnusable(key, obj[key]);
+type Checks = Record<string, (v: unknown) => boolean>;
+/** A key with a value other than null that cannot be used: a number out of range (3.6) or a wrong type (D70). */
+const isWrong = (obj: Raw, key: string, checks: Checks): boolean => {
+  if (!Object.hasOwn(obj, key) || obj[key] === null) return false;
+  return isUnusable(key, obj[key]) || (Object.hasOwn(checks, key) && !checks[key]!(obj[key]));
+};
+/** Section 4.1, "carries a value": a key with a usable value; null and an unknown value are none. */
+const carries = (obj: Raw, key: string, checks: Checks): boolean => Object.hasOwn(obj, key) && obj[key] !== null && !isWrong(obj, key, checks);
 
-/** A not_*_fields list without the observation fields, which are ignored here too (3.7). */
+/** A not_*_fields list without the observation fields, which are ignored here too (3.7). Not a list of strings: no list (D70). */
 const listOf = (value: unknown): string[] => (isStrList(value) ? value.filter((f) => !OBSERVATION_FIELDS.includes(f)) : []);
 
-/** Every shape problem in one pass - a hand-edited file is easier to fix from the whole list. */
+/** Everything that refuses a record (D70: the required fields and contradictions) in one pass - a hand-edited file is easier to fix from the whole list. */
 function validate(record: Raw): string[] {
   const problems: string[] = [];
   for (const [key, ok] of Object.entries(TOP_REQUIRED)) {
     if (!(key in record)) problems.push(`missing ${key}`);
     else if (!ok(record[key])) problems.push(`${key} has the wrong type: ${show(record[key])}`);
-  }
-  for (const [key, ok] of Object.entries(TOP_OPTIONAL)) {
-    if (key in record && !ok(record[key])) problems.push(`${key} has the wrong type: ${show(record[key])}`);
   }
   const networks = Array.isArray(record["networks"]) ? (record["networks"] as unknown[]) : [];
   networks.forEach((network, i) => {
@@ -157,26 +164,24 @@ function validate(record: Raw): string[] {
     }
     if (!("bssid" in network)) problems.push(`networks[${i}] missing bssid`);
     else if (!isStr(network["bssid"])) problems.push(`networks[${i}].bssid has the wrong type: ${show(network["bssid"])}`);
-    for (const [key, ok] of Object.entries(NET_OPTIONAL)) {
-      if (key in network && !ok(network[key])) problems.push(`networks[${i}].${key} has the wrong type: ${show(network[key])}`);
-    }
+    else if (!BSSID_RE.test(network["bssid"])) problems.push(`networks[${i}].bssid is not an address (six pairs of hex digits with colons): ${show(network["bssid"])}`);
   });
   // Section 4.1: a field named in either list must not carry a value in the
   // same scope. A record-level list covers the record and every BSS (the
   // contract's own example: not_available fields are omitted on every BSS).
-  for (const list of ["not_available_fields", "not_applicable_fields"] as const) {
+  for (const list of LISTS) {
     const names = listOf(record[list]);
     for (const name of names) {
-      if (carries(record, name)) problems.push(`${name} is listed in ${list} but carries a value`);
+      if (carries(record, name, TOP_OPTIONAL)) problems.push(`${name} is listed in ${list} but carries a value`);
       networks.forEach((network, i) => {
-        if (isObj(network) && carries(network, name)) problems.push(`networks[${i}].${name} is listed in the record's ${list} but carries a value`);
+        if (isObj(network) && carries(network, name, NET_OPTIONAL)) problems.push(`networks[${i}].${name} is listed in the record's ${list} but carries a value`);
       });
     }
   }
   networks.forEach((network, i) => {
     if (!isObj(network)) return;
     for (const name of listOf(network["not_applicable_fields"])) {
-      if (carries(network, name)) problems.push(`networks[${i}].${name} is listed in its not_applicable_fields but carries a value`);
+      if (carries(network, name, NET_OPTIONAL)) problems.push(`networks[${i}].${name} is listed in its not_applicable_fields but carries a value`);
     }
   });
   return problems;
@@ -190,25 +195,49 @@ interface Lists {
 /**
  * Resolve one key to its Field, applying section 4 of the contract: a value
  * wins (validate() has refused a listed field that carries one); otherwise a
- * listing; otherwise an unusable number is unknown (3.6), null is "unread" and
- * absence is "not recorded".
+ * listing; otherwise a value that cannot be used is unknown (3.6, D70), null is
+ * "unread" and absence is "not recorded".
  */
-function field<T>(raw: Raw, key: string, lists: Lists, map: (v: unknown) => T = (v) => v as T): Field<T> {
-  if (carries(raw, key)) return { kind: "value", value: map(raw[key]) };
+function field<T>(raw: Raw, key: string, lists: Lists, map: (v: unknown) => T = (v) => v as T, checks: Checks = NET_OPTIONAL): Field<T> {
+  if (carries(raw, key, checks)) return { kind: "value", value: map(raw[key]) };
   if (lists.notAvailable.has(key)) return { kind: "not_available" };
   if (lists.notApplicable.has(key)) return { kind: "not_applicable" };
   if (!Object.hasOwn(raw, key)) return { kind: "not_recorded" };
-  return { kind: raw[key] === null ? "unread" : "unusable" };
+  // 3.2: associated is a bool and never null; a null there is a wrong type too.
+  if (raw[key] === null && key !== "associated") return { kind: "unread" };
+  return { kind: ABSENT_IF_WRONG.includes(key) ? "not_recorded" : "unusable" };
 }
 
 /** generation_basis is one object; its two codes become two fields. */
 function basisField(raw: Raw, part: "ie" | "ignored", list: readonly string[], lists: Lists): Field<Coded> {
   const basis = field<Raw>(raw, "generation_basis", lists);
-  if (basis.kind !== "value") return basis;
-  if (!(part in basis.value)) return { kind: "not_recorded" };
-  const code = basis.value[part];
-  if (code === null || code === undefined) return { kind: "unread" };
-  return { kind: "value", value: coded(String(code), list) };
+  const parts = raw["generation_basis"];
+  if (!isObj(parts) || (basis.kind !== "value" && basis.kind !== "unusable")) return basis as Exclude<typeof basis, { kind: "value" }>;
+  if (!Object.hasOwn(parts, part)) return { kind: "not_recorded" };
+  const code = parts[part];
+  if (code === null) return { kind: "unread" };
+  return isStr(code) ? { kind: "value", value: coded(code, list) } : { kind: "unusable" };
+}
+
+/** 3.3, D70: a null name beside an `ssid_hex` that cannot be used is unknown - not "name not received", which the absent key says. */
+function ssidField(raw: Raw, lists: Lists): Field<string> {
+  const ssid = field(raw, "ssid", lists, String);
+  return ssid.kind === "unread" && Object.hasOwn(raw, "ssid_hex") && !isHex(raw["ssid_hex"]) ? { kind: "unusable" } : ssid;
+}
+
+/** 5.5, D70: a basis that says where a name came from needs a name; without one it is "unknown". */
+function vendorBasis(raw: Raw, lists: Lists): Field<Coded> {
+  const basis = field(raw, "vendor_basis", lists, (v) => coded(String(v), VENDOR_BASIS));
+  const claimsName = basis.kind === "value" && (basis.value.code === "oui" || basis.value.code === "inferred-from-bssid");
+  return claimsName && !carries(raw, "vendor", NET_OPTIONAL) ? { kind: "value", value: coded("unknown", VENDOR_BASIS) } : basis;
+}
+
+/** The fields shown as "unknown" because their value cannot be used, by name, for the notes. A listed one shows its listing. */
+function unusableKeys(raw: Raw, checks: Checks, lists: Lists): string[] {
+  const skip = new Set<string>([...ABSENT_IF_WRONG, ...LISTS, ...lists.notAvailable, ...lists.notApplicable]);
+  const keys = [...Object.keys(NUMERIC_FIELDS), ...Object.keys(checks)].filter((k) => !skip.has(k));
+  const basis = raw["generation_basis"];
+  return keys.filter((k) => isWrong(raw, k, checks) || (k === "generation_basis" && isObj(basis) && BASIS_PARTS.some((p) => basisPartWrong(basis, p))));
 }
 
 function network(raw: Raw, recordLists: Lists, context: { linux010: boolean; mldEvidence: boolean }): NetworkRecord {
@@ -229,8 +258,8 @@ function network(raw: Raw, recordLists: Lists, context: { linux010: boolean; mld
   if (context.linux010 && centerFreq2Mhz.kind === "unread") centerFreq2Mhz = { kind: "not_recorded" };
 
   return {
-    bssid: String(raw["bssid"]),
-    ssid: field(raw, "ssid", lists, str),
+    bssid: String(raw["bssid"]).toLowerCase(),
+    ssid: ssidField(raw, lists),
     ssidHex: isHex(raw["ssid_hex"]) ? raw["ssid_hex"] : undefined,
     hidden: raw["hidden"] === true,
     hiddenRecorded: isBool(raw["hidden"]),
@@ -251,7 +280,7 @@ function network(raw: Raw, recordLists: Lists, context: { linux010: boolean; mld
     generationIgnored: basisField(raw, "ignored", GENERATION_IGNORED, lists),
     associated: field(raw, "associated", lists, bool),
     vendor: field(raw, "vendor", lists, str),
-    vendorBasis: field(raw, "vendor_basis", lists, code(VENDOR_BASIS)),
+    vendorBasis: vendorBasis(raw, lists),
     stationCount: field(raw, "station_count", lists, num),
     channelUtilisation: field(raw, "channel_utilisation", lists, num),
     mfp: field(raw, "mfp", lists, code(MFP)),
@@ -265,7 +294,7 @@ function network(raw: Raw, recordLists: Lists, context: { linux010: boolean; mld
     mldAddress: field(raw, "mld_address", lists, str),
     mloLinkId: field(raw, "mlo_link_id", lists, num),
     notApplicable: own,
-    unusable: Object.keys(NUMERIC_FIELDS).filter((k) => Object.hasOwn(raw, k) && isUnusable(k, raw[k])),
+    unusable: unusableKeys(raw, NET_OPTIONAL, lists),
     unknownKeys: Object.keys(raw).filter((k) => !NET_KNOWN.has(k)),
   };
 }
@@ -303,11 +332,12 @@ export function readScanData(data: unknown): ScanRecord {
     originalSchemaVersion: original,
     scannedAt: String(record["scanned_at"]),
     sourcePlatform: coded(String(record["source_platform"]), PLATFORMS),
-    interface: field(record, "interface", lists, String),
-    source: field(record, "source", lists, String),
+    interface: field(record, "interface", lists, String, TOP_OPTIONAL),
+    source: field(record, "source", lists, String, TOP_OPTIONAL),
     notAvailable,
     notApplicable,
     networks: rawNetworks.map((n) => network(n, lists, { linux010, mldEvidence })),
+    unusable: unusableKeys(record, TOP_OPTIONAL, lists).filter((k) => TOP_KNOWN.has(k)),
     unknownKeys: Object.keys(record).filter((k) => !TOP_KNOWN.has(k)),
     linux010,
   };

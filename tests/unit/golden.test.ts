@@ -154,6 +154,81 @@ describe("linux edge files", () => {
   });
 });
 
+describe("linux/android-snapshot-synthetic-v1.json (5.5, 6, 7; D71)", () => {
+  const bundle = bundleFixture(L("android-snapshot-synthetic-v1.json"));
+  const records = bundle.scans.map((s) => {
+    if (!s.ok) throw new Error(`scan ${s.index} was not read`);
+    return s.record;
+  });
+
+  it("4 scans with 14, 11, 14 and 14 networks, two associated in each", () => {
+    expect(records.map((r) => r.networks.length)).toEqual([14, 11, 14, 14]);
+    for (const r of records) expect(r.networks.filter((n) => n.associated.kind === "value" && n.associated.value).map((n) => n.bssid)).toEqual(["3a:1a:11:56:78:b5", "3a:1a:11:56:78:b4"]);
+    for (const r of records) for (const n of r.networks) expect([n.vendor.kind, n.vendorBasis.kind, n.unusable, n.unknownKeys]).toEqual(["not_recorded", "not_recorded", [], []]);
+  });
+
+  it("meets the delivery-time test: each scan's values lie within 0.13 ms", () => {
+    const summary = summarise(bundle);
+    expect(summary.deliveryTimes).toBe(true);
+    const spread = (r: (typeof records)[number]) => {
+      const times = r.networks.map((n) => (n.lastSeenBoottimeS.kind === "value" ? n.lastSeenBoottimeS.value : NaN));
+      return Math.round((Math.max(...times) - Math.min(...times)) * 1e6);
+    };
+    expect(records.map(spread)).toEqual([117, 62, 125, 111]);
+    // Listed in how many of the 4 scans, and min / mean / max over every one of them.
+    expect(Object.fromEntries(summary.stats.map((s) => [s.bssid, [s.returned, s.min, s.mean, s.max]]))).toEqual({
+      "00:03:7f:12:34:a1": [4, -66, -64.2, -61],
+      "00:03:7f:12:34:a4": [4, -69, -68.2, -67],
+      "00:03:7f:12:34:a8": [3, -66, -65, -63],
+      "62:03:7f:12:34:a3": [4, -67, -64.7, -61],
+      "00:1a:11:56:78:b4": [1, -77, -77, -77],
+      "00:1a:11:56:78:b5": [2, -89, -88, -87],
+      "36:1a:11:56:78:b4": [4, -78, -76, -74],
+      "36:1a:11:56:78:b5": [4, -89, -86.7, -85],
+      "3a:1a:11:56:78:b4": [4, -77, -76.5, -75],
+      "3a:1a:11:56:78:b5": [4, -89, -86.7, -85],
+      "3a:1a:11:56:78:b6": [2, -90, -89.5, -89],
+      "3e:1a:11:56:78:b4": [4, -78, -76.7, -75],
+      "3e:1a:11:56:78:b5": [4, -89, -86.7, -85],
+      "42:1a:11:56:78:b4": [1, -77, -77, -77],
+      "00:24:d7:9a:bc:3a": [2, -94, -92, -90],
+      "be:00:5e:00:55:aa": [4, -71, -68.5, -63],
+      "62:00:5e:00:53:63": [1, -83, -83, -83],
+      "62:00:5e:00:54:20": [1, -83, -83, -83],
+    });
+  });
+
+  // The Linux side's result per scan, as handed over: O = oui, B = inferred-from-bssid,
+  // ? = unknown, - = not in that scan; A, G, I = the name. Never edited to fit the code.
+  const LINUX: Record<string, string> = {
+    "00:03:7f:12:34:a1": "OA OA OA OA",
+    "00:03:7f:12:34:a4": "OA OA OA OA",
+    "00:03:7f:12:34:a8": "OA - OA OA",
+    "62:03:7f:12:34:a3": "BA BA BA BA",
+    "00:1a:11:56:78:b4": "OG - - -",
+    "00:1a:11:56:78:b5": "- - OG OG",
+    "36:1a:11:56:78:b4": "BG ? BG BG",
+    "36:1a:11:56:78:b5": "BG ? BG BG",
+    "3a:1a:11:56:78:b4": "BG ? BG BG",
+    "3a:1a:11:56:78:b5": "BG ? BG BG",
+    "3e:1a:11:56:78:b4": "BG ? BG BG",
+    "3e:1a:11:56:78:b5": "BG ? BG BG",
+    "42:1a:11:56:78:b4": "BG - - -",
+    "3a:1a:11:56:78:b6": "- - BG BG",
+    "00:24:d7:9a:bc:3a": "- - OI OI",
+    "be:00:5e:00:55:aa": "? ? ? ?",
+    "62:00:5e:00:53:63": "? - - -",
+    "62:00:5e:00:54:20": "- ? - -",
+  };
+  const NAMES: Record<string, string> = { "Atheros Communications, Inc.": "A", "Google, Inc.": "G", "Intel Corporate": "I" };
+
+  it("5.5: the viewer's own lookup gives the Linux result in every cell, and no other address is in the file", () => {
+    const cells = records.map((r) => new Map([...resolveVendors(r)].map(([n, v]) => [n.bssid, v.kind === "derived" ? `${v.inferred ? "B" : "O"}${NAMES[v.name] ?? v.name}` : v.kind === "derived_none" ? "?" : v.kind])));
+    const seen = [...new Set(cells.flatMap((c) => [...c.keys()]))].sort();
+    expect(Object.fromEntries(seen.map((b) => [b, cells.map((c) => c.get(b) ?? "-").join(" ")]))).toEqual(LINUX);
+  });
+});
+
 describe("android/01-single-scan-no-ies.json (4.1, 8)", () => {
   const record = scanFixture(A("01-single-scan-no-ies.json"));
   it("reads the Android-only claims", () => {

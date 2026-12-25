@@ -176,8 +176,8 @@ test("the five invisible characters are nowhere raw: page, title, tooltips, erro
   await page.locator('button.scan-open[data-scan="0"]').click();
   await expect(page.locator(".details").first()).toContainText("U+2028");
   expect(await everything(page)).not.toMatch(raw);
-  await openBytes(page, "bad\u200f\u2028.json", Buffer.from('{"schema_version":3,"scanned_at":"x","source_platform":"linux","networks":[{"bssid":"a","ssid":7,"bad\u200e":1}],"x\u061c":1}'), "application/json");
-  await expect(page.getByRole("alert")).toBeVisible();
+  await openBytes(page, "bad\u200f\u2028.json", Buffer.from('{"schema_version":3,"scanned_at":"x","source_platform":"linux","networks":[{"bssid":"a\u200e\u2029","bad\u200e":1}],"x\u061c":1}'), "application/json");
+  await expect(page.getByRole("alert")).toContainText("a<U+200E><U+2029>");
   expect(await everything(page)).not.toMatch(raw);
 });
 

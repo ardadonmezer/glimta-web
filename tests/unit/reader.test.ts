@@ -114,7 +114,9 @@ describe("names (3.3)", () => {
     const n = readScan(minimal({}, { ssid: null, hidden: false, ssid_hex: "48e46d" })).networks[0]!;
     expect(n.ssid).toEqual({ kind: "unread" });
     expect(n.ssidHex).toBe("48e46d");
-    expect(failure(minimal({}, { ssid_hex: "48E46D" })).problems).toEqual(['networks[0].ssid_hex has the wrong type: "48E46D"']);
+    // Not lower-case hex: unknown, no longer a reason to refuse the file (D70, rules 1 and 2).
+    const bad = readScan(minimal({}, { ssid: null, hidden: false, ssid_hex: "48E46D" })).networks[0]!;
+    expect([bad.ssidHex, bad.ssid, bad.unusable]).toEqual([undefined, { kind: "unusable" }, ["ssid_hex"]]);
   });
 });
 
@@ -148,7 +150,6 @@ describe("refusals", () => {
       "source_platform has the wrong type: 7",
       "networks[0] missing bssid",
       "networks[1] is not an object",
-      "networks[2].akm_suites has the wrong type: [1]",
     ]);
   });
 

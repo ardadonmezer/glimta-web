@@ -211,7 +211,7 @@ describe("numeric ranges (3.6, D65)", () => {
     });
 
   it("an infinity is unknown (JSON writes one as 1e999)", () => {
-    const n = readScan('{"schema_version":3,"scanned_at":"x","source_platform":"linux","networks":[{"bssid":"a","signal_dbm":1e999,"last_seen_boottime_s":1e999}]}').networks[0]!;
+    const n = readScan('{"schema_version":3,"scanned_at":"x","source_platform":"linux","networks":[{"bssid":"02:00:00:16:00:00","signal_dbm":1e999,"last_seen_boottime_s":1e999}]}').networks[0]!;
     expect([n.signalDbm.kind, n.lastSeenBoottimeS.kind]).toEqual(["unusable", "unusable"]);
   });
 
