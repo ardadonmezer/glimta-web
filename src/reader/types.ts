@@ -10,8 +10,8 @@ import type { Coded } from "./enums";
  * - `not_available`: named in the record's `not_available_fields` - the
  *   platform cannot collect it (the word on screen is "not collected");
  * - `not_applicable`: named in a `not_applicable_fields` list;
- * - `unusable`: a number field holding something outside its range, or no
- *   number at all (3.6) - unknown, and never a number for anything else.
+ * - `unusable`: a number outside its range, or a value of the wrong type
+ *   (3.6, D70) - unknown, and never a value for anything else.
  */
 export type Field<T> =
   | { kind: "value"; value: T }
@@ -24,7 +24,7 @@ export type Field<T> =
 export type MissingKind = Exclude<Field<unknown>["kind"], "value">;
 
 export interface NetworkRecord {
-  /** As written (3.2 asks for lower case with colons; L9-23: shown as given). */
+  /** Six hex pairs with colons, in lower case however the file writes it (D70). */
   bssid: string;
   ssid: Field<string>;
   /** 3.3: lower-case hex of name bytes that are not valid UTF-8; absent otherwise. */
@@ -66,7 +66,7 @@ export interface NetworkRecord {
   mloLinkId: Field<number>;
   /** BSS-level not_applicable_fields, as listed. */
   notApplicable: string[];
-  /** Number fields whose value cannot be used (3.6), by name. */
+  /** Fields whose value cannot be used (3.6, D70), by name; those that read as absent are not among them. */
   unusable: string[];
   /** Keys this reader does not know, as written. */
   unknownKeys: string[];
@@ -83,6 +83,8 @@ export interface ScanRecord {
   notAvailable: string[];
   notApplicable: string[];
   networks: NetworkRecord[];
+  /** Record-level fields whose value cannot be used (D70), by name. */
+  unusable: string[];
   unknownKeys: string[];
   /**
    * A file as Linux 0.1.x writes it (D23, D68): platform `linux` and none of the

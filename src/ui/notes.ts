@@ -10,7 +10,6 @@ import { CURRENT_SCHEMA } from "../reader/read";
 import type { Field, NetworkRecord, ScanRecord } from "../reader/types";
 import type { VendorView } from "../vendor/resolve";
 import { h } from "./dom";
-import { normalBssid } from "./hue";
 import { looksEscaped, nameHasControl } from "./names";
 import { columnTitle, type ColumnKey } from "./table";
 
@@ -103,7 +102,7 @@ export function noteItems(record: ScanRecord, extras: NotesExtras = {}): string[
   // 3.2: a missing `associated` is no claim. Said once, about the file, never about the connection (D64).
   const unclaimed = record.networks.filter((n) => n.associated.kind === "not_recorded").length;
   if (unclaimed && unclaimed < record.networks.length) items.push(t("notes.associated_partial", { count: unclaimed, total: record.networks.length }));
-  const unusable = new Set(record.networks.flatMap((n) => n.unusable));
+  const unusable = new Set([...record.unusable, ...record.networks.flatMap((n) => n.unusable)]);
   if (unusable.size) items.push(t("notes.unusable", { fields: [...unusable].join(", ") }));
   const codes = unknownCodes(record, extras.masked);
   if (codes.length) items.push(t("notes.unknown_codes", { codes: codes.join(", ") }));
@@ -118,7 +117,6 @@ export function noteItems(record: ScanRecord, extras: NotesExtras = {}): string[
     if (record.networks.some((n) => n.hidden)) items.push(t("notes.linux010_hidden"));
     if (record.networks.some(looksEscaped) && !extras.masked) items.push(t("notes.linux010_escape"));
   }
-  if (record.networks.some((n) => normalBssid(n.bssid) !== n.bssid) && !extras.masked) items.push(t("notes.bssid_form"));
   // Vendor provenance; a masked report shows no vendor at all (D30).
   if (extras.vendors && !extras.masked && record.networks.length) {
     const views = [...extras.vendors.values()];

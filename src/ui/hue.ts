@@ -45,8 +45,8 @@ export function bssidHue(bssid: string): number {
 }
 
 /**
- * The BSSID as the rule wants it: lower case with colons (3.2). A file that
- * breaks 3.2 (L9-23) is shown as written but coloured as the normal form.
+ * The BSSID as the rule wants it: lower case with colons (3.2). The reader
+ * already gives it so (D70); an address from anywhere else is brought to it.
  */
 export function normalBssid(bssid: string): string {
   const digits = bssid.replace(/[:-]/g, "").toLowerCase();

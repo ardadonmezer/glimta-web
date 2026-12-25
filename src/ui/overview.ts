@@ -170,6 +170,8 @@ function securityPart(record: ScanRecord): HTMLElement | null {
   const label = securityText(shown);
   const same = c.result === "consistent" && c.compared.length > 1 && shown.security.kind === "value";
   const missing = c.group.length - c.compared.length;
+  // Why a label is missing: the key is absent, or its value cannot be used (D70).
+  const state = [...new Set(c.group.filter((n) => !c.compared.includes(n)).map((n) => securityText(n)))].join(" / ");
   const notes: string[] = [];
   if (c.result !== "consistent") {
     // For an expected 6 GHz difference, only what is not the shown label; an inconsistent group lists all 5.3c names.
@@ -179,14 +181,14 @@ function securityPart(record: ScanRecord): HTMLElement | null {
     if (c.differing.includes(shown) && rest !== label) notes.push(t(c.result === "expected_6ghz" ? "overview.other_bands" : "overview.common_label", { label: rest }));
     if (c.result === "expected_6ghz") notes.push(t("overview.expected_6ghz"));
   }
-  if (missing && !same) notes.push(t("overview.security_missing", { missing, count: c.group.length }));
+  if (missing && !same) notes.push(t("overview.security_missing", { missing, state, count: c.group.length }));
   // MFP is no part of 5.3c: one value only when every BSS of the group has it.
   const mfps = groupByText(c.group, (n) => fieldText(n.mfp, codeText));
   const mfp = mfps.size === 1 ? [...mfps.keys()][0]! : [...mfps].map(([value, nets]) => t("overview.mfp_on", { value, bands: bandList(nets, c.group) })).join("; ");
   return h(
     "div",
     { class: `conn-part conn-security conn-${c.result}` },
-    h("span", { class: "tile-label" }, !same ? t("overview.own_security") : missing ? t("overview.own_security_same_part", { same: c.compared.length, count: c.group.length, missing }) : t("overview.own_security_same", { count: c.group.length })),
+    h("span", { class: "tile-label" }, !same ? t("overview.own_security") : missing ? t("overview.own_security_same_part", { same: c.compared.length, count: c.group.length, missing, state }) : t("overview.own_security_same", { count: c.group.length })),
     h("span", { class: "conn-value" }, label),
     notes.length ? h("span", { class: c.result === "inconsistent" ? "conn-note warn-text" : "conn-note" }, notes.join(" · ")) : null,
     h("span", { class: "conn-note conn-mfp" }, t("overview.mfp", { value: mfp })),

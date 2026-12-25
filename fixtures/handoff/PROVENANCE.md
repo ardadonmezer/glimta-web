@@ -14,6 +14,9 @@ written from the contract.
   kept, so a lookup can find a name; the hand-made bundles invent signal and
   timing values (the Linux side's README says so). Because the prefixes are
   real, these files stay out of the demo and the screenshots (D38).
+  `android-snapshot-synthetic-v1.json` came later (2026-12-24, contract rev
+  16): an Android-style snapshot in which every name, address and time is
+  invented (D71).
 - `android/`: synthetic (`02:00:00:...` addresses, invented names). The
   `-pixel` and `-xperia` zips are the app's own java.util.zip output from
   its test fixture (flags 0x0808, deflate; the Xperia's entries carry a
@@ -41,6 +44,7 @@ with the phone zips).
 | `fixtures/handoff/linux/edge-unsupported-version.json` | `01f837b89490b6bfc7f0b96fbadaad2ce6480c9396ab0013ff014d7c3d895a7f` | `schema_version: 4`: refused as newer | 3.1 |
 | `fixtures/handoff/linux/edge-unknown-enum.json` | `7be9a2d36fd6896ed878740edac21be9f931dac1cf392fd3bcf8eba0f40a7b49` | `center_source: "future-value"`: shown as unknown, file kept | 1.4 |
 | `fixtures/handoff/linux/edge-snapshot-bad-scan.json` | `1f7be8ff7882ee7815880309051fb3de1fdadbe2cd1017436e46907eaeb4165d` | snapshot, `scans[1]` has a BSS without `bssid` | 3.2, D27 |
+| `fixtures/handoff/linux/android-snapshot-synthetic-v1.json` | `5f6fd2165f6c15a3b3df6264d153db19c41dd69ed4fd46d026b092208acdb4f7` | Android-style snapshot, 4 scans (14, 11, 14, 14 BSS), two links of one MLD associated, delivery times, no vendor keys, 84830 bytes | 5.5, 6, 7 |
 | `fixtures/handoff/android/01-single-scan-no-ies.json` | `6dc9d6e752b4a0229fbddc9e857dd59d4f8e87971d9b1ec21072a7482253cc5a` | Android, no raw IEs: `not_available_fields`, `not_applicable_fields`, `android-framework` | 4.1, 8 |
 | `fixtures/handoff/android/02-single-scan-with-ies.json` | `a8bdea303c3619dd5f27d936f072b4417d556b1849f01f9dc9edea9a7e766747` | Android with IEs: group S, BSS Load, MLD, 320 MHz, hidden; tests only | 3.2, 4.3 |
 | `fixtures/handoff/android/03-edge-single-scan.json` | `7c1b1d414bde6b251ed4cdd412819e3814f5bf5bc6ce595423ca90addf69ed78` | unknown closed-list values, absent keys, `ssid_hex`, unknown keys | 1.4, 3.3 |

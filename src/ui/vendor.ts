@@ -28,6 +28,8 @@ export function vendorWords(view: VendorView): VendorWords {
       return { text: missingText(view.state), named: false, qualifiers: [], title: undefined, derived: false };
     case "file_unread":
       return { text: missingText("unread"), named: false, qualifiers: [], title: view.basis?.code === "unknown" ? t("vendor.basis.unknown") : undefined, derived: false };
+    case "file_unusable":
+      return { text: missingText("unusable"), named: false, qualifiers: [], title: undefined, derived: false };
     case "derived":
       return {
         text: view.name,

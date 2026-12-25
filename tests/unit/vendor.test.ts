@@ -50,8 +50,10 @@ describe("the 5.5 rule over a scan (D24)", () => {
   });
 
   it("a global BSSID with no registry entry, and a string that is not an address", () => {
-    const r = scan(["fc:ff:ff:00:00:05", "nonsense"]);
-    expect([...deriveVendors(r.networks).values()]).toEqual([
+    // The reader refuses a file with such a bssid (D70, rule 5); the lookup itself stays safe.
+    const r = scan(["fc:ff:ff:00:00:05", "fc:ff:ff:00:00:06"]);
+    const networks = [r.networks[0]!, { ...r.networks[1]!, bssid: "nonsense" }];
+    expect([...deriveVendors(networks).values()]).toEqual([
       { kind: "derived_none", reason: "no_entry" },
       { kind: "derived_none", reason: "not_an_address" },
     ]);
