@@ -31,10 +31,12 @@ for (const [file, card, connected, links, security] of [
     // The incomplete element list: no claim, never "no" or "none" (4.4).
     await expect(row(page, "60:00:00").locator("td.col-mld")).toHaveText("\u2014");
     await expect(row(page, "60:00:00").locator("td.col-features")).toHaveText("not recorded: WPS, 802.11k, 802.11v");
-    const notes = page.locator(".notes");
-    await expect(notes).toContainText("Not applicable here (field names): center_freq2_mhz, mld_address, mlo_link_id.");
-    await expect(notes).toContainText("Fields this viewer does not know were ignored: age_s.");
-    await expect(notes).not.toContainText("Linux");
+    await expect(page.locator(".notes li")).toHaveText([
+      "Not present in this file: Vendor.",
+      "Not applicable here (field names): center_freq2_mhz, mld_address, mlo_link_id.",
+      "Fields this viewer does not know were ignored: age_s.",
+      "Vendor names without a mark come from the file.",
+    ]);
   });
 
 test("the Windows snapshot's scans in a bundle assembled here: repeats are counted as repeats (6)", async ({ page }) => {
@@ -89,7 +91,6 @@ test("the masked PDF of the Windows samples holds no name, no card and no addres
 });
 
 test("the Windows views are captured for review", async ({ page, browserName }) => {
-  test.skip(browserName !== "chromium", "one engine's pictures are enough");
   await loadPage(page);
   for (const name of ["multi-link", "overview"]) {
     if (name === "overview") await openAssembled(page);
@@ -98,11 +99,11 @@ test("the Windows views are captured for review", async ({ page, browserName }) 
       await page.setViewportSize({ width, height: 900 });
       await expect(page.locator("table.networks").first()).toBeVisible();
       await page.waitForTimeout(300);
-      await page.screenshot({ path: resolve(ARTIFACTS, `windows-${name}-${width}.png`), fullPage: true });
+      await page.screenshot({ path: resolve(ARTIFACTS, `windows-${name}-${width}-${browserName}.png`), fullPage: true });
     }
     await page.setViewportSize({ width: 1440, height: 900 });
     const path = resolve(ARTIFACTS, `windows-${name}-masked.pdf`);
     await printedTexts(page, browserName, path, true);
-    poppler("pdftoppm", ["-r", "80", "-png", path, resolve(ARTIFACTS, `windows-${name}-page`)]);
+    if (browserName === "chromium") poppler("pdftoppm", ["-r", "80", "-png", path, resolve(ARTIFACTS, `windows-${name}-page`)]);
   }
 });
