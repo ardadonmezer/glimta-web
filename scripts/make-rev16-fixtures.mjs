@@ -1,7 +1,9 @@
-// The fixtures for contract rev 16 (docs/DECISIONS.md, D62-D68): synthetic
+// The fixtures for contract rev 16 (docs/DECISIONS.md, D62-D68, D74): synthetic
 // files written here from the text of the contract. Every address is locally
-// administered and every name invented. The Windows files are NOT a sample of
-// the Windows producer; its own sample comes later. Deterministic:
+// administered and every name invented. The Windows files are edge cases made
+// here; the producer's own samples are in fixtures/handoff/windows/ (D73). The
+// linux-020 files are NOT a sample of Linux 0.2.0, which was not released when
+// they were written. Deterministic:
 // `node scripts/make-rev16-fixtures.mjs` rewrites fixtures/rev16/, and
 // tests/unit/rev16.test.ts fails if a file differs from what this builds.
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -107,6 +109,35 @@ const windowsNets = () => [
 /** Heard at different moments; Meadow's value is held in the second scan: no new frame (3.2). */
 const windowsSeen = (i, k) => 90000 + (k === 3 && i === 1 ? 0 : i) * 8 + k * 0.4;
 
+// Linux 0.2.0 (D74): the vendor keys always written, a card named by its label.
+const CARD = "card 1";
+const linux020 = (origin, networks, extra = {}) => record("linux", 0, { interface: CARD, source: `${origin}:${CARD}`, ...extra }, networks.map((n, k) => ({ ...n, vendor: null, vendor_basis: "unknown", last_seen_boottime_s: round(70000 - k * 1.1) })));
+const linux020Scan = () =>
+  linux020("nl80211", [
+    // The Multi-Link element gave the MLD address but no Link ID Info (4.3).
+    bss("21", "Orchard", "5", -48, { mld_address: MLD, mlo_link_id: null, associated: true }),
+    bss("22", null, "2.4", -55, { ssid_hex: "48e46d" }),
+    bss("23", null, "2.4", -61, { hidden: true }),
+    incomplete("24", "Quarry", -66),
+    // An SSID element longer than 32 octets counts as absent, in a complete list (3.3).
+    bss("25", null, "6", -70),
+    // 80+80: the one BSS that carries center_freq2_mhz (4.2).
+    bss("26", "Meadow", "5", -74, { center_freq2_mhz: 5775, not_applicable_fields: ["mld_address", "mlo_link_id"] }),
+    // A backslash of the name itself: 0.2.0 writes decoded text, never iw's escapes (3.3).
+    bss("27", "Kiosk\\x41", "2.4", -78),
+  ]);
+/** 4.1: no BSS of the record has raw elements, so the 12 element-only keys are listed and left out, and no name was received. */
+const linux020NotAvailable = () => {
+  const bare = (last, signal, extra) => ({
+    bssid: `02:00:00:16:00:${last}`, ssid: null, hidden: false, freq_mhz: 5180, band: "5", channel: 36, channel_source: "freq",
+    width_mhz: null, center_freq_mhz: null, center_freq2_mhz: null, center_source: null, signal_dbm: signal,
+    encrypted: true, security: null, generation: null, generation_basis: { ie: null, ignored: null }, associated: false, ...extra,
+  });
+  return linux020("iw", [bare("31", -50, { associated: true }), bare("32", -64, { encrypted: false, security: "Open" })], {
+    not_available_fields: ["mld_address", "mlo_link_id", "mfp", "group_cipher", "pairwise_ciphers", "akm_suites", "wps", "rm_neighbor_report", "bss_transition", "ft", "station_count", "channel_utilisation"],
+  });
+};
+
 export function rev16Fixtures() {
   const invisible = "\u061c\u200e\u200f\u2028\u2029";
   return {
@@ -117,6 +148,8 @@ export function rev16Fixtures() {
     "windows-scan.json": record("windows", 0, WINDOWS, at(windowsNets(), 0, windowsSeen)),
     "windows-snapshot.json": bundle("windows", [0, 1, 2].map((i) => record("windows", i, WINDOWS, at(windowsNets(), i, windowsSeen)))),
     "linux-card-snapshot.json": bundle("linux", [0, 1, 2].map((i) => record("linux", i, { interface: "card 1", source: "nl80211:card 1" }, at([...mldMembers(), bss("05", "Meadow", "2.4", -79)], i, (s, k) => 70000 + s * 8 - k * 1.1))), { warmup_scans: 1 }),
+    "linux-020-scan.json": linux020Scan(),
+    "linux-020-not-available.json": linux020NotAvailable(),
     // Two links known, the third member and a neighbour without the key.
     "associated-missing.json": record("android", 0, ANDROID, [...mldMembers(), bss("05", "Meadow", "2.4", -79)].map((n) => {
       const { associated, ...rest } = n;

@@ -27,8 +27,10 @@ export interface NetworkRecord {
   /** Six hex pairs with colons, in lower case however the file writes it (D70). */
   bssid: string;
   ssid: Field<string>;
-  /** 3.3: lower-case hex of name bytes that are not valid UTF-8; absent otherwise. */
+  /** 3.3: hex of name bytes that are not valid UTF-8, in lower case however the file writes it (D72); absent otherwise. */
   ssidHex: string | undefined;
+  /** The file gives both forms of the name, `ssid` and `ssid_hex`: neither is kept here (D72). */
+  nameConflict: boolean;
   hidden: boolean;
   /** Whether the file carries the `hidden` key (3.2: always written; absent is no claim). */
   hiddenRecorded: boolean;
@@ -136,7 +138,8 @@ export type ReadErrorCode =
   | "bundle_invalid"
   | "bundle_no_valid_scan"
   | "zip"
-  | "manifest_alone";
+  | "manifest_alone"
+  | "snapshot_meta";
 
 export interface ReadError {
   code: ReadErrorCode;

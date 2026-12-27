@@ -4,7 +4,8 @@ Byte copies of the sample files the Linux and Android sides handed over for
 the web viewer (2026-11-22), each written against contract rev 11
 (`schema/shared-export-schema-v1-draft.md`), and the two section 7a zips
 the Android app wrote on two phones (2026-11-26, Glimta for Android 0.1.10,
-commit 0b99df5, under contract rev 13; D46). They are never edited here;
+commit 0b99df5, under contract rev 13; D46), and files the Windows app's own
+writers made from invented data (2026-12-27, contract rev 16; D73). They are never edited here;
 `scripts/check-provenance.mjs` checks each against the sha256 below, and
 `tests/unit/golden.test.ts` holds the expected reading of every file,
 written from the contract.
@@ -24,6 +25,14 @@ written from the contract.
   `02-single-scan-with-ies.json` is derived from a real scan's channels,
   widths and security values: it is used in tests and never in the demo,
   screenshots or documentation.
+- `windows/`: written by the Windows app's own code over a made-up radio and
+  a made-up clock; every name, address (`d6:e7:a1:...`, locally administered)
+  and time is invented. Two single scans, one of a multi-link and one of a
+  single-link connection, and one snapshot folder (`snapshot-meta.json`, the
+  warm-up `scan_00.json` and ten scans). The viewer does not open the folder;
+  the tests assemble a section 7 bundle from its scans. Only these 14 of the
+  32 files handed over are copied, under the paths they came with, each
+  checked against the Windows side's own SHA256SUMS.txt.
 
 The two READMEs that came with the files were not copied (they describe
 other repositories); their sha256 for reference: `linux/README.md`
@@ -53,3 +62,17 @@ with the phone zips).
 | `fixtures/handoff/android/glimta-scans-20261114T210005Z.zip` | `62a0c00a7954ef6edef26e0d037cf1a3266e85b953c56e115d96ab1fcab96866` | pre-7a single scans in a zip, no manifest: must be rejected (`manifest_missing`) | 7a |
 | `fixtures/handoff/android/glimta-scans-20261114T210005Z-pixel.zip` | `8ffa4ceb825624257b58db29a3cc4d1d7637ce5e37dced00c250f7a0162bb8a1` | Android 0.1.10 on a Pixel 8 Pro (Android 17): section 7a zip, 3 scans, flags 0x0808, no extra field | 7a, 7, 5.5 |
 | `fixtures/handoff/android/glimta-scans-20261114T210005Z-xperia.zip` | `cfb5d00df1f67ffe6eb9a19b0e5237e7439d16c904bd19a8632ca98c023a045e` | Android 0.1.10 on an Xperia 1 IV (Android 13): section 7a zip, 1 scan, flags 0x0808, 9-byte `UT` extra field | 7a, 7, 5.5 |
+| `fixtures/handoff/windows/a-scan-multi-link/glimta-20300301-090008.json` | `a422a1fabe1132b22f35a733e07b60140d8f62ea28d9edda96727fe84894fdd9` | Windows single scan, 14 BSS, two links of one MLD associated, a hidden BSS, one without a name | 3, 4.3, 4.4 |
+| `fixtures/handoff/windows/c-snapshot-multi-link/2030-03-01_09-00-05/scan_00.json` | `6f675e56fde35aa6ce02960a1338c2e2955d9e0d677c3aba4cb078671d4eaa1b` | the folder's warm-up scan, 14 BSS | 3, 7 |
+| `fixtures/handoff/windows/c-snapshot-multi-link/2030-03-01_09-00-05/scan_01.json` | `29444b875432532a8e620be2a80399a18e552b9fbf82ec75dccf5d84b6f13c35` | scan 1 of 10 of the folder, 14 BSS | 3, 6 |
+| `fixtures/handoff/windows/c-snapshot-multi-link/2030-03-01_09-00-05/scan_02.json` | `9ba04e9d3318113f49827bf0f5ddaa6779ba035cf8a10f9027770a8a11f44b3f` | scan 2 of 10 of the folder, 14 BSS | 3, 6 |
+| `fixtures/handoff/windows/c-snapshot-multi-link/2030-03-01_09-00-05/scan_03.json` | `0eb4df5524401851986656084e16b88169b777e27f509aa591d12cc2f1e19afb` | scan 3 of 10 of the folder, 14 BSS | 3, 6 |
+| `fixtures/handoff/windows/c-snapshot-multi-link/2030-03-01_09-00-05/scan_04.json` | `6a756185d8414e234c592ed7e1ae8cd2c610617d77c37aea414d312a88b93a02` | scan 4 of 10 of the folder, 14 BSS | 3, 6 |
+| `fixtures/handoff/windows/c-snapshot-multi-link/2030-03-01_09-00-05/scan_05.json` | `e0d4a8f659d0e0d4879643c7971ebc78a55d53f36564c7ee3733731535ecccf9` | scan 5 of 10 of the folder, 14 BSS | 3, 6 |
+| `fixtures/handoff/windows/c-snapshot-multi-link/2030-03-01_09-00-05/scan_06.json` | `12806573a0e779a1b5efecd1f914985e9b54493714eea916dcb32855c527c52a` | scan 6 of 10 of the folder, 14 BSS | 3, 6 |
+| `fixtures/handoff/windows/c-snapshot-multi-link/2030-03-01_09-00-05/scan_07.json` | `1763d156da3dd910fa9915c717b4ead2dd32a4f2fe5aff79f2ee289e96afe099` | scan 7 of 10 of the folder, 14 BSS | 3, 6 |
+| `fixtures/handoff/windows/c-snapshot-multi-link/2030-03-01_09-00-05/scan_08.json` | `5607d8353fdd835504c16a37b69d74def1ba03cee215549ee300b358cb4c6bcc` | scan 8 of 10 of the folder, 14 BSS | 3, 6 |
+| `fixtures/handoff/windows/c-snapshot-multi-link/2030-03-01_09-00-05/scan_09.json` | `e46113254904bd3be4403f2e4c6a1e7cee131080c7cda45cf57410440c34d3e1` | scan 9 of 10 of the folder, 14 BSS | 3, 6 |
+| `fixtures/handoff/windows/c-snapshot-multi-link/2030-03-01_09-00-05/scan_10.json` | `5231dd238a788e142017dadb624e798503a6e719ad80e3d9c5fa8db0456e5fa5` | scan 10 of 10 of the folder, 14 BSS | 3, 6 |
+| `fixtures/handoff/windows/c-snapshot-multi-link/2030-03-01_09-00-05/snapshot-meta.json` | `685d5d28e8d9ac7e2e2311f062858589398f875e48e0b44aa11659f6ab3d14bf` | the record of the snapshot folder: refused with its own message | D73 |
+| `fixtures/handoff/windows/e-scan-single-link/glimta-20300301-090008.json` | `bebd234c873fac824e6544067de8739cc22ecba0400f6454ff38ae5d05bd06d7` | the same surroundings on a single-link connection, one BSS associated | 3 |

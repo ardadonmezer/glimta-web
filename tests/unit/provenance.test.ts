@@ -8,7 +8,7 @@ describe("vendored files (D22)", () => {
   it("every file listed in the provenance tables matches its recorded sha256", async () => {
     const { failures, checked } = await checkProvenance();
     expect(failures).toEqual([]);
-    expect(checked).toBeGreaterThanOrEqual(26);
+    expect(checked).toBeGreaterThanOrEqual(40);
   });
 
   it("pins the contract rev 16, the tokens revision 2 and the 5.5 vendor table", () => {

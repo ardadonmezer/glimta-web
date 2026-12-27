@@ -3,7 +3,7 @@
  * (contract section 3) or a snapshot bundle (section 7). For a scan record:
  * version gate, upgrade chain, shape check, then the typed record with the
  * no-value rules of section 4 applied field by field (docs/DECISIONS.md,
- * D23, D27, D70). The contract is schema/shared-export-schema-v1-draft.md.
+ * D23, D27, D70, D72). The contract is schema/shared-export-schema-v1-draft.md.
  *
  * Errors carry codes, not sentences; the wording lives in the locale file.
  */
@@ -52,7 +52,10 @@ const isStr = (v: unknown): v is string => typeof v === "string";
 const isBool = (v: unknown): v is boolean => typeof v === "boolean";
 const isStrList = (v: unknown): v is string[] => Array.isArray(v) && v.every(isStr);
 const isObj = (v: unknown): v is Raw => typeof v === "object" && v !== null && !Array.isArray(v);
-const isHex = (v: unknown): v is string => isStr(v) && /^(?:[0-9a-f]{2})+$/.test(v);
+/** Whole bytes in hex, in either case (3.3, D72). */
+const isHex = (v: unknown): v is string => isStr(v) && /^(?:[0-9a-f]{2})+$/i.test(v);
+/** Six pairs of hex digits with colons, in either case (D70, D72). */
+const isAddress = (v: unknown): v is string => isStr(v) && BSSID_RE.test(v);
 const BASIS_PARTS = ["ie", "ignored"] as const;
 /** Whether a part of generation_basis holds something that is neither a code nor null. */
 const basisPartWrong = (basis: Raw, part: string): boolean => Object.hasOwn(basis, part) && basis[part] !== null && !isStr(basis[part]);
@@ -94,7 +97,7 @@ const NET_OPTIONAL: Record<string, (v: unknown) => boolean> = {
   rm_neighbor_report: isBool,
   bss_transition: isBool,
   ft: isBool,
-  mld_address: isStr,
+  mld_address: isAddress,
   not_applicable_fields: isStrList,
 };
 /** D70: of the wrong type, these read as if the key were absent - no claim, never false. */
@@ -127,6 +130,8 @@ function parse(text: string): unknown {
 function upgrade(data: unknown): { record: Raw; original: number } {
   if (!isObj(data)) throw new ScanReadError({ code: "not_object" });
   const version = data["schema_version"];
+  // The record of a Windows or Linux snapshot folder has a schema_version of its own; "too old" would be untrue (D73).
+  if (isStr(data["snapshot_id"]) && !("networks" in data)) throw new ScanReadError({ code: "snapshot_meta" });
   if (!isInt(version)) throw new ScanReadError({ code: "schema_missing" });
   if (version < MIN_SUPPORTED_SCHEMA) throw new ScanReadError({ code: "schema_too_old", version });
   if (version > CURRENT_SCHEMA) throw new ScanReadError({ code: "schema_too_new", version });
@@ -164,7 +169,7 @@ function validate(record: Raw): string[] {
     }
     if (!("bssid" in network)) problems.push(`networks[${i}] missing bssid`);
     else if (!isStr(network["bssid"])) problems.push(`networks[${i}].bssid has the wrong type: ${show(network["bssid"])}`);
-    else if (!BSSID_RE.test(network["bssid"])) problems.push(`networks[${i}].bssid is not an address (six pairs of hex digits with colons): ${show(network["bssid"])}`);
+    else if (!isAddress(network["bssid"])) problems.push(`networks[${i}].bssid is not an address (six pairs of hex digits with colons): ${show(network["bssid"])}`);
   });
   // Section 4.1: a field named in either list must not carry a value in the
   // same scope. A record-level list covers the record and every BSS (the
@@ -219,8 +224,16 @@ function basisField(raw: Raw, part: "ie" | "ignored", list: readonly string[], l
   return isStr(code) ? { kind: "value", value: coded(code, list) } : { kind: "unusable" };
 }
 
-/** 3.3, D70: a null name beside an `ssid_hex` that cannot be used is unknown - not "name not received", which the absent key says. */
+/** 3.3, D72: a text name and usable name bytes on one BSS contradict each other; neither is the name. */
+const namesConflict = (raw: Raw): boolean => isStr(raw["ssid"]) && isHex(raw["ssid_hex"]);
+
+/**
+ * 3.3: the name. Two forms of it at once are no name (D72). A null name beside
+ * an `ssid_hex` that cannot be used is unknown - not "name not received",
+ * which the absent key says (D70).
+ */
 function ssidField(raw: Raw, lists: Lists): Field<string> {
+  if (namesConflict(raw)) return { kind: "unusable" };
   const ssid = field(raw, "ssid", lists, String);
   return ssid.kind === "unread" && Object.hasOwn(raw, "ssid_hex") && !isHex(raw["ssid_hex"]) ? { kind: "unusable" } : ssid;
 }
@@ -260,7 +273,8 @@ function network(raw: Raw, recordLists: Lists, context: { linux010: boolean; mld
   return {
     bssid: String(raw["bssid"]).toLowerCase(),
     ssid: ssidField(raw, lists),
-    ssidHex: isHex(raw["ssid_hex"]) ? raw["ssid_hex"] : undefined,
+    ssidHex: isHex(raw["ssid_hex"]) && !namesConflict(raw) ? raw["ssid_hex"].toLowerCase() : undefined,
+    nameConflict: namesConflict(raw),
     hidden: raw["hidden"] === true,
     hiddenRecorded: isBool(raw["hidden"]),
     freqMhz: field(raw, "freq_mhz", lists, num),
@@ -291,7 +305,7 @@ function network(raw: Raw, recordLists: Lists, context: { linux010: boolean; mld
     rmNeighborReport: field(raw, "rm_neighbor_report", lists, bool),
     bssTransition: field(raw, "bss_transition", lists, bool),
     ft: field(raw, "ft", lists, bool),
-    mldAddress: field(raw, "mld_address", lists, str),
+    mldAddress: field(raw, "mld_address", lists, (v) => String(v).toLowerCase()),
     mloLinkId: field(raw, "mlo_link_id", lists, num),
     notApplicable: own,
     unusable: unusableKeys(raw, NET_OPTIONAL, lists),
@@ -322,8 +336,8 @@ export function readScanData(data: unknown): ScanRecord {
 
   const rawNetworks = record["networks"] as Raw[];
   const linux010 = isLinux010(record, rawNetworks);
-  // Section 4.3: the record's evidence is a BSS carrying the mld_address key (value or null).
-  const mldEvidence = rawNetworks.some((n) => "mld_address" in n);
+  // Section 4.3: the record's evidence is a BSS carrying the mld_address key, with an address or null; a value that cannot be read shows nothing (D72).
+  const mldEvidence = rawNetworks.some((n) => n["mld_address"] === null || isAddress(n["mld_address"]));
   const notAvailable = listOf(record["not_available_fields"]);
   const notApplicable = supported(listOf(record["not_applicable_fields"]), mldEvidence);
   const lists: Lists = { notAvailable: new Set(notAvailable), notApplicable: new Set(notApplicable) };

@@ -1,0 +1,616 @@
+{
+  "schema_version": 3,
+  "scanned_at": "2030-03-01T09:00:12+00:00",
+  "interface": "WLAN 7",
+  "source": "wlanapi:WLAN 7",
+  "source_platform": "windows",
+  "networks": [
+    {
+      "bssid": "d6:e7:a1:20:00:00",
+      "ssid": "Example Harbour",
+      "hidden": false,
+      "freq_mhz": 2412,
+      "band": "2.4",
+      "channel": 1,
+      "channel_source": "ds",
+      "width_mhz": 20,
+      "center_freq_mhz": 2412,
+      "center_source": "primary",
+      "signal_dbm": -45.0,
+      "encrypted": true,
+      "security": "WPA2/WPA3",
+      "generation": 6,
+      "generation_basis": {
+        "ie": "he",
+        "ignored": null
+      },
+      "associated": false,
+      "vendor": null,
+      "vendor_basis": "unknown",
+      "station_count": 15,
+      "channel_utilisation": 171,
+      "last_seen_boottime_s": 5010.95,
+      "age_s": 1.05,
+      "mfp": "capable",
+      "group_cipher": "CCMP-128",
+      "pairwise_ciphers": [
+        "CCMP-128"
+      ],
+      "akm_suites": [
+        "PSK",
+        "SAE"
+      ],
+      "wps": false,
+      "rm_neighbor_report": false,
+      "bss_transition": false,
+      "ft": false,
+      "not_applicable_fields": [
+        "center_freq2_mhz",
+        "mld_address",
+        "mlo_link_id"
+      ]
+    },
+    {
+      "bssid": "d6:e7:a1:10:00:00",
+      "ssid": "Example Tower",
+      "hidden": false,
+      "freq_mhz": 2437,
+      "band": "2.4",
+      "channel": 6,
+      "channel_source": "ds",
+      "width_mhz": 20,
+      "center_freq_mhz": 2437,
+      "center_source": "primary",
+      "signal_dbm": -46.0,
+      "encrypted": true,
+      "security": "WPA3",
+      "generation": 7,
+      "generation_basis": {
+        "ie": "eht",
+        "ignored": null
+      },
+      "associated": false,
+      "vendor": null,
+      "vendor_basis": "unknown",
+      "station_count": 7,
+      "channel_utilisation": 118,
+      "last_seen_boottime_s": 5011.75,
+      "age_s": 0.25,
+      "mfp": "required",
+      "group_cipher": "CCMP-128",
+      "pairwise_ciphers": [
+        "CCMP-128"
+      ],
+      "akm_suites": [
+        "SAE"
+      ],
+      "wps": false,
+      "rm_neighbor_report": false,
+      "bss_transition": false,
+      "ft": false,
+      "mld_address": "d6:e7:a1:10:00:0f",
+      "mlo_link_id": 0,
+      "not_applicable_fields": [
+        "center_freq2_mhz"
+      ]
+    },
+    {
+      "bssid": "d6:e7:a1:10:00:01",
+      "ssid": "Example Tower",
+      "hidden": false,
+      "freq_mhz": 5500,
+      "band": "5",
+      "channel": 100,
+      "channel_source": "ht",
+      "width_mhz": 80,
+      "center_freq_mhz": 5530,
+      "center_source": "vht",
+      "signal_dbm": -50.0,
+      "encrypted": true,
+      "security": "WPA3",
+      "generation": 7,
+      "generation_basis": {
+        "ie": "eht",
+        "ignored": null
+      },
+      "associated": true,
+      "vendor": null,
+      "vendor_basis": "unknown",
+      "station_count": 4,
+      "channel_utilisation": 61,
+      "last_seen_boottime_s": 5011.55,
+      "age_s": 0.45,
+      "mfp": "required",
+      "group_cipher": "CCMP-128",
+      "pairwise_ciphers": [
+        "CCMP-128"
+      ],
+      "akm_suites": [
+        "SAE"
+      ],
+      "wps": false,
+      "rm_neighbor_report": false,
+      "bss_transition": false,
+      "ft": false,
+      "mld_address": "d6:e7:a1:10:00:0f",
+      "mlo_link_id": 1,
+      "not_applicable_fields": [
+        "center_freq2_mhz"
+      ]
+    },
+    {
+      "bssid": "d6:e7:a1:20:00:01",
+      "ssid": "Example Harbour",
+      "hidden": false,
+      "freq_mhz": 5180,
+      "band": "5",
+      "channel": 36,
+      "channel_source": "ht",
+      "width_mhz": 80,
+      "center_freq_mhz": 5210,
+      "center_source": "vht",
+      "signal_dbm": -59.0,
+      "encrypted": true,
+      "security": "WPA2/WPA3",
+      "generation": 6,
+      "generation_basis": {
+        "ie": "he",
+        "ignored": null
+      },
+      "associated": false,
+      "vendor": null,
+      "vendor_basis": "unknown",
+      "station_count": 11,
+      "channel_utilisation": 97,
+      "last_seen_boottime_s": 5011.15,
+      "age_s": 0.85,
+      "mfp": "capable",
+      "group_cipher": "CCMP-128",
+      "pairwise_ciphers": [
+        "CCMP-128"
+      ],
+      "akm_suites": [
+        "PSK",
+        "SAE"
+      ],
+      "wps": false,
+      "rm_neighbor_report": false,
+      "bss_transition": false,
+      "ft": false,
+      "not_applicable_fields": [
+        "center_freq2_mhz",
+        "mld_address",
+        "mlo_link_id"
+      ]
+    },
+    {
+      "bssid": "d6:e7:a1:10:00:02",
+      "ssid": "Example Tower",
+      "hidden": false,
+      "freq_mhz": 6135,
+      "band": "6",
+      "channel": 37,
+      "channel_source": "freq",
+      "width_mhz": 320,
+      "center_freq_mhz": 6105,
+      "center_source": "eht-6ghz",
+      "signal_dbm": -63.0,
+      "encrypted": true,
+      "security": "WPA3",
+      "generation": 7,
+      "generation_basis": {
+        "ie": "eht",
+        "ignored": null
+      },
+      "associated": true,
+      "vendor": null,
+      "vendor_basis": "unknown",
+      "station_count": 2,
+      "channel_utilisation": 9,
+      "last_seen_boottime_s": 5011.35,
+      "age_s": 0.65,
+      "mfp": "required",
+      "group_cipher": "CCMP-128",
+      "pairwise_ciphers": [
+        "CCMP-128"
+      ],
+      "akm_suites": [
+        "SAE"
+      ],
+      "wps": false,
+      "rm_neighbor_report": false,
+      "bss_transition": false,
+      "ft": false,
+      "mld_address": "d6:e7:a1:10:00:0f",
+      "mlo_link_id": 2,
+      "not_applicable_fields": [
+        "center_freq2_mhz"
+      ]
+    },
+    {
+      "bssid": "d6:e7:a1:30:00:00",
+      "ssid": "Example Orchard",
+      "hidden": false,
+      "freq_mhz": 2462,
+      "band": "2.4",
+      "channel": 11,
+      "channel_source": "ds",
+      "width_mhz": 40,
+      "center_freq_mhz": 2452,
+      "center_source": "ht",
+      "signal_dbm": -67.0,
+      "encrypted": true,
+      "security": "WPA2",
+      "generation": 4,
+      "generation_basis": {
+        "ie": "ht",
+        "ignored": null
+      },
+      "associated": false,
+      "vendor": null,
+      "vendor_basis": "unknown",
+      "station_count": null,
+      "channel_utilisation": null,
+      "last_seen_boottime_s": 5010.75,
+      "age_s": 1.25,
+      "mfp": "none",
+      "group_cipher": "CCMP-128",
+      "pairwise_ciphers": [
+        "CCMP-128"
+      ],
+      "akm_suites": [
+        "PSK"
+      ],
+      "wps": false,
+      "rm_neighbor_report": false,
+      "bss_transition": false,
+      "ft": false,
+      "not_applicable_fields": [
+        "center_freq2_mhz",
+        "mld_address",
+        "mlo_link_id"
+      ]
+    },
+    {
+      "bssid": "d6:e7:a1:50:00:00",
+      "ssid": null,
+      "hidden": true,
+      "freq_mhz": 5260,
+      "band": "5",
+      "channel": 52,
+      "channel_source": "ht",
+      "width_mhz": 80,
+      "center_freq_mhz": 5290,
+      "center_source": "vht",
+      "signal_dbm": -69.0,
+      "encrypted": true,
+      "security": "WPA2",
+      "generation": 5,
+      "generation_basis": {
+        "ie": "vht",
+        "ignored": null
+      },
+      "associated": false,
+      "vendor": null,
+      "vendor_basis": "unknown",
+      "station_count": null,
+      "channel_utilisation": null,
+      "last_seen_boottime_s": 5010.35,
+      "age_s": 1.65,
+      "mfp": "none",
+      "group_cipher": "CCMP-128",
+      "pairwise_ciphers": [
+        "CCMP-128"
+      ],
+      "akm_suites": [
+        "PSK"
+      ],
+      "wps": false,
+      "rm_neighbor_report": false,
+      "bss_transition": false,
+      "ft": false,
+      "not_applicable_fields": [
+        "center_freq2_mhz",
+        "mld_address",
+        "mlo_link_id"
+      ]
+    },
+    {
+      "bssid": "d6:e7:a1:70:00:00",
+      "ssid": "Example Meadow",
+      "hidden": false,
+      "freq_mhz": 5975,
+      "band": "6",
+      "channel": 5,
+      "channel_source": "freq",
+      "width_mhz": 160,
+      "center_freq_mhz": 6025,
+      "center_source": "he-6ghz-inferred",
+      "signal_dbm": -69.0,
+      "encrypted": true,
+      "security": "WPA3",
+      "generation": 6,
+      "generation_basis": {
+        "ie": "he",
+        "ignored": null
+      },
+      "associated": false,
+      "vendor": null,
+      "vendor_basis": "unknown",
+      "station_count": 1,
+      "channel_utilisation": 5,
+      "last_seen_boottime_s": 5011.75,
+      "age_s": 0.25,
+      "mfp": "required",
+      "group_cipher": "CCMP-128",
+      "pairwise_ciphers": [
+        "CCMP-128"
+      ],
+      "akm_suites": [
+        "SAE"
+      ],
+      "wps": false,
+      "rm_neighbor_report": false,
+      "bss_transition": false,
+      "ft": false,
+      "not_applicable_fields": [
+        "center_freq2_mhz",
+        "mld_address",
+        "mlo_link_id"
+      ]
+    },
+    {
+      "bssid": "d6:e7:a1:80:00:00",
+      "ssid": "Example Kiosk",
+      "hidden": false,
+      "freq_mhz": 2462,
+      "band": "2.4",
+      "channel": 11,
+      "channel_source": "ds",
+      "width_mhz": 20,
+      "center_freq_mhz": 2462,
+      "center_source": "primary",
+      "signal_dbm": -72.0,
+      "encrypted": false,
+      "security": "Open",
+      "generation": 4,
+      "generation_basis": {
+        "ie": "ht",
+        "ignored": null
+      },
+      "associated": false,
+      "vendor": null,
+      "vendor_basis": "unknown",
+      "station_count": 21,
+      "channel_utilisation": 140,
+      "last_seen_boottime_s": 5011.55,
+      "age_s": 0.45,
+      "mfp": "no_rsn",
+      "group_cipher": "no_rsn",
+      "pairwise_ciphers": [],
+      "akm_suites": [],
+      "wps": false,
+      "rm_neighbor_report": false,
+      "bss_transition": false,
+      "ft": false,
+      "not_applicable_fields": [
+        "center_freq2_mhz",
+        "mld_address",
+        "mlo_link_id"
+      ]
+    },
+    {
+      "bssid": "d6:e7:a1:40:00:00",
+      "ssid": "Example Lantern",
+      "hidden": false,
+      "freq_mhz": 5745,
+      "band": "5",
+      "channel": 149,
+      "channel_source": "ht",
+      "width_mhz": 80,
+      "center_freq_mhz": 5775,
+      "center_source": "vht",
+      "signal_dbm": -75.0,
+      "encrypted": true,
+      "security": "WPA2",
+      "generation": 5,
+      "generation_basis": {
+        "ie": "vht",
+        "ignored": null
+      },
+      "associated": false,
+      "vendor": null,
+      "vendor_basis": "unknown",
+      "station_count": 3,
+      "channel_utilisation": 22,
+      "last_seen_boottime_s": 5010.55,
+      "age_s": 1.45,
+      "mfp": "none",
+      "group_cipher": "CCMP-128",
+      "pairwise_ciphers": [
+        "CCMP-128"
+      ],
+      "akm_suites": [
+        "PSK"
+      ],
+      "wps": false,
+      "rm_neighbor_report": false,
+      "bss_transition": false,
+      "ft": false,
+      "not_applicable_fields": [
+        "center_freq2_mhz",
+        "mld_address",
+        "mlo_link_id"
+      ]
+    },
+    {
+      "bssid": "d6:e7:a1:90:00:00",
+      "ssid": "Example Depot",
+      "hidden": false,
+      "freq_mhz": 5220,
+      "band": "5",
+      "channel": 44,
+      "channel_source": "ht",
+      "width_mhz": 20,
+      "center_freq_mhz": 5220,
+      "center_source": "primary",
+      "signal_dbm": -78.0,
+      "encrypted": true,
+      "security": "WPA2",
+      "generation": 5,
+      "generation_basis": {
+        "ie": "vht",
+        "ignored": null
+      },
+      "associated": false,
+      "vendor": null,
+      "vendor_basis": "unknown",
+      "station_count": null,
+      "channel_utilisation": null,
+      "last_seen_boottime_s": 5011.35,
+      "age_s": 0.65,
+      "mfp": "none",
+      "group_cipher": "CCMP-128",
+      "pairwise_ciphers": [
+        "CCMP-128"
+      ],
+      "akm_suites": [
+        "PSK"
+      ],
+      "wps": false,
+      "rm_neighbor_report": false,
+      "bss_transition": false,
+      "ft": false,
+      "not_applicable_fields": [
+        "center_freq2_mhz",
+        "mld_address",
+        "mlo_link_id"
+      ]
+    },
+    {
+      "bssid": "d6:e7:a1:a0:00:00",
+      "ssid": "Example Ferry",
+      "hidden": false,
+      "freq_mhz": 5580,
+      "band": "5",
+      "channel": 116,
+      "channel_source": "ht",
+      "width_mhz": 40,
+      "center_freq_mhz": 5590,
+      "center_source": "ht",
+      "signal_dbm": -79.0,
+      "encrypted": true,
+      "security": "WPA2",
+      "generation": 5,
+      "generation_basis": {
+        "ie": "vht",
+        "ignored": null
+      },
+      "associated": false,
+      "vendor": null,
+      "vendor_basis": "unknown",
+      "station_count": 6,
+      "channel_utilisation": 44,
+      "last_seen_boottime_s": 5011.15,
+      "age_s": 0.85,
+      "mfp": "none",
+      "group_cipher": "CCMP-128",
+      "pairwise_ciphers": [
+        "CCMP-128"
+      ],
+      "akm_suites": [
+        "PSK"
+      ],
+      "wps": false,
+      "rm_neighbor_report": false,
+      "bss_transition": false,
+      "ft": false,
+      "not_applicable_fields": [
+        "center_freq2_mhz",
+        "mld_address",
+        "mlo_link_id"
+      ]
+    },
+    {
+      "bssid": "d6:e7:a1:60:00:00",
+      "ssid": null,
+      "hidden": false,
+      "freq_mhz": 2437,
+      "band": "2.4",
+      "channel": 6,
+      "channel_source": "ds",
+      "width_mhz": 20,
+      "center_freq_mhz": 2437,
+      "center_source": "primary",
+      "signal_dbm": -80.0,
+      "encrypted": true,
+      "security": "WPA2",
+      "generation": null,
+      "generation_basis": {
+        "ie": null,
+        "ignored": null
+      },
+      "associated": false,
+      "vendor": null,
+      "vendor_basis": "unknown",
+      "last_seen_boottime_s": 5010.15,
+      "age_s": 1.85,
+      "mfp": "none",
+      "group_cipher": "CCMP-128",
+      "pairwise_ciphers": [
+        "CCMP-128"
+      ],
+      "akm_suites": [
+        "PSK"
+      ],
+      "ft": false,
+      "not_applicable_fields": [
+        "center_freq2_mhz"
+      ]
+    },
+    {
+      "bssid": "d6:e7:a1:b0:00:00",
+      "ssid": "Example Quarry",
+      "hidden": false,
+      "freq_mhz": 2422,
+      "band": "2.4",
+      "channel": 3,
+      "channel_source": "ds",
+      "width_mhz": 20,
+      "center_freq_mhz": 2422,
+      "center_source": "primary",
+      "signal_dbm": -83.0,
+      "encrypted": true,
+      "security": "WPA2",
+      "generation": 4,
+      "generation_basis": {
+        "ie": "ht",
+        "ignored": null
+      },
+      "associated": false,
+      "vendor": null,
+      "vendor_basis": "unknown",
+      "station_count": null,
+      "channel_utilisation": null,
+      "last_seen_boottime_s": 5010.95,
+      "age_s": 1.05,
+      "mfp": "none",
+      "group_cipher": "CCMP-128",
+      "pairwise_ciphers": [
+        "CCMP-128"
+      ],
+      "akm_suites": [
+        "PSK"
+      ],
+      "wps": false,
+      "rm_neighbor_report": false,
+      "bss_transition": false,
+      "ft": false,
+      "not_applicable_fields": [
+        "center_freq2_mhz",
+        "mld_address",
+        "mlo_link_id"
+      ]
+    }
+  ]
+}

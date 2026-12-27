@@ -1281,10 +1281,10 @@ L9-23).**
 Read the same way although the rules do not name them: an entry of the wrong
 type in `pairwise_ciphers` or `akm_suites` makes the whole list unknown; the
 two parts of `generation_basis` are read one by one; an `ssid_hex` that is not
-lower-case hex is unknown, and a null `ssid` beside it is "unknown", not "name
+lower-case hex is unknown (since D72: that is not hex), and a null `ssid` beside it is "unknown", not "name
 not received". In 5.3c a label of the wrong type is no claim, like a missing
 one, and is counted as "unknown". A `mld_address` of the wrong type is still a
-key the BSS carries (4.3). `associated: null` is a wrong type too (3.2
+key the BSS carries (4.3; reversed by D72). `associated: null` is a wrong type too (3.2
 never allows it), so it reads as absent.
 
 **D71 The Linux side's Android snapshot sample.**
@@ -1292,3 +1292,43 @@ never allows it), so it reads as absent.
 Everything in it is invented. Its values are delivery times (6). The vendors
 the Linux side finds for it are written into the golden test as a table; the
 viewer's own 5.5 lookup is compared with that table, not the other way round.
+
+**D72 Names and MLD addresses that cannot be read (amends D70).** Agreed with
+the Linux side in writing, approved by Arda on 2026-12-27; goes into rev 17 of
+the contract. `schema/` stays pinned to rev 16.
+
+1. A `mld_address` that cannot be read (wrong type or not an address) is no
+   evidence for contract 4.3. The key with null still is.
+2. `mld_address` follows the bssid form: six pairs of hex digits with colons,
+   upper case accepted and kept in lower case. Any other value is unknown and
+   named in the notes. It never refuses the record.
+3. `ssid_hex` in upper case is accepted and kept in lower case. Text that is
+   not hex, or has an odd number of digits, is ignored; a valid `ssid` beside
+   it is kept. A null `ssid` beside it stays "unknown", as D70 has it: the file
+   shows that name bytes were received, so "name not received" would be wrong.
+4. A BSS with both a text `ssid` and a valid `ssid_hex` contradicts itself. Its
+   name is unknown and the file opens. The reader drops both forms, so no view,
+   tooltip, sort key, token or PDF can hold either, and the BSS joins no own
+   network by name (5.3c). A note counts such networks without naming them.
+   With `hidden` true it is still shown as hidden, which only that key says.
+
+**D73 The Windows samples.** 14 of the 32 files the Windows side handed over,
+under `fixtures/handoff/windows/`, pinned by sha256: two single scans and one
+snapshot folder. The app's own writers made them from invented data; the files
+were searched for real names, places, paths and addresses before copying.
+
+1. The viewer does not open a snapshot folder. The tests assemble a section 7
+   bundle from its scans and say so; the site name is made up there, since the
+   folder records only the site id.
+2. `snapshot-meta.json` has a `schema_version` of its own (1), so it was
+   refused as a scan "no released Glimta ever wrote". It now has its own
+   message. It is told by a text `snapshot_id` and no `networks`.
+3. Every network carries `age_s`, which rev 16 does not have. It stays an
+   unknown key: ignored and named in the notes. The contract decides, not a
+   sample.
+4. The Windows files made here for rev 16 stay as edge cases.
+
+**D74 Linux 0.2.0 files.** Not released yet and no sample exists, so
+`rev16/linux-020-scan.json` and `rev16/linux-020-not-available.json` are built
+here from the contract. They must open without any wording for Linux 0.1.x
+(D68), and a null name that is not hidden reads "name not received".

@@ -114,8 +114,10 @@ describe("names (3.3)", () => {
     const n = readScan(minimal({}, { ssid: null, hidden: false, ssid_hex: "48e46d" })).networks[0]!;
     expect(n.ssid).toEqual({ kind: "unread" });
     expect(n.ssidHex).toBe("48e46d");
-    // Not lower-case hex: unknown, no longer a reason to refuse the file (D70, rules 1 and 2).
-    const bad = readScan(minimal({}, { ssid: null, hidden: false, ssid_hex: "48E46D" })).networks[0]!;
+    // Upper case is the same bytes (D72, rule 3).
+    expect(readScan(minimal({}, { ssid: null, hidden: false, ssid_hex: "48E46D" })).networks[0]).toEqual(n);
+    // Not hex: unknown, no longer a reason to refuse the file (D70, rules 1 and 2).
+    const bad = readScan(minimal({}, { ssid: null, hidden: false, ssid_hex: "48E46" })).networks[0]!;
     expect([bad.ssidHex, bad.ssid, bad.unusable]).toEqual([undefined, { kind: "unusable" }, ["ssid_hex"]]);
   });
 });

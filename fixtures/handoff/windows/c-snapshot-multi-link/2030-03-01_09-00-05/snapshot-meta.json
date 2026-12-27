@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "snapshot_id": "2030-03-01_09-00-05",
+  "site_id": "default",
+  "area_id": "example-hall",
+  "area_name": "Example Hall",
+  "started_at": "2030-03-01T09:00:05+00:00",
+  "ended_at": "2030-03-01T09:01:02+00:00",
+  "status": "done",
+  "abort_reason": null,
+  "planned_scans": 11,
+  "warmup_scans": 1,
+  "scan_count": 10,
+  "formats": [
+    "json"
+  ],
+  "interface": "WLAN 7",
+  "source_platform": "windows",
+  "device_label": null,
+  "retries": [],
+  "last_error": null,
+  "last_error_detail": null,
+  "connection_start": {
+    "connected": true,
+    "bssid": null,
+    "ssid": "Example Tower",
+    "band": null,
+    "channel": null,
+    "mld_address": "d6:e7:a1:10:00:0f",
+    "link_bssids": [
+      "d6:e7:a1:10:00:01",
+      "d6:e7:a1:10:00:02"
+    ]
+  },
+  "connection_end": {
+    "connected": true,
+    "bssid": null,
+    "ssid": "Example Tower",
+    "band": null,
+    "channel": null,
+    "mld_address": "d6:e7:a1:10:00:0f",
+    "link_bssids": [
+      "d6:e7:a1:10:00:01",
+      "d6:e7:a1:10:00:02"
+    ]
+  },
+  "origin": null
+}
