@@ -1,0 +1,73 @@
+{
+  "schema_version": 3,
+  "scanned_at": "2026-12-20T10:00:04+00:00",
+  "source_platform": "linux",
+  "interface": "card 1",
+  "source": "iw:card 1",
+  "not_available_fields": [
+    "mld_address",
+    "mlo_link_id",
+    "mfp",
+    "group_cipher",
+    "pairwise_ciphers",
+    "akm_suites",
+    "wps",
+    "rm_neighbor_report",
+    "bss_transition",
+    "ft",
+    "station_count",
+    "channel_utilisation"
+  ],
+  "networks": [
+    {
+      "bssid": "02:00:00:16:00:31",
+      "ssid": null,
+      "hidden": false,
+      "freq_mhz": 5180,
+      "band": "5",
+      "channel": 36,
+      "channel_source": "freq",
+      "width_mhz": null,
+      "center_freq_mhz": null,
+      "center_freq2_mhz": null,
+      "center_source": null,
+      "signal_dbm": -50,
+      "encrypted": true,
+      "security": null,
+      "generation": null,
+      "generation_basis": {
+        "ie": null,
+        "ignored": null
+      },
+      "associated": true,
+      "vendor": null,
+      "vendor_basis": "unknown",
+      "last_seen_boottime_s": 70000
+    },
+    {
+      "bssid": "02:00:00:16:00:32",
+      "ssid": null,
+      "hidden": false,
+      "freq_mhz": 5180,
+      "band": "5",
+      "channel": 36,
+      "channel_source": "freq",
+      "width_mhz": null,
+      "center_freq_mhz": null,
+      "center_freq2_mhz": null,
+      "center_source": null,
+      "signal_dbm": -64,
+      "encrypted": false,
+      "security": "Open",
+      "generation": null,
+      "generation_basis": {
+        "ie": null,
+        "ignored": null
+      },
+      "associated": false,
+      "vendor": null,
+      "vendor_basis": "unknown",
+      "last_seen_boottime_s": 69998.9
+    }
+  ]
+}

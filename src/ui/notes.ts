@@ -104,6 +104,8 @@ export function noteItems(record: ScanRecord, extras: NotesExtras = {}): string[
   if (unclaimed && unclaimed < record.networks.length) items.push(t("notes.associated_partial", { count: unclaimed, total: record.networks.length }));
   const unusable = new Set([...record.unusable, ...record.networks.flatMap((n) => n.unusable)]);
   if (unusable.size) items.push(t("notes.unusable", { fields: [...unusable].join(", ") }));
+  const conflicts = record.networks.filter((n) => n.nameConflict && !n.hidden).length;
+  if (conflicts) items.push(t("notes.name_conflict", { count: conflicts }));
   const codes = unknownCodes(record, extras.masked);
   if (codes.length) items.push(t("notes.unknown_codes", { codes: codes.join(", ") }));
   const keys = new Set(record.unknownKeys);

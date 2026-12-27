@@ -17,8 +17,8 @@ that appear are those registry entries (`schema/oui.tsv`), not observations. Non
 | `v2-unsupported.json`, `v4-newer.json` | the version gate |
 | `invalid-shape.json`, `no-schema-version.json`, `not-an-object.json`, `not-json.txt` | friendly errors |
 | `v3-synthetic-showcase.json` | an Android-style record with raw IEs, locally administered addresses only (no vendor prefix): MLO links over three bands, 320 MHz, hidden, OWE, Enterprise, unread width. The screenshots use it (D35, I2) |
-| `rev16/` | contract rev 16, built by `scripts/make-rev16-fixtures.mjs`: Android-style snapshots with delivery times and with real hearing times, a Linux-style snapshot with `interface` "card 1", missing `associated` keys, numbers out of range, invisible characters, an unknown origin, observation fields. `windows-scan.json` and `windows-snapshot.json` are made here from the contract; they are **not** a sample of the Windows producer |
-| `handoff/` | the Linux and Android sample files, among them an Android-style snapshot with invented data (D71), byte copies with sha256 (`handoff/PROVENANCE.md`) |
+| `rev16/` | contract rev 16, built by `scripts/make-rev16-fixtures.mjs`: Android-style snapshots with delivery times and with real hearing times, a Linux-style snapshot with `interface` "card 1", missing `associated` keys, numbers out of range, invisible characters, an unknown origin, observation fields. `windows-scan.json` and `windows-snapshot.json` are made here from the contract and stay as edge cases (a held value, an alias with spaces); the Windows app's own samples are in `handoff/windows/`. `linux-020-scan.json` and `linux-020-not-available.json` are made here from the contract too, before Linux 0.2.0 was released: **not** a sample of it (D74) |
+| `handoff/` | the Linux, Android and Windows sample files, among them an Android-style snapshot (D71) and the Windows files (D73) with invented data, byte copies with sha256 (`handoff/PROVENANCE.md`) |
 
 Zip fixtures are not stored: `scripts/make-zip-fixtures.mjs` builds them from
 the handoff Linux bundles in the tests.

@@ -44,6 +44,30 @@ export function poppler(tool: "pdftotext" | "pdftoppm" | "pdfinfo", args: string
   }
 }
 
+/**
+ * What a reader of the printed report gets: the print view's text, SVG titles
+ * included, its tooltips and accessible names, and in Chromium the PDF's own
+ * text when poppler is installed.
+ */
+export async function printedTexts(page: Page, browserName: string, path: string, masked: boolean): Promise<string[]> {
+  await page.getByLabel("Mask names and addresses in the PDF").setChecked(masked);
+  await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
+  await page.emulateMedia({ media: "print" });
+  const texts = [await visibleText(page)];
+  if (browserName === "chromium") {
+    await page.pdf({ path, format: "A4", printBackground: true, preferCSSPageSize: true });
+    const text = poppler("pdftotext", ["-layout", path, "-"]);
+    if (text !== undefined) texts.push(text);
+  }
+  await page.emulateMedia({ media: "screen" });
+  await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  return texts;
+}
+
+/** The text of the results with every tooltip and accessible name. */
+export const visibleText = (page: Page): Promise<string> =>
+  page.locator("main").evaluate((el) => [el.textContent, ...[...el.querySelectorAll("[title], [aria-label]")].flatMap((x) => [x.getAttribute("title"), x.getAttribute("aria-label")])].join("\n"));
+
 /** Open bytes through the file picker's input under any name and type: a zip is told by its signature. */
 export async function openBytes(page: Page, name: string, buffer: Buffer, mimeType = "application/octet-stream"): Promise<void> {
   await page.locator("#file-input").setInputFiles({ name, mimeType, buffer });

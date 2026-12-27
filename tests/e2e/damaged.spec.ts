@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
-import { loadPage, openBytes, openFixture, poppler } from "./helpers";
+import { loadPage, openBytes, openFixture, poppler, printedTexts, visibleText } from "./helpers";
 
-/** The reader rules for damaged files on the page and in the PDF (docs/DECISIONS.md, D70), and the Linux side's sample (D71). */
+/** The reader rules for damaged files on the page and in the PDF (docs/DECISIONS.md, D70, D72), and the Linux side's sample (D71). */
 
 type Raw = Record<string, unknown>;
 const BSS = { hidden: false, freq_mhz: 5180, band: "5", channel: 36, width_mhz: 80, center_freq_mhz: 5210, signal_dbm: -55, encrypted: true, security: "WPA3", mfp: "required", generation: 7, associated: false };
@@ -104,4 +104,66 @@ test("the Linux side's Android snapshot: delivery times, two links, vendors by r
   await expect(page.locator(".conn-network")).toHaveText("Connected (2 links)home mlo");
   await expect(vendor("3a:1a:11:56:78:b4")).toHaveText("\u2014");
   await expect(vendor("62:03:7f:12:34:a3")).toHaveText("Atheros Communications, Inc. from address inferred");
+});
+
+/** A scan with every case of D72: a readable and an unreadable MLD address, both cases of hex, broken hex beside a name. */
+const NAMES = scan(
+  [
+    { ...BSS, bssid: "02:00:00:70:00:01", ssid: "Orchard", associated: true },
+    { ...BSS, bssid: "02:00:00:70:00:02", ssid: "Orchard", ssid_hex: "4F72E4", security: "WPA2" },
+    { ...BSS, bssid: "02:00:00:70:00:03", ssid: null, ssid_hex: "48E46D" },
+    { ...BSS, bssid: "02:00:00:70:00:04", ssid: "Meadow", ssid_hex: "48e46" },
+    { ...BSS, bssid: "02:00:00:70:00:05", ssid: "Quarry", mld_address: "router", not_applicable_fields: ["mlo_link_id"] },
+  ],
+  1,
+);
+
+test("names and MLD addresses that cannot be read, alone and in a bundle (D72)", async ({ page }) => {
+  await loadPage(page);
+  const row = (last: string) => page.locator(`table.networks tr[data-bssid="02:00:00:70:00:${last}"]`);
+  const check = async (): Promise<void> => {
+    await expect(row("02").locator("td.col-ssid")).toHaveText("unknown");
+    await expect(row("03").locator("td.col-ssid")).toContainText("48e46d");
+    await expect(row("04").locator("td.col-ssid")).toHaveText("Meadow");
+    await expect(row("05").locator("td.col-mld")).toHaveText("unknown");
+    // The contradicting BSS is not in the own network: one BSS, WPA3, nothing that differs.
+    await expect(page.locator(".conn-security")).toContainText("WPA3");
+    await expect(page.locator(".conn-security")).not.toContainText("WPA2");
+    const notes = page.locator(".notes");
+    await expect(notes).toContainText("1 network(s) carry both ssid and ssid_hex");
+    await expect(notes).toContainText('shown as "unknown" (field names): ssid_hex, mld_address.');
+    await expect(notes).not.toContainText("Not applicable here");
+    expect(await visibleText(page)).not.toMatch(/4f72e4|router/i);
+  };
+  await open(page, NAMES);
+  await check();
+  // An address in either case is evidence, so the claim beside it holds.
+  await open(page, scan([{ ...BSS, bssid: "02:00:00:70:00:01", ssid: "Orchard", mld_address: "02:00:00:70:01:0C" }, { ...BSS, bssid: "02:00:00:70:00:02", ssid: "Meadow", not_applicable_fields: ["mld_address", "mlo_link_id"] }]));
+  await expect(row("01").locator("td.col-mld")).toContainText("02:00:00:70:01:0c");
+  await expect(row("02").locator("td.col-mld")).toHaveText("not applicable");
+  await open(page, bundle([GOOD, NAMES]));
+  await expect(page.locator(".scan-invalid")).toHaveCount(0);
+  await expect(page.locator('table.stats tr[data-bssid="02:00:00:70:00:02"] .col-network')).toHaveText("unknown");
+  expect(await visibleText(page)).not.toMatch(/4f72e4/i);
+  await page.locator('button.scan-open[data-scan="1"]').click();
+  await check();
+});
+
+test("a contradicting name is in no form on the page, in a tooltip or in either PDF (D72, rule 4)", async ({ page, browserName }, testInfo) => {
+  // Alone in the file, so that no other network can bring the name in.
+  const both = scan([{ ...BSS, bssid: "02:00:00:70:00:01", ssid: "Orchard", ssid_hex: "4F72E4", associated: true }, { ...BSS, bssid: "02:00:00:70:00:02", ssid: "Meadow" }]);
+  const forms = /orchard|4f72e4/i;
+  await loadPage(page);
+  for (const [name, value] of [["scan", both], ["bundle", bundle([both, both])]] as const) {
+    await open(page, value);
+    await page.locator("svg.spectrum .net-group").first().focus();
+    expect(await visibleText(page), name).not.toMatch(forms);
+    for (const masked of [true, false])
+      for (const text of await printedTexts(page, browserName, testInfo.outputPath(`${name}-${masked}.pdf`), masked)) {
+        expect(text, name).not.toMatch(forms);
+        expect(text, name).toContain(masked ? "network_1" : "unknown");
+        if (masked) expect(text, name).not.toContain("Meadow");
+        else expect(text, name).toContain("Meadow");
+      }
+  }
 });

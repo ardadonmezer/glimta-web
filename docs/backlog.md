@@ -28,3 +28,6 @@ is a commitment; each item moves into a phase brief (and a decision in
 - Browser tests in CI: now and then WebKit's first `page.goto` gets no
   response at all and times out, also with the long keep-alive of D44; the
   same commit passes on a re-run. Find the cause.
+- A file whose vendors are all null (the Windows samples) still gets the note
+  "Vendor names without a mark come from the file", beside "Not present in this
+  file: Vendor". The note could wait for a vendor name.
