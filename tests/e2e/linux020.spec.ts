@@ -103,7 +103,8 @@ test("the masked PDF of the Linux 0.2.0 samples holds no name, no card label and
       expect(text, file).toContain("card_1");
       expect(text, file).toContain(`ap_${count}`);
       expect(text, file).not.toMatch(/example|636166e9|card 1/i);
-      expect(text, file).not.toMatch(/(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}|02:00:00/i);
+      // Colons only, as the viewer writes an address: the axis labels "-90-80-70-60-50-40" are no address.
+      expect(text, file).not.toMatch(/(?:[0-9a-f]{2}:){5}[0-9a-f]{2}|02:00:00/i);
       expect(text, file).not.toContain("linux-0.2.0");
     }
   }
