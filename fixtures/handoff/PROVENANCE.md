@@ -5,7 +5,9 @@ the web viewer (2026-11-22), each written against contract rev 11
 (`schema/shared-export-schema-v1-draft.md`), and the two section 7a zips
 the Android app wrote on two phones (2026-11-26, Glimta for Android 0.1.10,
 commit 0b99df5, under contract rev 13; D46), and files the Windows app's own
-writers made from invented data (2026-12-27, contract rev 16; D73). They are never edited here;
+writers made from invented data (2026-12-27, contract rev 16; D73), and two
+scans written by the Linux 0.2.0 export from invented data (2026-12-27; D75).
+They are never edited here;
 `scripts/check-provenance.mjs` checks each against the sha256 below, and
 `tests/unit/golden.test.ts` holds the expected reading of every file,
 written from the contract.
@@ -17,7 +19,10 @@ written from the contract.
   real, these files stay out of the demo and the screenshots (D38).
   `android-snapshot-synthetic-v1.json` came later (2026-12-24, contract rev
   16): an Android-style snapshot in which every name, address and time is
-  invented (D71).
+  invented (D71). `linux-0.2.0-scan.json` and `linux-0.2.0-scan-no-elements.json`
+  were written by the export of the released Linux 0.2.0 from invented data; every
+  address is `02:00:00:00:00:...`. They carry `age_s`, agreed for contract rev 17
+  (D75, D76).
 - `android/`: synthetic (`02:00:00:...` addresses, invented names). The
   `-pixel` and `-xperia` zips are the app's own java.util.zip output from
   its test fixture (flags 0x0808, deflate; the Xperia's entries carry a
@@ -54,6 +59,8 @@ with the phone zips).
 | `fixtures/handoff/linux/edge-unknown-enum.json` | `7be9a2d36fd6896ed878740edac21be9f931dac1cf392fd3bcf8eba0f40a7b49` | `center_source: "future-value"`: shown as unknown, file kept | 1.4 |
 | `fixtures/handoff/linux/edge-snapshot-bad-scan.json` | `1f7be8ff7882ee7815880309051fb3de1fdadbe2cd1017436e46907eaeb4165d` | snapshot, `scans[1]` has a BSS without `bssid` | 3.2, D27 |
 | `fixtures/handoff/linux/android-snapshot-synthetic-v1.json` | `5f6fd2165f6c15a3b3df6264d153db19c41dd69ed4fd46d026b092208acdb4f7` | Android-style snapshot, 4 scans (14, 11, 14, 14 BSS), two links of one MLD associated, delivery times, no vendor keys, 84830 bytes | 5.5, 6, 7 |
+| `fixtures/handoff/linux/linux-0.2.0-scan.json` | `a518539ca95e4c515e1fc2083ba98c4261f04cef74b6737a15d5a14169905474` | Linux 0.2.0 single scan, 7 BSS: "card 1", `ssid_hex`, BSS-level `not_applicable_fields`, `mlo_link_id: null`, an incomplete element list, a BSS without an SSID element, a hidden one, `age_s` | 3, 4.2, 4.3, 4.4 |
+| `fixtures/handoff/linux/linux-0.2.0-scan-no-elements.json` | `09c6a39dc812fec7b4393dac1b8ff04e06009c0175754f896b94ba8e0bc7f00a` | Linux 0.2.0 single scan without raw elements, 2 BSS: record-level `not_available_fields` (12), no names received, `age_s` | 4.1, 3.3 |
 | `fixtures/handoff/android/01-single-scan-no-ies.json` | `6dc9d6e752b4a0229fbddc9e857dd59d4f8e87971d9b1ec21072a7482253cc5a` | Android, no raw IEs: `not_available_fields`, `not_applicable_fields`, `android-framework` | 4.1, 8 |
 | `fixtures/handoff/android/02-single-scan-with-ies.json` | `a8bdea303c3619dd5f27d936f072b4417d556b1849f01f9dc9edea9a7e766747` | Android with IEs: group S, BSS Load, MLD, 320 MHz, hidden; tests only | 3.2, 4.3 |
 | `fixtures/handoff/android/03-edge-single-scan.json` | `7c1b1d414bde6b251ed4cdd412819e3814f5bf5bc6ce595423ca90addf69ed78` | unknown closed-list values, absent keys, `ssid_hex`, unknown keys | 1.4, 3.3 |

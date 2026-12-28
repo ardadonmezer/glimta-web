@@ -2,8 +2,8 @@
 // files written here from the text of the contract. Every address is locally
 // administered and every name invented. The Windows files are edge cases made
 // here; the producer's own samples are in fixtures/handoff/windows/ (D73). The
-// linux-020 files are NOT a sample of Linux 0.2.0, which was not released when
-// they were written. Deterministic:
+// linux-020 files are edge cases made here too, before Linux 0.2.0 was released;
+// its own samples are in fixtures/handoff/linux/ (D75). Deterministic:
 // `node scripts/make-rev16-fixtures.mjs` rewrites fixtures/rev16/, and
 // tests/unit/rev16.test.ts fails if a file differs from what this builds.
 import { mkdirSync, writeFileSync } from "node:fs";

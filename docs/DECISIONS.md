@@ -1325,10 +1325,36 @@ were searched for real names, places, paths and addresses before copying.
    message. It is told by a text `snapshot_id` and no `networks`.
 3. Every network carries `age_s`, which rev 16 does not have. It stays an
    unknown key: ignored and named in the notes. The contract decides, not a
-   sample.
+   sample. (Since D76 the viewer knows the field.)
 4. The Windows files made here for rev 16 stay as edge cases.
 
-**D74 Linux 0.2.0 files.** Not released yet and no sample exists, so
+**D74 Linux 0.2.0 files (amended by D75: released since, with samples).** Not
+released yet and no sample exists, so
 `rev16/linux-020-scan.json` and `rev16/linux-020-not-available.json` are built
 here from the contract. They must open without any wording for Linux 0.1.x
 (D68), and a null name that is not hidden reads "name not received".
+
+**D75 The Linux 0.2.0 samples (amends D74).** Glimta for Linux 0.2.0 is
+released. `linux-0.2.0-scan.json` and `linux-0.2.0-scan-no-elements.json`, under
+`fixtures/handoff/linux/` and pinned by sha256, were written by its own export
+from invented data; they were searched for real names, places, paths and
+addresses before copying. The two files of D74, built here from the contract,
+stay as edge cases.
+
+**D76 `age_s` (amends D68 and D73).** Agreed with the Linux side in writing;
+goes into rev 17 of the contract. `schema/` stays pinned to rev 16.
+
+1. An optional number per network: the seconds between the moment the network
+   was last heard and the moment the scan was read. Range 0..9999999999, fractions
+   allowed; absent if unknown.
+2. Outside the range or of the wrong type it is unknown and named in the notes,
+   like the other numeric fields (3.6, D65); it never refuses the scan. The rule
+   does not name null: it reads as "unread", as null does in every other number.
+3. The viewer knows the field, so the notes no longer call it unknown. The value
+   is not shown anywhere yet, nor used for anything.
+4. A file without it looks as before: it is never in the "not recorded" note.
+5. Linux 0.1.x never wrote it, so a Linux record in which any network has the
+   key, whatever it holds, is not read as a 0.1.x file (D68).
+
+**D77 CI time limit.** The test job may take 30 minutes instead of 20: a slow
+package mirror used up the limit before any browser test had started.

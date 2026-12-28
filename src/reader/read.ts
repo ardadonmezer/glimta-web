@@ -287,6 +287,7 @@ function network(raw: Raw, recordLists: Lists, context: { linux010: boolean; mld
     centerSource: field(raw, "center_source", lists, code(CENTER_SOURCES)),
     signalDbm: field(raw, "signal_dbm", lists, num),
     lastSeenBoottimeS: field(raw, "last_seen_boottime_s", lists, num),
+    ageS: field(raw, "age_s", lists, num),
     encrypted: field(raw, "encrypted", lists, bool),
     security: field(raw, "security", lists, code(SECURITY_LABELS)),
     generation: field(raw, "generation", lists, (v) => ({ n: Number(v), recognised: Number(v) >= 4 && Number(v) <= 7 })),
@@ -317,7 +318,7 @@ function network(raw: Raw, recordLists: Lists, context: { linux010: boolean; mld
 const supported = (names: string[], mldEvidence: boolean): string[] => (mldEvidence ? names : names.filter((f) => !MLD_FIELDS.includes(f)));
 
 /**
- * D23, D68: a record as Linux 0.1.x writes it - platform linux, none of the
+ * D23, D68, D76: a record as Linux 0.1.x writes it - platform linux, none of the
  * 0.2.0 features. 0.1.x names the origin `iw` on every route (L9-25), so
  * `nl80211` is a later writer.
  */
@@ -325,7 +326,7 @@ function isLinux010(record: Raw, networks: Raw[]): boolean {
   if (record["source_platform"] !== "linux") return false;
   if ("not_available_fields" in record || "not_applicable_fields" in record) return false;
   if (isStr(record["source"]) && sourceOf(record["source"]).origin.code === "nl80211") return false;
-  return !networks.some((n) => ["not_applicable_fields", "mld_address", "mlo_link_id", "ssid_hex"].some((k) => k in n));
+  return !networks.some((n) => ["not_applicable_fields", "mld_address", "mlo_link_id", "ssid_hex", "age_s"].some((k) => k in n));
 }
 
 /** A parsed JSON value -> typed scan record, or throw ScanReadError. */
