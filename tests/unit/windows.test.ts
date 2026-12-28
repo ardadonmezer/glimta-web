@@ -44,8 +44,9 @@ for (const [file, card, links, group] of [
       for (const f of [bare.mldAddress, bare.mloLinkId, bare.wps, bare.rmNeighborReport, bare.bssTransition, bare.stationCount, bare.channelUtilisation]) expect(f).toEqual({ kind: "not_recorded" });
       expect([bare.generation, bare.generationIe]).toEqual([{ kind: "unread" }, { kind: "unread" }]);
     });
-    it("the notes; age_s is not a field of the contract", () => {
-      expect(noteItems(r)).toEqual(["Not applicable here (field names): center_freq2_mhz, mld_address, mlo_link_id.", "Fields this viewer does not know were ignored: age_s."]);
+    it("the notes; age_s is read (D76)", () => {
+      expect(noteItems(r)).toEqual(["Not applicable here (field names): center_freq2_mhz, mld_address, mlo_link_id."]);
+      for (const n of r.networks) expect([n.ageS.kind, n.unknownKeys], n.bssid).toEqual(["value", []]);
     });
   });
 

@@ -44,6 +44,8 @@ export interface NetworkRecord {
   centerSource: Field<Coded>;
   signalDbm: Field<number>;
   lastSeenBoottimeS: Field<number>;
+  /** Seconds from the last hearing to the reading of the scan (D76). Read, but not shown anywhere yet. */
+  ageS: Field<number>;
   encrypted: Field<boolean>;
   security: Field<Coded>;
   /** 3.2: an int 4..7; `recognised` is false outside that range. */
@@ -89,7 +91,7 @@ export interface ScanRecord {
   unusable: string[];
   unknownKeys: string[];
   /**
-   * A file as Linux 0.1.x writes it (D23, D68): platform `linux` and none of the
+   * A file as Linux 0.1.x writes it (D23, D68, D76): platform `linux` and none of the
    * 0.2.0 features. Used for words only (contract section 9), never for values.
    */
   linux010: boolean;

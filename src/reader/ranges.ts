@@ -23,6 +23,7 @@ export const NUMERIC_FIELDS: Record<string, (v: unknown) => boolean> = {
   width_mhz: (v) => WIDTHS.includes(v as number),
   signal_dbm: num(-130, 30),
   last_seen_boottime_s: num(0, 9999999999),
+  age_s: num(0, 9999999999), // not in rev 16 (D76)
   station_count: int(0, 65535),
   channel_utilisation: int(0, 255),
   mlo_link_id: int(0, 14), // 3.2, 4.3

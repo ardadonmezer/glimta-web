@@ -34,7 +34,6 @@ for (const [file, card, connected, links, security] of [
     await expect(page.locator(".notes li")).toHaveText([
       "Not present in this file: Vendor.",
       "Not applicable here (field names): center_freq2_mhz, mld_address, mlo_link_id.",
-      "Fields this viewer does not know were ignored: age_s.",
       "Vendor names without a mark come from the file.",
     ]);
   });
