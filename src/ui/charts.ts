@@ -2,7 +2,7 @@
  * The spectrum chart (docs/DECISIONS.md, D18, D26): one SVG per band, every
  * network a rounded bell over the frequencies it occupies, height by
  * signal. A network's colour identifies its BSSID (the shared hue rule,
- * ui/hue.ts) and never its signal; its name label and tooltip are the second
+ * ui/hue.ts; masked, its token, D78) and never its signal; its name label and tooltip are the second
  * cue. Built from SVG elements with attributes only - no style attributes,
  * so it works under `style-src 'self'` - and bundled, no CDN (D4).
  */
@@ -13,7 +13,7 @@ import type { VendorView } from "../vendor/resolve";
 import { neutral } from "./control";
 import { s } from "./dom";
 import { barsText, dbm, mhz, signalClass } from "./format";
-import { bssidHue, hueColours, normalBssid, spreadBells, type BellKey, type Spread } from "./hue";
+import { colourRule, hueColours, spreadBells, type BellKey, type Spread } from "./hue";
 import { nameText } from "./names";
 import { vendorLine } from "./vendor";
 
@@ -212,8 +212,12 @@ function tickCandidates(band: string, intervals: Interval[]): number[] {
 /** The Y range: the data rounded out to 10 dBm with 5 dBm of room, never a fixed window. */
 export function yRange(signals: number[]): { lo: number; hi: number; step: number } {
   if (!signals.length) return { lo: -90, hi: -30, step: 10 };
-  const min = Math.min(...signals);
-  const max = Math.max(...signals);
+  let min = signals[0]!;
+  let max = min;
+  for (const v of signals) {
+    min = Math.min(min, v);
+    max = Math.max(max, v);
+  }
   let lo = Math.floor((min - 5) / 10) * 10;
   let hi = Math.ceil((max + 5) / 10) * 10;
   if (hi - lo < 20) {
@@ -246,7 +250,7 @@ export interface ChartOptions {
   vendors: Map<NetworkRecord, VendorView>;
   /** Print colours (darker strokes on white). */
   print: boolean;
-  /** Called with the BSSID under the pointer or focus, or undefined when it leaves. */
+  /** Called with the BSSID (masked, its token) under the pointer or focus, or undefined when it leaves. */
   onHighlight?: (bssid: string | undefined) => void;
 }
 
@@ -357,7 +361,8 @@ export function spectrumChart(band: string, networks: NetworkRecord[], options: 
     }
     segmentId.set(item, ids);
   }
-  const spread = spreadBells(bellKeys);
+  const colours = colourRule(masker);
+  const spread = spreadBells(bellKeys, colours);
   const hues = new Map<string, number>();
 
   // Shapes weak first (strong on top); labels strongest first (they get the best spots).
@@ -382,14 +387,14 @@ export function spectrumChart(band: string, networks: NetworkRecord[], options: 
     const lines = tooltipLines(n, options);
     const describe = lines.join(", ");
     const attach = (el: SVGElement, cx: number, anchorTop: number): void => {
-      el.setAttribute("data-bssid", n.bssid);
+      el.setAttribute("data-bssid", masker.ap(n.bssid));
       el.setAttribute("tabindex", "0");
       el.setAttribute("role", "img");
       el.setAttribute("aria-label", neutral(describe));
       const show = (): void => {
         tip.show(lines, cx, anchorTop, W, H);
         el.classList.add("hl");
-        options.onHighlight?.(n.bssid);
+        options.onHighlight?.(masker.ap(n.bssid));
       };
       const hide = (): void => {
         tip.hide();
@@ -403,8 +408,8 @@ export function spectrumChart(band: string, networks: NetworkRecord[], options: 
     };
 
     if (item.marker !== undefined) {
-      // Unknown width: a dashed stem with a ring, in the BSSID's own hue (never spread).
-      const hue = bssidHue(normalBssid(n.bssid));
+      // Unknown width: a dashed stem with a ring, in the network's own hue (never spread).
+      const hue = colours.hue(n.bssid);
       hues.set(n.bssid, hue);
       const mx = x(item.marker);
       const ring = hueColours.stemRing(hue, print);
@@ -468,7 +473,7 @@ export function spectrumChart(band: string, networks: NetworkRecord[], options: 
       continue;
     }
     if (lifted) leaders.append(s("line", { x1: info.cx, y1: info.top - 2, x2: info.cx, y2: ly + 3, class: "leader" }));
-    labels.append(s("text", { x: lx, y: ly, "text-anchor": "middle", class: "net-label", "data-bssid": item.network.bssid }, info.name));
+    labels.append(s("text", { x: lx, y: ly, "text-anchor": "middle", class: "net-label", "data-bssid": masker.ap(item.network.bssid) }, info.name));
   }
 
   svg.append(shapes, leaders, labels, tip.group);

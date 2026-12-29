@@ -8,12 +8,13 @@ import site from "../../site.json";
 import wordmarkDark from "../assets/wordmark-on-dark.svg?inline";
 import wordmarkLight from "../assets/wordmark-on-light.svg?inline";
 import { t } from "../i18n";
-import { createMasker, unmasked, type Masker } from "../mask";
-import { MAX_FILE_BYTES, checkSize, readDocumentBytes } from "../reader/read";
+import { createMasker, tokenNumber, unmasked, type Masker } from "../mask";
+import { checkSize, readDocumentBytes } from "../reader/read";
 import { summarise, type SnapshotSummary } from "../reader/snapshot";
 import { ScanReadError, type ReadError, type ScanDocument, type ScanRecord, type SnapshotBundle } from "../reader/types";
 import { DropboxDownloadError, DropboxScriptError } from "../sources/dropbox";
 import { activeSources } from "../sources";
+import { cleanPage, cloudScriptPresent, takeNotice, type Notice } from "../sources/cloud";
 import { DownloadError } from "../sources/download";
 import { DriveError, type DriveFailure } from "../sources/gdrive";
 import { fileInput, fromFile } from "../sources/local";
@@ -23,7 +24,8 @@ import type { NetworkRecord } from "../reader/types";
 import { BANDS_IN_ORDER, bandOf, chartLayout, spectrumChart, type ChartLayout } from "./charts";
 import { neutral } from "./control";
 import { clear, h } from "./dom";
-import { dbm, localTime } from "./format";
+import { MAX_MB, errorText, problemItems } from "./errors";
+import { dbm, isStamp, localTime } from "./format";
 import { icon, type IconName } from "./icons";
 import { notesSection } from "./notes";
 import { PRINT_BAR_WIDTH, detailsCard, distributionSection, overviewTiles } from "./overview";
@@ -68,8 +70,6 @@ let root: HTMLElement;
 let statusEl: HTMLElement;
 let resultsEl: HTMLElement | undefined;
 let lastWidth = 0;
-/** The input limit in the unit the page names it in. */
-const MAX_MB = Math.round(MAX_FILE_BYTES / 1024 / 1024);
 /** The third-party notices page, served by this origin (public/licenses.html, D48). Cloudflare serves it at
  * /licenses and redirects /licenses.html there, so the link uses the clean path. */
 const LICENSES_PATH = "/licenses";
@@ -111,7 +111,14 @@ export function mount(container: HTMLElement): void {
   if (skip) skip.textContent = t("app.skip");
   fileInput((file) => void load(file));
   detectNamedPages();
+  const notice = takeNotice();
   render();
+  if (notice) {
+    // The page was loaded anew (D83): say why in the card the visitor was at, and put the focus back there.
+    placeStatus(notice.card);
+    setStatus(t(notice.key));
+    document.querySelector<HTMLElement>(`[data-source="${notice.card}"]`)?.focus();
+  }
   // The charts are laid out for their container; re-render the results when its width changes.
   if ("ResizeObserver" in window) {
     let pending: number | undefined;
@@ -209,8 +216,8 @@ function reportIso(): string | undefined {
 /** The report's date: the viewer's local date, or in a masked report the date as written (no zone of the printing machine, D16). */
 function reportDate(): string {
   const iso = reportIso();
-  if (!iso) return "";
-  return state.masked ? iso.slice(0, 10) : (localTime(iso).date ?? iso.slice(0, 10));
+  if (iso === undefined) return state.doc ? t("value.unknown") : "";
+  return state.masked ? (isStamp(iso) ? iso.slice(0, 10) : t("value.unknown")) : (localTime(iso).date ?? iso.slice(0, 10));
 }
 
 function printFooterText(): string {
@@ -289,8 +296,15 @@ const DRIVE_FAILURE_KEYS: Record<DriveFailure, string> = {
   consent: "status.gdrive_consent",
 };
 
+/** Where a file of the visitor's own device comes from: the picker, or a drop. */
+const LOCAL_ORIGINS: readonly string[] = ["local", "drop"];
+/** What a cancelled pick says after the page was loaded anew (D83). */
+const CANCEL_NOTICES: Readonly<Record<string, Notice>> = { dropbox: "dropbox-cancelled", gdrive: "gdrive-cancelled" };
+
 async function openFrom(source: FileSource): Promise<void> {
   if (state.busy) return;
+  // Before the dialog opens, so that nothing has to be chosen twice (D83).
+  if (LOCAL_ORIGINS.includes(source.id) && cloudScriptPresent()) return cleanPage("reopen");
   state.busy = true;
   state.error = undefined;
   placeStatus(source.id);
@@ -307,6 +321,8 @@ async function openFrom(source: FileSource): Promise<void> {
       return;
     }
     if (!opened) {
+      const notice = CANCEL_NOTICES[source.id];
+      if (notice && !state.doc) return cleanPage(notice);
       setStatus(t("status.cancelled"));
       return;
     }
@@ -323,6 +339,8 @@ async function openFrom(source: FileSource): Promise<void> {
 }
 
 async function load(opened: OpenedFile): Promise<void> {
+  // A file of this device is read only while the page holds nothing but this site's code (D83).
+  if (LOCAL_ORIGINS.includes(opened.origin) && cloudScriptPresent()) return cleanPage("reopen");
   state.error = undefined;
   placeStatus(opened.origin);
   setStatus(t(opened.origin === "dropbox" ? "status.downloading" : opened.origin === "gdrive" ? "status.downloading_gdrive" : "status.opening", { name: opened.name }));
@@ -359,10 +377,8 @@ function showError(error: ReadError): void {
 }
 
 function errorBox(error: ReadError): HTMLElement {
-  const params = { version: error.version ?? "", found: error.found ?? "", minimum: 3, current: 3, bundle: 1, mb: MAX_MB };
-  const key = error.code === "zip" ? `error.zip.${error.reason}` : error.code === "bundle_version" && error.version !== undefined ? "error.bundle_version_newer" : `error.${error.code}`;
-  const box = h("section", { class: "error", role: "alert", tabindex: "-1" }, h("h2", {}, t("error.title")), h("p", {}, t(key, params)));
-  if (error.problems?.length) box.append(h("ul", { class: "problems" }, ...error.problems.map((p) => h("li", {}, p))));
+  const box = h("section", { class: "error", role: "alert", tabindex: "-1" }, h("h2", {}, t("error.title")), h("p", {}, errorText(error)));
+  if (error.problems?.length) box.append(h("ul", { class: "problems" }, ...problemItems(error).items));
   return box;
 }
 
@@ -394,8 +410,8 @@ function toolbar(): HTMLElement {
     // resident; a file opened next would be read in a page that still holds
     // third-party code. A fresh page is the only clean slate (docs/DECISIONS.md,
     // D2/D6, D50); it also drops the Google token.
-    if (window.Dropbox || window.gapi || window.google) {
-      location.reload();
+    if (cloudScriptPresent()) {
+      cleanPage();
       return;
     }
     state.doc = undefined;
@@ -419,7 +435,7 @@ function toolbar(): HTMLElement {
   );
 }
 
-/** Highlight a table row and its chart shapes together (D18). */
+/** Highlight a table row and its chart shapes together (D18), by the BSSID as the page shows it. */
 function highlight(bssid: string | undefined): void {
   if (!resultsEl) return;
   for (const el of resultsEl.querySelectorAll(".hl-row")) el.classList.remove("hl-row");
@@ -538,7 +554,7 @@ function renderSnapshotSummary(container: HTMLElement, bundle: SnapshotBundle): 
       h(
         "ul",
         { class: "legend", "aria-label": t("chart.legend") },
-        h("li", { class: "pill" }, h("span", { class: "swatch swatch-hue", "aria-hidden": "true" }), t("chart.legend_hue")),
+        h("li", { class: "pill" }, h("span", { class: "swatch swatch-hue", "aria-hidden": "true" }), t(state.masked ? "chart.legend_hue_masked" : "chart.legend_hue")),
         h("li", { class: "pill" }, h("span", { class: "swatch swatch-point", "aria-hidden": "true" }), t(s.deliveryTimes ? "snapshot.legend_listed" : "snapshot.legend_fresh")),
         s.deliveryTimes ? null : h("li", { class: "pill" }, h("span", { class: "swatch swatch-ring", "aria-hidden": "true" }), t("snapshot.legend_repeat")),
         s.stats.some((st) => st.undecided) ? h("li", { class: "pill" }, h("span", { class: "swatch swatch-ring swatch-dashed", "aria-hidden": "true" }), t("snapshot.legend_undecided")) : null,
@@ -552,12 +568,10 @@ function renderSnapshotSummary(container: HTMLElement, bundle: SnapshotBundle): 
     row.addEventListener("mouseleave", () => highlight(undefined));
   }
   container.append(h("section", { class: "card table-card", "aria-labelledby": "stats-heading" }, h("h2", { id: "stats-heading" }, t("snapshot.stats_heading")), stats));
-  const items = snapshotNoteItems(bundle, s);
+  const items = snapshotNoteItems(bundle, s, state.masked);
   if (chart.labelsOmitted) items.push(t("snapshot.labels_omitted", { count: chart.labelsOmitted }));
   container.append(h("section", { class: "card notes", "aria-labelledby": "snapshot-notes-heading" }, h("h2", { id: "snapshot-notes-heading" }, t("snapshot.notes_heading")), h("ul", {}, ...items.map((x) => h("li", {}, x)))));
 }
-
-const tokenNumber = (token: string): number => Number(/(\d+)$/.exec(token)?.[1] ?? 0);
 
 /** The single-scan view (D16-D19): details, overview, charts, table, notes. */
 function renderScan(container: HTMLElement, record: ScanRecord): void {
@@ -602,7 +616,7 @@ function renderScan(container: HTMLElement, record: ScanRecord): void {
     // With no `true` in the record the page says nothing about the connection, in the legend either (L9-26, D64).
     const connected = record.networks.some((n) => n.associated.kind === "value" && n.associated.value);
     const pill = (cls: string, text: string): HTMLElement => h("li", { class: "pill" }, h("span", { class: `swatch swatch-${cls}`, "aria-hidden": "true" }), text);
-    charts.append(h("ul", { class: "legend", "aria-label": t("chart.legend") }, pill("hue", t("chart.legend_hue")), pill("spread", t("chart.legend_spread")), pill("marker", t("chart.legend_marker")), connected ? pill("connected", t("chart.legend_connected")) : null));
+    charts.append(h("ul", { class: "legend", "aria-label": t("chart.legend") }, pill("hue", t(state.masked ? "chart.legend_hue_masked" : "chart.legend_hue")), pill("spread", t("chart.legend_spread")), pill("marker", t("chart.legend_marker")), connected ? pill("connected", t("chart.legend_connected")) : null));
   }
 
   const plan = planColumns(record.networks, vendors, state.masked);

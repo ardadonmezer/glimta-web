@@ -26,8 +26,9 @@ import {
 } from "./enums";
 import { MANIFEST, entryNameProblem, isZip, readEntries } from "./zip";
 import { NUMERIC_FIELDS, OBSERVATION_FIELDS, isUnusable } from "./ranges";
+import { MAX_LIST, MAX_NAME_CHARS, MAX_NETWORKS, MAX_SCANS, MAX_STAMP_CHARS, MAX_TEXT_CHARS, MAX_TOTAL_NETWORKS, Problems } from "./limits";
 import { BSSID_RE } from "../vendor/mac";
-import { ScanReadError, type BundleScan, type Field, type NetworkRecord, type ReadError, type ScanDocument, type ScanRecord, type SnapshotBundle } from "./types";
+import { ScanReadError, type BundleScan, type Field, type NetworkRecord, type Place, type ReadError, type ScanDocument, type ScanRecord, type SnapshotBundle } from "./types";
 
 /** The schema version this reader is written against. */
 export const CURRENT_SCHEMA = 3;
@@ -51,16 +52,19 @@ const isInt = (v: unknown): v is number => Number.isInteger(v);
 const isStr = (v: unknown): v is string => typeof v === "string";
 const isBool = (v: unknown): v is boolean => typeof v === "boolean";
 const isStrList = (v: unknown): v is string[] => Array.isArray(v) && v.every(isStr);
+/** A text short enough to use (D80); a longer one is unknown, as a wrong type is. */
+const isText = (v: unknown): v is string => isStr(v) && v.length <= MAX_TEXT_CHARS;
+const isTextList = (v: unknown): v is string[] => Array.isArray(v) && v.every(isText);
 const isObj = (v: unknown): v is Raw => typeof v === "object" && v !== null && !Array.isArray(v);
 /** Whole bytes in hex, in either case (3.3, D72). */
-const isHex = (v: unknown): v is string => isStr(v) && /^(?:[0-9a-f]{2})+$/i.test(v);
+const isHex = (v: unknown): v is string => isText(v) && /^(?:[0-9a-f]{2})+$/i.test(v);
 /** Six pairs of hex digits with colons, in either case (D70, D72). */
 const isAddress = (v: unknown): v is string => isStr(v) && BSSID_RE.test(v);
 const BASIS_PARTS = ["ie", "ignored"] as const;
 /** Whether a part of generation_basis holds something that is neither a code nor null. */
-const basisPartWrong = (basis: Raw, part: string): boolean => Object.hasOwn(basis, part) && basis[part] !== null && !isStr(basis[part]);
+const basisPartWrong = (basis: Raw, part: string): boolean => Object.hasOwn(basis, part) && basis[part] !== null && !isText(basis[part]);
 /** An object with nothing wrong in it, or at least one code to read: its parts are read one by one. */
-const isBasis = (v: unknown): boolean => isObj(v) && (BASIS_PARTS.some((p) => isStr(v[p])) || !BASIS_PARTS.some((p) => basisPartWrong(v, p)));
+const isBasis = (v: unknown): boolean => isObj(v) && (BASIS_PARTS.some((p) => isText(v[p])) || !BASIS_PARTS.some((p) => basisPartWrong(v, p)));
 
 // Type predicates per key, for values other than null. Only a required field
 // of the wrong type refuses the file; an optional one is unknown (D70), as an
@@ -71,40 +75,43 @@ const TOP_REQUIRED: Record<string, (v: unknown) => boolean> = {
   networks: Array.isArray,
 };
 const TOP_OPTIONAL: Record<string, (v: unknown) => boolean> = {
-  interface: isStr,
-  source: isStr,
-  not_available_fields: isStrList,
-  not_applicable_fields: isStrList,
+  interface: isText,
+  source: isText,
+  not_available_fields: isTextList,
+  not_applicable_fields: isTextList,
 };
 const NET_OPTIONAL: Record<string, (v: unknown) => boolean> = {
-  ssid: isStr,
+  ssid: isText,
   ssid_hex: isHex,
   hidden: isBool,
-  band: isStr,
-  channel_source: isStr,
-  center_source: isStr,
+  band: isText,
+  channel_source: isText,
+  center_source: isText,
   encrypted: isBool,
-  security: isStr,
+  security: isText,
   generation_basis: isBasis,
   associated: isBool,
-  vendor: isStr,
-  vendor_basis: isStr,
-  mfp: isStr,
-  group_cipher: isStr,
-  pairwise_ciphers: isStrList,
-  akm_suites: isStrList,
+  vendor: isText,
+  vendor_basis: isText,
+  mfp: isText,
+  group_cipher: isText,
+  pairwise_ciphers: isTextList,
+  akm_suites: isTextList,
   wps: isBool,
   rm_neighbor_report: isBool,
   bss_transition: isBool,
   ft: isBool,
   mld_address: isAddress,
-  not_applicable_fields: isStrList,
+  not_applicable_fields: isTextList,
 };
 /** D70: of the wrong type, these read as if the key were absent - no claim, never false. */
 const ABSENT_IF_WRONG: readonly string[] = ["encrypted", "associated", "wps", "ft", "bss_transition", "rm_neighbor_report"];
 const LISTS = ["not_available_fields", "not_applicable_fields"] as const;
+const CODE_LISTS = ["akm_suites", "pairwise_ciphers"] as const;
 const TOP_KNOWN = new Set(["schema_version", ...Object.keys(TOP_REQUIRED), ...Object.keys(TOP_OPTIONAL)]);
 const NET_KNOWN = new Set(["bssid", ...Object.keys(NET_OPTIONAL), ...Object.keys(NUMERIC_FIELDS), ...OBSERVATION_FIELDS]);
+/** Whether a name in a file is a field of a scan record; any other name is free text (D79). */
+export const isFieldName = (name: string): boolean => TOP_KNOWN.has(name) || NET_KNOWN.has(name);
 /** Section 4.3: the fields whose not_applicable claim needs the record's own evidence. */
 const MLD_FIELDS = ["mld_address", "mlo_link_id"];
 
@@ -151,25 +158,29 @@ const isWrong = (obj: Raw, key: string, checks: Checks): boolean => {
 /** Section 4.1, "carries a value": a key with a usable value; null and an unknown value are none. */
 const carries = (obj: Raw, key: string, checks: Checks): boolean => Object.hasOwn(obj, key) && obj[key] !== null && !isWrong(obj, key, checks);
 
-/** A not_*_fields list without the observation fields, which are ignored here too (3.7). Not a list of strings: no list (D70). */
-const listOf = (value: unknown): string[] => (isStrList(value) ? value.filter((f) => !OBSERVATION_FIELDS.includes(f)) : []);
+/** A not_*_fields list, its first entries (D80), without the observation fields, which are ignored here too (3.7). Not a list of strings: no list (D70). */
+const listOf = (value: unknown): string[] => (isTextList(value) ? value.slice(0, MAX_LIST).filter((f) => !OBSERVATION_FIELDS.includes(f)) : []);
+/** The lists of `raw` that hold more entries than are kept, by name, for the notes (D80). */
+const cutLists = (raw: Raw, names: readonly string[]): string[] => names.filter((k) => isTextList(raw[k]) && raw[k].length > MAX_LIST);
 
 /** Everything that refuses a record (D70: the required fields and contradictions) in one pass - a hand-edited file is easier to fix from the whole list. */
-function validate(record: Raw): string[] {
-  const problems: string[] = [];
+function validate(record: Raw): Problems {
+  const problems = new Problems();
   for (const [key, ok] of Object.entries(TOP_REQUIRED)) {
-    if (!(key in record)) problems.push(`missing ${key}`);
-    else if (!ok(record[key])) problems.push(`${key} has the wrong type: ${show(record[key])}`);
+    if (!(key in record)) problems.add(() => `missing ${key}`);
+    else if (!ok(record[key])) problems.add(() => `${key} has the wrong type: ${show(record[key])}`);
   }
+  const stamp = record["scanned_at"];
+  if (isStr(stamp) && stamp.length > MAX_STAMP_CHARS) problems.add(() => `scanned_at is longer than ${MAX_STAMP_CHARS} characters: ${show(stamp)}`);
   const networks = Array.isArray(record["networks"]) ? (record["networks"] as unknown[]) : [];
   networks.forEach((network, i) => {
     if (!isObj(network)) {
-      problems.push(`networks[${i}] is not an object`);
+      problems.add(() => `networks[${i}] is not an object`);
       return;
     }
-    if (!("bssid" in network)) problems.push(`networks[${i}] missing bssid`);
-    else if (!isStr(network["bssid"])) problems.push(`networks[${i}].bssid has the wrong type: ${show(network["bssid"])}`);
-    else if (!isAddress(network["bssid"])) problems.push(`networks[${i}].bssid is not an address (six pairs of hex digits with colons): ${show(network["bssid"])}`);
+    if (!("bssid" in network)) problems.add(() => `networks[${i}] missing bssid`);
+    else if (!isStr(network["bssid"])) problems.add(() => `networks[${i}].bssid has the wrong type: ${show(network["bssid"])}`);
+    else if (!isAddress(network["bssid"])) problems.add(() => `networks[${i}].bssid is not an address (six pairs of hex digits with colons): ${show(network["bssid"])}`);
   });
   // Section 4.1: a field named in either list must not carry a value in the
   // same scope. A record-level list covers the record and every BSS (the
@@ -177,16 +188,16 @@ function validate(record: Raw): string[] {
   for (const list of LISTS) {
     const names = listOf(record[list]);
     for (const name of names) {
-      if (carries(record, name, TOP_OPTIONAL)) problems.push(`${name} is listed in ${list} but carries a value`);
+      if (carries(record, name, TOP_OPTIONAL)) problems.add(() => `${name} is listed in ${list} but carries a value`);
       networks.forEach((network, i) => {
-        if (isObj(network) && carries(network, name, NET_OPTIONAL)) problems.push(`networks[${i}].${name} is listed in the record's ${list} but carries a value`);
+        if (isObj(network) && carries(network, name, NET_OPTIONAL)) problems.add(() => `networks[${i}].${name} is listed in the record's ${list} but carries a value`);
       });
     }
   }
   networks.forEach((network, i) => {
     if (!isObj(network)) return;
     for (const name of listOf(network["not_applicable_fields"])) {
-      if (carries(network, name, NET_OPTIONAL)) problems.push(`networks[${i}].${name} is listed in its not_applicable_fields but carries a value`);
+      if (carries(network, name, NET_OPTIONAL)) problems.add(() => `networks[${i}].${name} is listed in its not_applicable_fields but carries a value`);
     }
   });
   return problems;
@@ -221,11 +232,11 @@ function basisField(raw: Raw, part: "ie" | "ignored", list: readonly string[], l
   if (!Object.hasOwn(parts, part)) return { kind: "not_recorded" };
   const code = parts[part];
   if (code === null) return { kind: "unread" };
-  return isStr(code) ? { kind: "value", value: coded(code, list) } : { kind: "unusable" };
+  return isText(code) ? { kind: "value", value: coded(code, list) } : { kind: "unusable" };
 }
 
 /** 3.3, D72: a text name and usable name bytes on one BSS contradict each other; neither is the name. */
-const namesConflict = (raw: Raw): boolean => isStr(raw["ssid"]) && isHex(raw["ssid_hex"]);
+const namesConflict = (raw: Raw): boolean => isText(raw["ssid"]) && isHex(raw["ssid_hex"]);
 
 /**
  * 3.3: the name. Two forms of it at once are no name (D72). A null name beside
@@ -264,7 +275,7 @@ function network(raw: Raw, recordLists: Lists, context: { linux010: boolean; mld
   const num = (v: unknown) => Number(v);
   const bool = (v: unknown) => Boolean(v);
   const code = (names: readonly string[]) => (v: unknown) => coded(String(v), names);
-  const suites = (names: readonly string[]) => (v: unknown) => (v as unknown[]).map((s) => coded(String(s), names));
+  const suites = (names: readonly string[]) => (v: unknown) => (v as unknown[]).slice(0, MAX_LIST).map((s) => coded(String(s), names));
 
   let centerFreq2Mhz = field(raw, "center_freq2_mhz", lists, num);
   // L9-4: Linux 0.1.x writes null on every non-80+80 BSS; in its files that null is no claim.
@@ -310,6 +321,7 @@ function network(raw: Raw, recordLists: Lists, context: { linux010: boolean; mld
     mloLinkId: field(raw, "mlo_link_id", lists, num),
     notApplicable: own,
     unusable: unusableKeys(raw, NET_OPTIONAL, lists),
+    cutLists: cutLists(raw, [...CODE_LISTS, "not_applicable_fields"]),
     unknownKeys: Object.keys(raw).filter((k) => !NET_KNOWN.has(k)),
   };
 }
@@ -332,8 +344,10 @@ function isLinux010(record: Raw, networks: Raw[]): boolean {
 /** A parsed JSON value -> typed scan record, or throw ScanReadError. */
 export function readScanData(data: unknown): ScanRecord {
   const { record, original } = upgrade(data);
+  // Counted before anything looks at the networks (D80).
+  if (Array.isArray(record["networks"]) && record["networks"].length > MAX_NETWORKS) throw new ScanReadError({ code: "too_many_networks", found: String(record["networks"].length) });
   const problems = validate(record);
-  if (problems.length) throw new ScanReadError({ code: "invalid", problems });
+  if (problems.count) throw new ScanReadError({ code: "invalid", ...problems.report });
 
   const rawNetworks = record["networks"] as Raw[];
   const linux010 = isLinux010(record, rawNetworks);
@@ -346,17 +360,21 @@ export function readScanData(data: unknown): ScanRecord {
     schemaVersion: CURRENT_SCHEMA,
     originalSchemaVersion: original,
     scannedAt: String(record["scanned_at"]),
-    sourcePlatform: coded(String(record["source_platform"]), PLATFORMS),
+    sourcePlatform: platform(record["source_platform"]),
     interface: field(record, "interface", lists, String, TOP_OPTIONAL),
     source: field(record, "source", lists, String, TOP_OPTIONAL),
     notAvailable,
     notApplicable,
     networks: rawNetworks.map((n) => network(n, lists, { linux010, mldEvidence })),
-    unusable: unusableKeys(record, TOP_OPTIONAL, lists).filter((k) => TOP_KNOWN.has(k)),
+    unusable: [...(isText(record["source_platform"]) ? [] : ["source_platform"]), ...unusableKeys(record, TOP_OPTIONAL, lists).filter((k) => TOP_KNOWN.has(k))],
+    cutLists: cutLists(record, LISTS),
     unknownKeys: Object.keys(record).filter((k) => !TOP_KNOWN.has(k)),
     linux010,
   };
 }
+
+/** A platform code; one too long to use is unknown and carries no code (D80). */
+const platform = (v: unknown): Coded => coded(isText(v) ? v : "", PLATFORMS);
 
 /** Parsed text -> typed scan record, or throw ScanReadError. A bundle is refused here. */
 export function readScan(text: string): ScanRecord {
@@ -383,28 +401,32 @@ export const NOT_JSON: unique symbol = Symbol("not-json");
 export function readBundleData(data: Raw): SnapshotBundle {
   checkBundleGate(data);
 
-  const problems: string[] = [];
+  const problems = new Problems();
   const meta = data["meta"];
-  if (!isObj(meta)) problems.push("missing meta");
+  if (!isObj(meta)) problems.add(() => "missing meta");
   const m: Raw = isObj(meta) ? meta : {};
   if (isObj(meta)) {
-    if (!("site" in m)) problems.push("missing meta.site");
-    else if (!isPlace(m["site"])) problems.push(`meta.site needs an id and a name: ${show(m["site"])}`);
-    if ("area" in m && !isPlace(m["area"])) problems.push(`meta.area needs an id and a name: ${show(m["area"])}`);
+    if (!("site" in m)) problems.add(() => "missing meta.site");
+    else if (!isPlace(m["site"])) problems.add(() => `meta.site needs an id and a name: ${show(m["site"])}`);
+    if ("area" in m && !isPlace(m["area"])) problems.add(() => `meta.area needs an id and a name: ${show(m["area"])}`);
     for (const key of ["started_at", "ended_at"]) {
-      if (!(key in m)) problems.push(`missing meta.${key}`);
-      else if (!isStr(m[key])) problems.push(`meta.${key} has the wrong type: ${show(m[key])}`);
+      if (!(key in m)) problems.add(() => `missing meta.${key}`);
+      else if (!isStr(m[key])) problems.add(() => `meta.${key} has the wrong type: ${show(m[key])}`);
     }
-    if (!("warmup_scans" in m)) problems.push("missing meta.warmup_scans");
-    else if (!isInt(m["warmup_scans"]) || (m["warmup_scans"] as number) < 0) problems.push(`meta.warmup_scans is not a whole number >= 0: ${show(m["warmup_scans"])}`);
+    if (!("warmup_scans" in m)) problems.add(() => "missing meta.warmup_scans");
+    else if (!isInt(m["warmup_scans"]) || (m["warmup_scans"] as number) < 0) problems.add(() => `meta.warmup_scans is not a whole number >= 0: ${show(m["warmup_scans"])}`);
   }
-  if (!("scans" in data)) problems.push("missing scans");
-  else if (!Array.isArray(data["scans"])) problems.push(`scans has the wrong type: ${show(data["scans"])}`);
-  if ("source_platform" in data && !isStr(data["source_platform"])) problems.push(`source_platform has the wrong type: ${show(data["source_platform"])}`);
-  if (problems.length) throw new ScanReadError({ code: "bundle_invalid", problems });
+  if (!("scans" in data)) problems.add(() => "missing scans");
+  else if (!Array.isArray(data["scans"])) problems.add(() => `scans has the wrong type: ${show(data["scans"])}`);
+  if ("source_platform" in data && !isStr(data["source_platform"])) problems.add(() => `source_platform has the wrong type: ${show(data["source_platform"])}`);
+  if (problems.count) throw new ScanReadError({ code: "bundle_invalid", ...problems.report });
+  const rawScans = data["scans"] as unknown[];
+  if (rawScans.length > MAX_SCANS) throw new ScanReadError({ code: "too_many_scans", found: String(rawScans.length) });
+  const entries = rawScans.reduce((sum: number, raw) => sum + (isObj(raw) && Array.isArray(raw["networks"]) ? raw["networks"].length : 0), 0);
+  if (entries > MAX_TOTAL_NETWORKS) throw new ScanReadError({ code: "too_many_entries", found: String(entries) });
 
   const warmupScans = m["warmup_scans"] as number;
-  const scans: BundleScan[] = (data["scans"] as unknown[]).map((raw, index): BundleScan => {
+  const scans: BundleScan[] = rawScans.map((raw, index): BundleScan => {
     const warmup = index < warmupScans;
     if (raw === NOT_JSON) return { index, ok: false, error: { code: "not_json" }, warmup, scannedAt: undefined, networkCount: undefined };
     try {
@@ -417,27 +439,38 @@ export function readBundleData(data: Raw): SnapshotBundle {
         ok: false,
         error: err.error,
         warmup,
-        scannedAt: isStr(obj["scanned_at"]) ? obj["scanned_at"] : undefined,
+        scannedAt: isStr(obj["scanned_at"]) && obj["scanned_at"].length <= MAX_STAMP_CHARS ? obj["scanned_at"] : undefined,
         networkCount: Array.isArray(obj["networks"]) ? obj["networks"].length : undefined,
       };
     }
   });
   if (!scans.some((s) => s.ok)) {
-    const problems = scans.map((s) => (s.ok ? "" : `scans[${s.index}]: ${describe(s.error)}`)).filter(Boolean);
-    throw new ScanReadError({ code: "bundle_no_valid_scan", problems });
+    for (const s of scans) if (!s.ok) problems.add(() => `scans[${s.index}]: ${describe(s.error)}`);
+    throw new ScanReadError({ code: "bundle_no_valid_scan", ...problems.report });
   }
-  const site = m["site"] as { id: string; name: string };
-  const area = isPlace(m["area"]) ? { id: m["area"].id, name: m["area"].name } : undefined;
+  // A text of the meta too long to use is unknown, by name in the notes (D80).
+  const unusable: string[] = [];
+  const usable = (name: string, value: string, max = MAX_TEXT_CHARS): string | undefined => {
+    if (value.length <= max) return value;
+    unusable.push(name);
+    return undefined;
+  };
+  const place = (key: string): Place | undefined => {
+    const p = m[key];
+    return isPlace(p) ? { id: usable(`${key}.id`, p.id), name: usable(`${key}.name`, p.name, MAX_NAME_CHARS) } : undefined;
+  };
+  if (isStr(data["source_platform"])) usable("source_platform", data["source_platform"]);
   return {
     kind: "snapshot",
     bundleVersion: BUNDLE_VERSION,
-    sourcePlatform: isStr(data["source_platform"]) ? coded(data["source_platform"], PLATFORMS) : undefined,
-    site: { id: site.id, name: site.name },
-    area,
-    startedAt: m["started_at"] as string,
-    endedAt: m["ended_at"] as string,
+    sourcePlatform: isStr(data["source_platform"]) ? platform(data["source_platform"]) : undefined,
+    site: place("site")!,
+    area: place("area"),
+    startedAt: usable("started_at", m["started_at"] as string),
+    endedAt: usable("ended_at", m["ended_at"] as string),
     warmupScans,
     scans,
+    unusable,
     unknownKeys: Object.keys(data).filter((k) => !BUNDLE_KNOWN.has(k)),
   };
 }
@@ -445,6 +478,7 @@ export function readBundleData(data: Raw): SnapshotBundle {
 /** A short code-level description of a read error, for problem lists (not shown as prose). */
 function describe(error: ReadError): string {
   if (error.problems?.length) return error.problems.join("; ");
+  if (error.code === "too_many_networks") return `more than ${MAX_NETWORKS} networks (${error.found})`;
   return error.version !== undefined ? `${error.code} (${error.version})` : error.code;
 }
 
@@ -499,7 +533,7 @@ export async function readZipBundle(bytes: Uint8Array): Promise<SnapshotBundle> 
     return readBundleData({ ...rest, scans });
   } catch (err) {
     // The manifest's own section 7 fields: a problem there is a bad manifest.
-    if (err instanceof ScanReadError && err.error.code === "bundle_invalid") throw new ScanReadError({ code: "zip", reason: "manifest_invalid", problems: err.error.problems ?? [] });
+    if (err instanceof ScanReadError && err.error.code === "bundle_invalid") throw new ScanReadError({ code: "zip", reason: "manifest_invalid", problems: err.error.problems ?? [], ...(err.error.problemCount ? { problemCount: err.error.problemCount } : {}) });
     throw err;
   }
 }

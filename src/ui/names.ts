@@ -63,13 +63,25 @@ export function markedText(raw: string): Array<string | HTMLElement> {
   });
 }
 
-/** The name as HTML: boxed codes and faint edge spaces, a hex chip, the hidden word. */
-export function nameNode(n: NetworkRecord, masker: Masker, linux010 = false): HTMLElement {
+/**
+ * A longer table writes the codes in a name as text, as the charts do, and
+ * gives the first 32 characters of a name, the whole name in the tooltip (D80).
+ */
+export const BOXED_ROWS = 1000;
+const NAME_CHARS = 32;
+function longTableName(raw: string): HTMLElement {
+  const long = raw.length > NAME_CHARS;
+  return h("span", { class: "net-name", title: long ? namePlain(raw) : undefined }, long ? `${namePlain(raw.slice(0, NAME_CHARS).replace(/[\ud800-\udbff]$/, ""))}…` : namePlain(raw));
+}
+
+/** The name as HTML: boxed codes and faint edge spaces (`boxed` false: as text, see above), a hex chip, the hidden word. */
+export function nameNode(n: NetworkRecord, masker: Masker, linux010 = false, boxed = true): HTMLElement {
   const name = nameOf(n, masker);
   switch (name.kind) {
     case "masked":
       return h("span", { class: "net-name" }, name.token, name.hidden ? h("span", { class: "chip chip-hidden" }, t("value.hidden")) : null);
     case "name":
+      if (!boxed) return longTableName(name.raw);
       return h("span", { class: "net-name", title: linux010 && looksEscaped(n) ? t("name.escape_text") : undefined }, ...markedText(name.raw));
     case "hex":
       return h("span", { class: "net-name" }, h("span", { class: "mono" }, name.hex), " ", h("span", { class: "chip chip-qualifier", title: t("name.hex_title") }, t("name.hex_chip")));

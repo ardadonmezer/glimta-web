@@ -46,6 +46,8 @@ file is read in the browser and never sent to a server.
 - `fixtures/` - synthetic scan files the tests open; `fixtures/handoff/` the
   Linux, Android and Windows sample files (sha256-checked). Zip fixtures are built by
   `scripts/make-zip-fixtures.mjs`.
+- `tools/deploy/` - the deploy tool (wrangler) with its own `package.json` and
+  lockfile, apart from the viewer's dependencies (D85).
 - `tests/unit/` (Vitest) and `tests/e2e/` (Playwright).
 - `public/` - static files copied as-is, including `_headers` (CSP) and the
   Glimta logos (`brand/`; images of a real sponsor go to `sponsors/`, D69), and

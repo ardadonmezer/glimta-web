@@ -237,7 +237,9 @@ describe("source and interface (3.1, D62)", () => {
   it("an unknown origin keeps the file; a masked report does not repeat it", () => {
     const r = scanFixture(R("unknown-origin.json"));
     expect(unknownCodes(r)).toEqual(["source=carrier-pigeon"]);
-    expect(unknownCodes(r, true)).toEqual([]);
+    const masked = noteItems(r, { masked: true }).join(" ");
+    expect(masked).toContain('1 value(s) this viewer does not recognise are shown as "unknown".');
+    expect(masked).not.toContain("carrier-pigeon");
   });
   it("nl80211 is no Linux 0.1.x writer (L9-25, D68)", () => {
     expect(scanFixture(R("unknown-origin.json")).linux010).toBe(false);

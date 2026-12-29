@@ -9,7 +9,7 @@ import { bandOf } from "./charts";
 import { h, s } from "./dom";
 import { codeText, fieldText, generationText, mhz, missingCell, missingText, signalClass, suiteText, utilisationPercent, dbm, barsText } from "./format";
 import { hueColours } from "./hue";
-import { nameIsDash, nameNode, nameText } from "./names";
+import { BOXED_ROWS, nameIsDash, nameNode, nameText } from "./names";
 import { vendorWords } from "./vendor";
 
 export type SortKey = "signal" | "ssid" | "channel" | "bssid";
@@ -155,9 +155,9 @@ export function networkTable(networks: NetworkRecord[], options: TableOptions): 
         : h("th", { scope: "col", class: `col-${g[0]} stack` }, ...g.map((c) => h("span", { class: "stack-line" }, columnTitle(c)))),
     ),
   );
-  const state = { dashes: false };
-  const body = h("tbody", {}, ...networks.map((n) => row(n, options, state)));
   const total = options.total ?? networks.length;
+  const state = { dashes: false, boxed: total <= BOXED_ROWS };
+  const body = h("tbody", {}, ...networks.map((n) => row(n, options, state)));
   const caption = total === networks.length ? t("table.caption", { count: networks.length }) : t("table.caption_filtered", { shown: networks.length, count: total });
   return { table: h("table", { class: options.stacked ? "networks stacked" : "networks" }, h("caption", { class: "visually-hidden" }, caption), h("thead", {}, head), body), dashes: state.dashes };
 }
@@ -189,7 +189,7 @@ export function signalBars(value: number): SVGSVGElement {
   return svg;
 }
 
-function row(n: NetworkRecord, options: TableOptions, state: { dashes: boolean }): HTMLTableRowElement {
+function row(n: NetworkRecord, options: TableOptions, state: { dashes: boolean; boxed: boolean }): HTMLTableRowElement {
   const { masker, columns } = options;
   const cells: Partial<Record<ColumnKey, HTMLTableCellElement>> = {};
   /** A cell for a missing value: the word, or the em dash for not recorded (D25). */
@@ -212,7 +212,7 @@ function row(n: NetworkRecord, options: TableOptions, state: { dashes: boolean }
           return svg;
         })();
   const oneLine = options.stacked && nameText(n, masker).length <= PORTRAIT_NAME_ONE_LINE;
-  const ssidCell = h("td", { class: oneLine ? "col-ssid wrap one-line" : "col-ssid wrap" }, dot, nameNode(n, masker, options.linux010));
+  const ssidCell = h("td", { class: oneLine ? "col-ssid wrap one-line" : "col-ssid wrap" }, dot, nameNode(n, masker, options.linux010, state.boxed));
   if (nameIsDash(n, masker)) state.dashes = true;
   if (n.associated.kind === "value" && n.associated.value) ssidCell.append(" ", chip(t("table.associated"), "chip-connected"));
   cells.ssid = ssidCell;
@@ -249,7 +249,7 @@ function row(n: NetworkRecord, options: TableOptions, state: { dashes: boolean }
     cells.signal = signalCell;
   } else cells.signal = missing(n.signalDbm.kind, "col-signal signal");
 
-  cells.security = securityCell(n, missing);
+  cells.security = securityCell(n, masker.masked, missing);
   cells.mfp = valueCell(n.mfp, "col-mfp", codeText);
 
   const generationTitle = n.generationIe.kind === "value" ? t("table.generation_basis", { ie: n.generationIe.value.recognised ? t(`source.generation.${n.generationIe.value.code}`) : t("value.unknown") }) : undefined;
@@ -272,7 +272,7 @@ function row(n: NetworkRecord, options: TableOptions, state: { dashes: boolean }
     cells.mld = h("td", { class: "col-mld mono" }, ...breakable(masker.mld(n.mldAddress.value), /^(?:[0-9a-f]{2}[:-]){3}/i), " ", h("span", { class: `secondary-inline${n.mloLinkId.kind === "value" ? " mlo-link" : ""}` }, `· ${link}`));
   } else cells.mld = missing(n.mldAddress.kind, "col-mld");
 
-  return h("tr", { "data-bssid": n.bssid }, ...groupsOf(options).map((g) => (g.length === 1 ? cells[g[0]!]! : stackCell(g, cells))));
+  return h("tr", { "data-bssid": masker.ap(n.bssid) }, ...groupsOf(options).map((g) => (g.length === 1 ? cells[g[0]!]! : stackCell(g, cells))));
 }
 
 /**
@@ -314,9 +314,9 @@ function stackCell(group: ColumnKey[], cells: Partial<Record<ColumnKey, HTMLTabl
 }
 
 /** 5.3: the label as written; a null label beside encrypted is "encrypted, type unknown", explained by 5.3a. */
-function securityCell(n: NetworkRecord, missing: (kind: Exclude<Field<unknown>["kind"], "value">, cls: string) => HTMLTableCellElement): HTMLTableCellElement {
-  const suites = (f: Field<Coded[]>): string => (f.kind === "value" ? (f.value.length ? f.value.map(suiteText).join(", ") : t("table.suites_none")) : missingText(f.kind));
-  const groupCipher = n.groupCipher.kind === "value" ? suiteText(n.groupCipher.value) : missingText(n.groupCipher.kind);
+function securityCell(n: NetworkRecord, masked: boolean, missing: (kind: Exclude<Field<unknown>["kind"], "value">, cls: string) => HTMLTableCellElement): HTMLTableCellElement {
+  const suites = (f: Field<Coded[]>): string => (f.kind === "value" ? (f.value.length ? f.value.map((c) => suiteText(c, masked)).join(", ") : t("table.suites_none")) : missingText(f.kind));
+  const groupCipher = n.groupCipher.kind === "value" ? suiteText(n.groupCipher.value, masked) : missingText(n.groupCipher.kind);
   const title = [n.akmSuites, n.pairwiseCiphers, n.groupCipher].some((f) => f.kind === "value") ? t("table.suites", { akm: suites(n.akmSuites), pairwise: suites(n.pairwiseCiphers), group: groupCipher }) : undefined;
   if (n.security.kind === "value") {
     return h("td", { class: "col-security", title }, n.security.value.recognised ? securityChip(n.security.value.code) : t("value.unknown"));

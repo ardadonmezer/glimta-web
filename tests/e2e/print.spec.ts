@@ -27,10 +27,12 @@ test("masking is on by default, mirrors the Linux tokens, is applied before prin
   // One token per network everywhere: the Connected card, its bell's label and its table row agree.
   const connectedToken = await page.locator(".connected-card .conn-name").textContent();
   expect(connectedToken).toMatch(/^network_\d+$/);
-  await expect(page.locator('svg.spectrum .net-label[data-bssid="00:00:01:aa:bb:01"]')).toHaveText(connectedToken!);
-  await expect(page.locator('tr[data-bssid="00:00:01:aa:bb:01"] .net-name')).toHaveText(connectedToken!);
+  await expect(page.locator('svg.spectrum .net-label[data-bssid="ap_1"]')).toHaveText(connectedToken!);
+  await expect(page.locator('tr[data-bssid="ap_1"] .net-name')).toHaveText(connectedToken!);
   // Tokens follow file order (Linux Mapping): the first network is network_1 and ap_1.
-  await expect(page.locator('tr[data-bssid="00:00:01:aa:bb:01"] td.col-bssid')).toHaveText("ap_1");
+  await expect(page.locator('tr[data-bssid="ap_1"] td.col-bssid')).toHaveText("ap_1");
+  // The markup holds no address either (D78).
+  expect(await page.locator(".results").innerHTML()).not.toContain("00:00:01:aa:bb:01");
 
   await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
   await expect(table).toContainText("Fjord-Lane");
@@ -114,8 +116,8 @@ test("a masked snapshot PDF: the summary then the selected scan, one masker for 
   await expect(page.locator(".snapshot-details")).toContainText("area_2");
   await expect(page.locator("#scan-report-heading")).toHaveText("Scan report: Scan 3 of 5");
   // The same token for the same BSS in the statistics (all scans) and the scan report.
-  const statToken = await page.locator('table.stats tr[data-bssid="04:d9:f5:a5:cb:81"] .net-name').textContent();
-  await expect(page.locator('.scan-report tr[data-bssid="04:d9:f5:a5:cb:81"] .net-name')).toHaveText(statToken!);
+  const statToken = await page.locator('table.stats tr[data-bssid="ap_1"] .net-name').textContent();
+  await expect(page.locator('.scan-report tr[data-bssid="ap_1"] .net-name')).toHaveText(statToken!);
   test.skip(browserName !== "chromium", PDF_ONLY);
   const path = testInfo.outputPath("snapshot-masked.pdf");
   await page.pdf({ path, format: "A4", printBackground: true, preferCSSPageSize: true });

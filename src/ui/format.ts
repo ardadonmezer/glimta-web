@@ -29,9 +29,9 @@ export function codeText(code: Coded): string {
   return code.recognised ? code.code : t("value.unknown");
 }
 
-/** 5.4: a suite name, or "unknown suite (<raw>)" for one the list does not hold. */
-export function suiteText(code: Coded): string {
-  return code.recognised ? code.code : t("value.unknown_suite", { code: code.code });
+/** 5.4: a suite name, or "unknown suite (<raw>)" for one the list does not hold; masked, without the code (D79). */
+export function suiteText(code: Coded, masked = false): string {
+  return code.recognised ? code.code : masked ? t("value.unknown_suite_masked") : t("value.unknown_suite", { code: code.code });
 }
 
 export const mhz = (v: number): string => t("unit.mhz", { value: v });
@@ -90,6 +90,25 @@ export function namePlain(name: string): string {
 export function scannedAtText(iso: string): string {
   return iso.replace("T", " ");
 }
+
+const STAMP_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,6})?(?:Z|[+-](\d{2}):(\d{2}))$/;
+
+/**
+ * Whether a text is a time as the contract writes it (3.1; D79): a real date
+ * and time of day, with a zone. A pattern, because what `Date.parse` accepts
+ * beyond it differs between engines.
+ */
+export function isStamp(text: string): boolean {
+  const m = STAMP_RE.exec(text);
+  if (!m) return false;
+  const [y, mo, d, h, min, sec, zh, zm] = m.slice(1).map((v) => Number(v ?? 0)) as [number, number, number, number, number, number, number, number];
+  const date = new Date(Date.UTC(2000, mo - 1, d));
+  date.setUTCFullYear(y, mo - 1, d);
+  return mo >= 1 && mo <= 12 && d >= 1 && date.getUTCMonth() === mo - 1 && date.getUTCDate() === d && h <= 23 && min <= 59 && sec <= 59 && zh <= 23 && zm <= 59;
+}
+
+/** A time as a masked report prints it: as written, or "unknown" when it is not one (D79). */
+export const maskedStamp = (iso: string | undefined): string => (iso !== undefined && isStamp(iso) ? iso : t("value.unknown"));
 
 export interface LocalTime {
   /** `YYYY-MM-DD HH:MM:SS GMT+2` in the viewer's zone, or undefined when the stamp does not parse. */

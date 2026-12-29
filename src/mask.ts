@@ -11,6 +11,7 @@
  * - BSSIDs -> `ap_<n>`; MLD addresses -> `mld_<n>` (contract 4.3).
  * - Interface names -> `card_<n>`; site and area names -> `area_<n>`.
  * - `source` -> its kind before the first colon, as `anonymise()` does.
+ * - Colours and the order of overlapping shapes follow the tokens (ui/hue.ts, D78).
  * - Vendor names and the locally administered flag are not shown (D30).
  */
 import type { NetworkRecord, ScanRecord, SnapshotBundle } from "./reader/types";
@@ -27,6 +28,9 @@ export interface Masker {
   /** Free text: any embedded MAC-like run is removed. */
   text(value: string): string;
 }
+
+/** The number in a token: what a masked report sorts by. */
+export const tokenNumber = (token: string): number => Number(/(\d+)$/.exec(token)?.[1] ?? 0);
 
 /** A MAC written with separators, or 12 bare hex digits (Linux names a USB adapter wlx<mac>). */
 const MAC_IN_TEXT_RE = /\b(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}\b|(?<=\b[a-z]*)[0-9a-f]{12}\b/gi;
@@ -100,8 +104,7 @@ export function createMasker(): SeededMasker {
       }
     },
     seedBundle(bundle) {
-      masker.area(bundle.site.name);
-      if (bundle.area) masker.area(bundle.area.name);
+      for (const place of [bundle.site, bundle.area]) if (place?.name !== undefined) masker.area(place.name);
       for (const scan of bundle.scans) if (scan.ok) masker.seedRecord(scan.record);
     },
   };

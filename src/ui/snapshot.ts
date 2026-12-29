@@ -5,14 +5,17 @@
  * out of every number.
  */
 import { t } from "../i18n";
+import { MAX_PROBLEMS } from "../reader/limits";
 import type { Masker } from "../mask";
 import type { NetworkStats, SnapshotSummary } from "../reader/snapshot";
-import type { BundleScan, ScanRecord, SnapshotBundle } from "../reader/types";
+import type { BundleScan, Place, ScanRecord, SnapshotBundle } from "../reader/types";
 import { bandOf, CHAR_W, LABEL_H, PAD, tooltip, yRange, type ChartLayout } from "./charts";
 import { h, s } from "./dom";
-import { dbm, durationText, localTime, missingText, utcText } from "./format";
-import { bssidHue, hueColours, normalBssid } from "./hue";
-import { markedText, nameNode, nameText } from "./names";
+import { dbm, durationText, isStamp, localTime, maskedStamp, missingText, utcText } from "./format";
+import { errorText, problemItems } from "./errors";
+import { colourRule, hueColours } from "./hue";
+import { BOXED_ROWS, markedText, nameNode, nameText } from "./names";
+import { unknownKeysNote } from "./notes";
 import { tile } from "./overview";
 
 export interface SnapshotOptions {
@@ -21,12 +24,15 @@ export interface SnapshotOptions {
   file: { name: string; size: number } | undefined;
 }
 
-/** A local time with UTC in its tooltip; a masked report shows the stamp as written (D16). */
-function timeValue(iso: string, masked: boolean): HTMLElement {
-  if (masked) return h("span", { class: "value mono" }, iso);
+/** A local time with UTC in its tooltip; a masked report shows the stamp as written (D16), if it is one (D79). */
+function timeValue(iso: string | undefined, masked: boolean): HTMLElement {
+  if (masked || iso === undefined) return h("span", { class: "value mono" }, maskedStamp(iso));
   const when = localTime(iso);
   return h("span", { class: "value mono", title: utcText(iso) }, when.local ?? iso);
 }
+
+/** The name of a site or an area; one too long to use is "unknown" (D80). */
+const placeName = (place: Place, masker: Masker): HTMLElement => h("span", {}, ...(place.name === undefined ? [t("value.unknown")] : markedText(masker.area(place.name))));
 
 /** D29, D58: file, site, area, started / ended, then duration, scan and warm-up counts and platform, as the overview's tiles. */
 export function snapshotHeader(bundle: SnapshotBundle, summary: SnapshotSummary, { masker, masked, file }: SnapshotOptions): HTMLElement {
@@ -34,13 +40,15 @@ export function snapshotHeader(bundle: SnapshotBundle, summary: SnapshotSummary,
   const facts = h("div", { class: "tiles" });
   if (file && !masked) facts.append(words(t("header.file"), h("span", { class: "value mono" }, ...markedText(file.name))));
   facts.append(
-    words(t("snapshot.site"), h("span", {}, ...markedText(masker.area(bundle.site.name)))),
-    words(t("snapshot.area"), bundle.area ? h("span", {}, ...markedText(masker.area(bundle.area.name))) : h("span", { class: "dim-name" }, t("snapshot.no_area"))),
+    words(t("snapshot.site"), placeName(bundle.site, masker)),
+    words(t("snapshot.area"), bundle.area ? placeName(bundle.area, masker) : h("span", { class: "dim-name" }, t("snapshot.no_area"))),
     words(t("snapshot.started"), timeValue(bundle.startedAt, masked)),
     words(t("snapshot.ended"), timeValue(bundle.endedAt, masked)),
   );
   const figures = h("div", { class: "tiles" });
-  const duration = durationText(bundle.startedAt, bundle.endedAt);
+  const { startedAt, endedAt } = bundle;
+  const timed = startedAt !== undefined && endedAt !== undefined && (!masked || (isStamp(startedAt) && isStamp(endedAt)));
+  const duration = timed ? durationText(startedAt, endedAt) : undefined;
   if (duration) figures.append(tile(t("snapshot.duration"), duration));
   figures.append(tile(t("snapshot.scans"), String(bundle.scans.length)), tile(t("snapshot.warmup"), String(bundle.warmupScans)));
   if (summary.invalid) figures.append(tile(t("snapshot.skipped"), h("span", { class: "warn-text" }, String(summary.invalid))));
@@ -63,6 +71,8 @@ function scanTime(entry: BundleScan): string | undefined {
 /** D29: every scan with its time and network count, tagged warm-up or invalid; a valid scan opens the single-scan view. */
 export function scanList(bundle: SnapshotBundle, selected: number | undefined, onOpen: (index: number) => void): HTMLElement {
   const list = h("ol", { class: "scan-list" });
+  // The problem lines of the whole file share one limit (D81).
+  let room = MAX_PROBLEMS;
   for (const entry of bundle.scans) {
     const time = scanTime(entry);
     const count = entry.ok ? entry.record.networks.length : entry.networkCount;
@@ -77,13 +87,14 @@ export function scanList(bundle: SnapshotBundle, selected: number | undefined, o
       button.addEventListener("click", () => onOpen(entry.index));
       list.append(h("li", {}, button));
     } else {
-      const reasons = entry.error.problems?.length ? entry.error.problems : [t(`error.${entry.error.code}`, { version: entry.error.version ?? "", minimum: 3, current: 3, mb: 25 })];
+      const reasons = entry.error.problems?.length ? problemItems(entry.error, room) : { items: [h("li", {}, errorText(entry.error))], shown: 0 };
+      room -= reasons.shown;
       list.append(
         h(
           "li",
           { class: "scan-invalid" },
           h("div", { class: "scan-open disabled" }, h("span", { class: "scan-title" }, scanTitle(entry, bundle.scans.length)), h("span", { class: "scan-meta mono" }, meta), ...tags),
-          h("ul", { class: "problems" }, ...reasons.map((r) => h("li", {}, r))),
+          h("ul", { class: "problems" }, ...reasons.items),
         ),
       );
     }
@@ -146,14 +157,15 @@ export function signalChart(bundle: SnapshotBundle, summary: SnapshotSummary, op
   const labels = s("g", { class: "labels" });
   const tip = tooltip();
   const ends: Array<{ y: number; name: string; bssid: string }> = [];
+  const colours = colourRule(masker);
   const statsBy = new Map(summary.stats.map((st) => [st.bssid, st]));
   for (const series of summary.series) {
-    const hue = bssidHue(normalBssid(series.bssid));
+    const hue = colours.hue(series.bssid);
     const colour = hueColours.bellStroke(hue, print);
     const name = nameText(series.first, masker);
     const st = statsBy.get(series.bssid)!;
     const lineText = [name, masker.ap(series.bssid), presenceText(st, summary), rangeText(st, summary)];
-    const group = s("g", { class: "net-group series", "data-bssid": series.bssid, tabindex: 0, role: "img", "aria-label": lineText.join(", ") });
+    const group = s("g", { class: "net-group series", "data-bssid": masker.ap(series.bssid), tabindex: 0, role: "img", "aria-label": lineText.join(", ") });
     // Lines join consecutive scans in which the BSS has a signal; a gap stays a gap.
     let run: string[] = [];
     let prevIndex = -2;
@@ -184,7 +196,7 @@ export function signalChart(bundle: SnapshotBundle, summary: SnapshotSummary, op
     const show = (): void => {
       tip.show(lineText, last ? x(last.scanIndex) : px0, anchorY, W, H);
       group.classList.add("hl");
-      options.onHighlight?.(series.bssid);
+      options.onHighlight?.(masker.ap(series.bssid));
     };
     const hide = (): void => {
       tip.hide();
@@ -196,7 +208,7 @@ export function signalChart(bundle: SnapshotBundle, summary: SnapshotSummary, op
     group.addEventListener("focus", show);
     group.addEventListener("blur", hide);
     lines.append(group);
-    if (last) ends.push({ y: anchorY, name, bssid: series.bssid });
+    if (last) ends.push({ y: anchorY, name, bssid: masker.ap(series.bssid) });
   }
   // End labels in the right gutter, nudged down to avoid each other; those that do not fit are left to the table.
   let labelsOmitted = 0;
@@ -230,15 +242,16 @@ export function rangeText(st: NetworkStats, summary: SnapshotSummary): string {
 /** D29/D37: per network, presence and min / mean / max. */
 export function statsTable(summary: SnapshotSummary, masker: Masker, print: boolean): HTMLElement {
   const head = h("tr", {}, ...["network", "bssid", "band", "channel", "presence", "min", "mean", "max"].map((c) => h("th", { scope: "col", class: `col-${c}${["min", "mean", "max"].includes(c) ? " num" : ""}` }, t(`snapshot.col_${c}`))));
+  const colours = colourRule(masker);
   const rows = [...summary.stats]
     .sort((a, b) => (b.mean ?? -Infinity) - (a.mean ?? -Infinity))
     .map((st) => {
       const n = st.first;
-      const hue = bssidHue(normalBssid(st.bssid));
+      const hue = colours.hue(st.bssid);
       const dot = s("svg", { viewBox: "0 0 10 10", width: 10, height: 10, class: "hue-dot", "aria-hidden": "true", focusable: "false" });
       dot.append(s("circle", { cx: 5, cy: 5, r: 4, fill: hueColours.swatch(hue, print) }));
       const cells: HTMLTableCellElement[] = [
-        h("td", { class: "col-network wrap" }, dot, nameNode(n, masker)),
+        h("td", { class: "col-network wrap" }, dot, nameNode(n, masker, false, summary.stats.length <= BOXED_ROWS)),
         h("td", { class: "col-bssid mono" }, masker.ap(st.bssid)),
         h("td", { class: "col-band" }, bandOf(n) ? t("unit.ghz_band", { band: bandOf(n)! }) : n.band.kind === "value" ? t("value.unknown") : missingText(n.band.kind)),
         h("td", { class: "col-channel num" }, n.channel.kind === "value" ? String(n.channel.value) : missingText(n.channel.kind)),
@@ -246,21 +259,22 @@ export function statsTable(summary: SnapshotSummary, masker: Masker, print: bool
       ];
       if (st.values.length >= 2) cells.push(h("td", { class: "num mono" }, dbm(st.min!)), h("td", { class: "num mono" }, dbm(st.mean!)), h("td", { class: "num mono" }, dbm(st.max!)));
       else cells.push(h("td", { class: "stat-merged", colspan: 3 }, rangeText(st, summary)));
-      return h("tr", { "data-bssid": st.bssid }, ...cells);
+      return h("tr", { "data-bssid": masker.ap(st.bssid) }, ...cells);
     });
   const table = h("table", { class: "networks stats" }, h("caption", { class: "visually-hidden" }, t("snapshot.stats_caption", { count: summary.stats.length, n: summary.counted })), h("thead", {}, head), h("tbody", {}, ...rows));
   return h("div", { class: "table-wrap", tabindex: "0", role: "region", "aria-labelledby": "stats-heading" }, table);
 }
 
 /** The notes of a snapshot: warm-up excluded, invalid scans, order, freshness (D27-D29). */
-export function snapshotNoteItems(bundle: SnapshotBundle, summary: SnapshotSummary): string[] {
+export function snapshotNoteItems(bundle: SnapshotBundle, summary: SnapshotSummary, masked = false): string[] {
   const items: string[] = [t(summary.deliveryTimes ? "snapshot.note_delivery" : "snapshot.note_freshness")];
   items.push(bundle.warmupScans ? t("snapshot.note_warmup", { count: summary.warmup }) : t("snapshot.note_no_warmup"));
   if (summary.warmupExceeds) items.push(t("snapshot.note_warmup_exceeds", { warmup: bundle.warmupScans, scans: bundle.scans.length }));
   if (summary.invalid) items.push(t("snapshot.note_invalid", { count: summary.invalid }));
   if (summary.outOfOrder.length) items.push(t("snapshot.note_order", { scans: summary.outOfOrder.map((i) => i + 1).join(", ") }));
   if (summary.stats.some((st) => st.undecided)) items.push(t("snapshot.note_undecided"));
-  if (bundle.unknownKeys.length) items.push(t("notes.unknown_keys", { keys: bundle.unknownKeys.join(", ") }));
+  if (bundle.unusable.length) items.push(t("notes.unusable", { fields: bundle.unusable.join(", ") }));
+  if (bundle.unknownKeys.length) items.push(unknownKeysNote(new Set(bundle.unknownKeys), masked));
   return items;
 }
 

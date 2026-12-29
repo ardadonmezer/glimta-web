@@ -6,6 +6,7 @@
  * Drive API and never passes through a Glimta server.
  */
 import site from "../../site.json";
+import { cloudScriptAdded, cloudScriptFailed } from "./cloud";
 import { downloadLimited } from "./download";
 import type { FileSource, OpenedFile } from "./types";
 
@@ -115,9 +116,11 @@ function loadScript(id: string, url: string): Promise<void> {
     script.addEventListener("load", () => resolve());
     script.addEventListener("error", () => {
       scripts.delete(url);
+      cloudScriptFailed(url);
       script.remove();
       reject(new DriveError("script"));
     });
+    cloudScriptAdded(url);
     document.head.appendChild(script);
   });
   scripts.set(url, loading);

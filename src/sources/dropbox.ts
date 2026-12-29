@@ -5,6 +5,7 @@
  * link the Chooser returns. It never passes through a Glimta server.
  */
 import { checkSize } from "../reader/read";
+import { cloudScriptAdded, cloudScriptFailed } from "./cloud";
 import type { FileSource, OpenedFile } from "./types";
 
 /** Public by design: a Chooser app key identifies the app, it is not a secret. */
@@ -47,9 +48,11 @@ function loadDropins(): Promise<void> {
     script.addEventListener("load", () => resolve());
     script.addEventListener("error", () => {
       loading = undefined;
+      cloudScriptFailed(DROPINS_URL);
       script.remove();
       reject(new DropboxScriptError("dropins"));
     });
+    cloudScriptAdded(DROPINS_URL);
     document.head.appendChild(script);
   });
   return loading;

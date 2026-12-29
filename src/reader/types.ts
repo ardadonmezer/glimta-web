@@ -72,6 +72,8 @@ export interface NetworkRecord {
   notApplicable: string[];
   /** Fields whose value cannot be used (3.6, D70), by name; those that read as absent are not among them. */
   unusable: string[];
+  /** Lists that hold more entries than were kept (D80), by name. */
+  cutLists: string[];
   /** Keys this reader does not know, as written. */
   unknownKeys: string[];
 }
@@ -89,6 +91,7 @@ export interface ScanRecord {
   networks: NetworkRecord[];
   /** Record-level fields whose value cannot be used (D70), by name. */
   unusable: string[];
+  cutLists: string[];
   unknownKeys: string[];
   /**
    * A file as Linux 0.1.x writes it (D23, D68, D76): platform `linux` and none of the
@@ -97,9 +100,10 @@ export interface ScanRecord {
   linux010: boolean;
 }
 
+/** A text too long to use is undefined: unknown (D80). */
 export interface Place {
-  id: string;
-  name: string;
+  id: string | undefined;
+  name: string | undefined;
 }
 
 /** One entry of a bundle's `scans`: read, or refused with the reasons (D27). */
@@ -116,11 +120,14 @@ export interface SnapshotBundle {
   site: Place;
   /** Absent: the measurement is not tied to an area ("No area"). */
   area: Place | undefined;
-  startedAt: string;
-  endedAt: string;
+  /** Undefined: too long to use (D80). */
+  startedAt: string | undefined;
+  endedAt: string | undefined;
   /** As written. */
   warmupScans: number;
   scans: BundleScan[];
+  /** Fields of the bundle and its meta whose value cannot be used (D80), by name. */
+  unusable: string[];
   unknownKeys: string[];
 }
 
@@ -129,6 +136,9 @@ export type ScanDocument = { kind: "scan"; record: ScanRecord } | { kind: "snaps
 
 export type ReadErrorCode =
   | "too_large"
+  | "too_many_networks"
+  | "too_many_scans"
+  | "too_many_entries"
   | "not_json"
   | "not_object"
   | "schema_missing"
@@ -146,11 +156,14 @@ export type ReadErrorCode =
 export interface ReadError {
   code: ReadErrorCode;
   version?: number;
-  /** For bundle_kind / bundle_version: the value the file carries, as text; for zip: the entry concerned. */
+  /** For bundle_kind / bundle_version: the value the file carries, as text; for zip: the entry concerned; for too_many_*: the count. */
   found?: string;
   /** For zip: which rule refused it (reader/zip.ts ZipReason). */
   reason?: string;
+  /** The first problems (D81). */
   problems?: string[];
+  /** How many there are in all, when `problems` does not hold them all. */
+  problemCount?: number;
 }
 
 export class ScanReadError extends Error {

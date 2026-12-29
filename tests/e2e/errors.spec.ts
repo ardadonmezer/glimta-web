@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { loadPage, openFixture } from "./helpers";
+import { loadPage, openBytes, openFixture } from "./helpers";
 
 test("an oversized file is refused with a message before it is parsed", async ({ page }) => {
   await loadPage(page);
@@ -103,3 +103,52 @@ test("control characters in a name are boxed codes, never raw (tokens ssid_displ
   await expect(page.locator("svg.spectrum .net-label")).toHaveText("\u2420Caf<U+202E>e<U+0007>");
   await expect(page.locator(".notes")).toContainText("control characters");
 });
+
+const manyErrors = (count: number): Buffer => Buffer.from(JSON.stringify({ schema_version: 3, scanned_at: "2026-12-20T10:00:00+00:00", source_platform: "linux", networks: Array.from({ length: count }, () => ({})) }));
+
+for (const [count, shown, last] of [
+  [50, 50, "networks[49] missing bssid"],
+  [51, 51, "1 more problem(s) not shown."],
+  [5000, 51, "4950 more problem(s) not shown."],
+] as const)
+  test(`a scan with ${count} problems: at most 50 are listed, then how many more (D81)`, async ({ page }) => {
+    await loadPage(page);
+    await openBytes(page, "broken.json", manyErrors(count), "application/json");
+    const items = page.locator(".error .problems li");
+    await expect(items).toHaveCount(shown);
+    await expect(items.last()).toHaveText(last);
+  });
+
+test("a file far over the limits is refused with one plain sentence (D80)", async ({ page }) => {
+  await loadPage(page);
+  await openBytes(page, "broken.json", manyErrors(300_000), "application/json");
+  await expect(page.locator(".error")).toContainText("This scan lists 300000 networks. This viewer opens scans with up to 5000.");
+});
+
+test("the skipped scans of a snapshot share the 50 lines (D81)", async ({ page }) => {
+  await loadPage(page);
+  const broken = JSON.parse(manyErrors(30).toString()) as unknown;
+  const good = { schema_version: 3, scanned_at: "2026-12-20T10:00:00+00:00", source_platform: "linux", networks: [] };
+  const meta = { site: { id: "s", name: "S" }, started_at: "2026-12-20T10:00:00+00:00", ended_at: "2026-12-20T10:05:00+00:00", warmup_scans: 0 };
+  await openBytes(page, "snapshot.json", Buffer.from(JSON.stringify({ kind: "snapshot", bundle_version: 1, meta, scans: [broken, broken, broken, good] })), "application/json");
+  await expect(page.locator(".scan-invalid")).toHaveCount(3);
+  await expect(page.locator(".scan-invalid .problems li", { hasText: "missing bssid" })).toHaveCount(50);
+  await expect(page.locator(".scan-invalid").nth(1).locator(".problems li").last()).toHaveText("10 more problem(s) not shown.");
+  await expect(page.locator(".scan-invalid").nth(2).locator(".problems li")).toHaveText(["30 more problem(s) not shown."]);
+});
+
+for (const [rows, boxed] of [[1000, true], [1001, false]] as const)
+  test(`a table of ${rows} networks: control characters ${boxed ? "in boxes" : "as text, and a name of more than 32 characters cut there, the whole in its tooltip"} (D80)`, async ({ page }) => {
+    const long = `${"a".repeat(31)}\u0001tail`;
+    const networks = Array.from({ length: rows }, (_, i) => ({ bssid: `00:00:01:00:${(i >> 8).toString(16).padStart(2, "0")}:${(i & 255).toString(16).padStart(2, "0")}`, ssid: i === 0 ? long : i === 1 ? "b".repeat(32) : i === 2 ? "c".repeat(33) : `n${i}`, signal_dbm: i < 3 ? -30 - i : -80 }));
+    await loadPage(page);
+    await openBytes(page, "long.json", Buffer.from(JSON.stringify({ schema_version: 3, scanned_at: "2026-12-20T10:00:00+00:00", source_platform: "linux", networks })), "application/json");
+    const rowsShown = page.locator("table.networks tbody tr");
+    await expect(rowsShown).toHaveCount(rows);
+    const name = rowsShown.first().locator(".net-name");
+    await expect(name).toHaveText(boxed ? `${"a".repeat(31)}U+0001tail` : `${"a".repeat(31)}<U+0001>…`);
+    await expect(name.locator(".ctl-code")).toHaveCount(boxed ? 1 : 0);
+    if (!boxed) await expect(name).toHaveAttribute("title", `${"a".repeat(31)}<U+0001>tail`);
+    await expect(rowsShown.nth(1).locator(".net-name")).toHaveText("b".repeat(32));
+    await expect(rowsShown.nth(2).locator(".net-name")).toHaveText(boxed ? "c".repeat(33) : `${"c".repeat(32)}…`);
+  });

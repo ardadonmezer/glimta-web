@@ -33,7 +33,12 @@ a demo") and the page shows it as the shared export contract
 - "Save as PDF" through the browser's print dialog: a white report, with
   network names, addresses, vendors, the card, site and area names and the
   file name masked by default, using the same tokens as Glimta for Linux
-  (`network_<n>`, `ap_<n>`, `card_<n>`, `area_<n>`).
+  (`network_<n>`, `ap_<n>`, `card_<n>`, `area_<n>`), from which a masked
+  report takes its colours too.
+
+A file may be up to 25 MB. A scan with more than 5000 networks and a snapshot
+with more than 512 scans or 50,000 network entries are refused with a message;
+`docs/DECISIONS.md` (D80) lists every limit.
 
 The screen is dark, in the shared design tokens' palette; the fonts (DejaVu
 Sans and DejaVu Sans Mono) ship with the page.
@@ -82,7 +87,8 @@ CI uploads as the `sample-pdf` artifact.
 
 Deployment is Cloudflare Workers static assets (no Worker script); every push
 to `main` that passes CI deploys `dist/`, and `scripts/check-deploy.mjs` then
-verifies the deployed commit and its security headers. The headers come from
+verifies the deployed commit and its security headers. The deploy tool,
+wrangler, is installed from its own lockfile in `tools/deploy/` (D85). The headers come from
 `public/_headers`. Host-dependent values live in `site.json` (footer links,
 the demo file) and in the CI variable `SITE_URL` (the post-deploy check's
 base URL; the deployment's own URL when unset).
