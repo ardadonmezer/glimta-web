@@ -15,6 +15,8 @@ const MASK_LABEL = "Mask names and addresses in the PDF";
 
 /** Detection must say "no named pages" on WebKit only; elsewhere the class is forced. */
 async function portraitForm(page: Page, engine: string): Promise<void> {
+  // The app sets or clears the class when it starts, so it has to have started.
+  await expect(page.locator("#main")).toBeVisible();
   const detected = await page.evaluate(() => document.documentElement.classList.contains("no-named-pages"));
   expect(detected, `named-pages detection on ${engine}`).toBe(engine === "webkit");
   if (!detected) await page.evaluate(() => document.documentElement.classList.add("no-named-pages"));

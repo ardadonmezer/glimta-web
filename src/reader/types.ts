@@ -136,6 +136,7 @@ export type ScanDocument = { kind: "scan"; record: ScanRecord } | { kind: "snaps
 
 export type ReadErrorCode =
   | "too_large"
+  | "draw"
   | "too_many_networks"
   | "too_many_scans"
   | "too_many_entries"

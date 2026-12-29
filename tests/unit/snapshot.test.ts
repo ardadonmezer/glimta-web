@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readDocument } from "../../src/reader/read";
-import { mean, summarise } from "../../src/reader/snapshot";
+import { mean, statsOf, summarise } from "../../src/reader/snapshot";
 import type { SnapshotBundle } from "../../src/reader/types";
 
 const scan = (t: number, nets: Array<[string, number | null, number | undefined]>) => ({
@@ -67,6 +67,10 @@ describe("section 6 freshness and statistics (D28)", () => {
     const summary = summarise(b);
     expect(summary.stats.map((s) => s.bssid)).toEqual(["02:00:00:00:00:01"]);
     expect(summary.series).toHaveLength(2);
+  });
+  it("its own figures count nothing and hold no value (D86)", () => {
+    const b = bundle([scan(0, [["02:00:00:00:00:02", -70, 1]]), scan(5, [])], 1);
+    expect(statsOf(summarise(b).series[0]!, false)).toMatchObject({ returned: 0, freshScans: 0, undecided: 0, values: [], min: undefined, mean: undefined, max: undefined });
   });
 
   it("warmup_scans beyond the scan count is reported", () => {

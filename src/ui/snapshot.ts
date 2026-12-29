@@ -7,7 +7,7 @@
 import { t } from "../i18n";
 import { MAX_PROBLEMS } from "../reader/limits";
 import type { Masker } from "../mask";
-import type { NetworkStats, SnapshotSummary } from "../reader/snapshot";
+import { statsOf, type NetworkStats, type SnapshotSummary } from "../reader/snapshot";
 import type { BundleScan, Place, ScanRecord, SnapshotBundle } from "../reader/types";
 import { bandOf, CHAR_W, LABEL_H, PAD, tooltip, yRange, type ChartLayout } from "./charts";
 import { h, s } from "./dom";
@@ -110,7 +110,7 @@ export interface SignalChartOptions {
 }
 
 /** D29: one SVG line chart of every network's signal over the scans; x is the scan's position in the file. */
-export function signalChart(bundle: SnapshotBundle, summary: SnapshotSummary, options: SignalChartOptions): { svg: SVGSVGElement; labelsOmitted: number } {
+export function signalChart(bundle: SnapshotBundle, summary: SnapshotSummary, options: SignalChartOptions): { svg: SVGSVGElement; labelsOmitted: number; omittedWithoutRow: boolean } {
   const { width: W, height: H } = options.layout;
   const { masker, print } = options;
   const total = bundle.scans.length;
@@ -156,14 +156,16 @@ export function signalChart(bundle: SnapshotBundle, summary: SnapshotSummary, op
   const lines = s("g", { class: "networks" });
   const labels = s("g", { class: "labels" });
   const tip = tooltip();
-  const ends: Array<{ y: number; name: string; bssid: string }> = [];
+  const ends: Array<{ y: number; name: string; bssid: string; row: boolean }> = [];
   const colours = colourRule(masker);
   const statsBy = new Map(summary.stats.map((st) => [st.bssid, st]));
   for (const series of summary.series) {
     const hue = colours.hue(series.bssid);
     const colour = hueColours.bellStroke(hue, print);
     const name = nameText(series.first, masker);
-    const st = statsBy.get(series.bssid)!;
+    // A network seen only in warm-up scans is drawn with them, and counted in none (D86).
+    const row = statsBy.get(series.bssid);
+    const st = row ?? statsOf(series, summary.deliveryTimes);
     const lineText = [name, masker.ap(series.bssid), presenceText(st, summary), rangeText(st, summary)];
     const group = s("g", { class: "net-group series", "data-bssid": masker.ap(series.bssid), tabindex: 0, role: "img", "aria-label": lineText.join(", ") });
     // Lines join consecutive scans in which the BSS has a signal; a gap stays a gap.
@@ -208,23 +210,25 @@ export function signalChart(bundle: SnapshotBundle, summary: SnapshotSummary, op
     group.addEventListener("focus", show);
     group.addEventListener("blur", hide);
     lines.append(group);
-    if (last) ends.push({ y: anchorY, name, bssid: masker.ap(series.bssid) });
+    if (last) ends.push({ y: anchorY, name, bssid: masker.ap(series.bssid), row: row !== undefined });
   }
   // End labels in the right gutter, nudged down to avoid each other; those that do not fit are left to the table.
   let labelsOmitted = 0;
+  let omittedWithoutRow = false;
   let floor = py0;
   for (const end of ends.sort((a, b) => a.y - b.y)) {
     const ly = Math.max(end.y + 4, floor + LABEL_H);
     const text = end.name.length * CHAR_W > labelRoom - 10 ? end.name.slice(0, Math.max(3, Math.floor((labelRoom - 10) / CHAR_W) - 1)) + "…" : end.name;
     if (ly > base + 4) {
       labelsOmitted += 1;
+      if (!end.row) omittedWithoutRow = true;
       continue;
     }
     floor = ly;
     labels.append(s("text", { x: px1 + 10, y: ly, class: "net-label", "data-bssid": end.bssid }, text));
   }
   svg.append(lines, labels, tip.group);
-  return { svg, labelsOmitted };
+  return { svg, labelsOmitted, omittedWithoutRow };
 }
 
 /** Section 6 presence: listed in x of N scans with delivery times, else reported as fresh in x of N (D63). */
@@ -263,6 +267,12 @@ export function statsTable(summary: SnapshotSummary, masker: Masker, print: bool
     });
   const table = h("table", { class: "networks stats" }, h("caption", { class: "visually-hidden" }, t("snapshot.stats_caption", { count: summary.stats.length, n: summary.counted })), h("thead", {}, head), h("tbody", {}, ...rows));
   return h("div", { class: "table-wrap", tabindex: "0", role: "region", "aria-labelledby": "stats-heading" }, table);
+}
+
+/** The networks the table has no row for, said under it; undefined when there are none (D86). */
+export function warmupOnlyText(summary: SnapshotSummary): string | undefined {
+  const count = summary.series.length - summary.stats.length;
+  return count ? t("snapshot.warmup_only", { count }) : undefined;
 }
 
 /** The notes of a snapshot: warm-up excluded, invalid scans, order, freshness (D27-D29). */
