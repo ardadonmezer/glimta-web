@@ -89,7 +89,7 @@ export function entryNameProblem(name: string): string | undefined {
 }
 
 /** The central directory, with every container rule of Z3 applied. */
-export function listEntries(bytes: Uint8Array): Entry[] {
+export function listEntries(bytes: Uint8Array): { entries: Entry[]; cdOffset: number } {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const u16 = (o: number): number => view.getUint16(o, true);
   const u32 = (o: number): number => view.getUint32(o, true);
@@ -149,7 +149,7 @@ export function listEntries(bytes: Uint8Array): Entry[] {
     entries.push({ name, flags, method, crc, compressedSize, size, localOffset });
     p += 46 + nameLen + extraLen + commentLen;
   }
-  return entries;
+  return { entries, cdOffset };
 }
 
 let crcTable: Uint32Array | undefined;
@@ -236,10 +236,31 @@ async function inflate(entry: Entry, data: Uint8Array, budget: Budget): Promise<
   return out;
 }
 
+/**
+ * Where each entry's data lies (D82). The bytes of every entry - local header,
+ * name, extra field, data - end before the central directory and overlap no
+ * other entry's, so no byte is unpacked twice. Gaps are allowed: data
+ * descriptors lie there.
+ */
+function dataRanges(bytes: Uint8Array, entries: Entry[], cdOffset: number): Array<{ start: number; end: number }> {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const ranges = entries.map((entry) => {
+    const at = entry.localOffset;
+    if (at + 30 > bytes.length || view.getUint32(at, true) !== SIG_LOCAL) fail("corrupt", entry.name);
+    if (view.getUint16(at + 6, true) & 0x0001) fail("encrypted", entry.name);
+    const start = at + 30 + view.getUint16(at + 26, true) + view.getUint16(at + 28, true);
+    const end = start + entry.compressedSize;
+    if (end > cdOffset) fail("corrupt", entry.name);
+    return { name: entry.name, at, start, end };
+  });
+  const inOrder = [...ranges].sort((a, b) => a.at - b.at);
+  for (let i = 1; i < inOrder.length; i++) if (inOrder[i]!.at < inOrder[i - 1]!.end) fail("corrupt", inOrder[i]!.name);
+  return ranges;
+}
+
 /** Every entry's bytes, by name: local headers checked, data inflated under the limits, CRC-32 compared. */
 export async function readEntries(bytes: Uint8Array): Promise<Map<string, Uint8Array>> {
-  const entries = listEntries(bytes);
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const { entries, cdOffset } = listEntries(bytes);
   const budget = new Budget();
   const out = new Map<string, Uint8Array>();
   // Declared sizes are never trusted for the limits, but one that already
@@ -250,13 +271,9 @@ export async function readEntries(bytes: Uint8Array): Promise<Map<string, Uint8A
     declared += entry.size;
     if (declared > ZIP_MAX_TOTAL_BYTES) fail("total_too_large", entry.name);
   }
-  for (const entry of entries) {
-    const at = entry.localOffset;
-    if (at + 30 > bytes.length || view.getUint32(at, true) !== SIG_LOCAL) fail("corrupt", entry.name);
-    if (view.getUint16(at + 6, true) & 0x0001) fail("encrypted", entry.name);
-    const start = at + 30 + view.getUint16(at + 26, true) + view.getUint16(at + 28, true);
-    const end = start + entry.compressedSize;
-    if (end > bytes.length) fail("corrupt", entry.name);
+  const ranges = dataRanges(bytes, entries, cdOffset);
+  for (const [i, entry] of entries.entries()) {
+    const { start, end } = ranges[i]!;
     const data = await inflate(entry, bytes.subarray(start, end), budget);
     if (data.length !== entry.size || crc32(data) !== entry.crc) fail("corrupt", entry.name);
     // Z3: no nested archives, whatever the entry is called.

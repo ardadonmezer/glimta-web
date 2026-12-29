@@ -36,6 +36,7 @@ if (seen !== sha) {
 }
 console.log(`deployed commit ${sha.slice(0, 7)} is live at ${base}`);
 
+const DROPINS = "https://www.dropbox.com/static/api/2/dropins.js";
 const rules = parseHeaders(await readFile(new URL("../public/_headers", import.meta.url), "utf8"));
 const expectedFor = (path) => Object.fromEntries(Object.entries(headersFor(rules, path)).map(([k, v]) => [k.toLowerCase(), v]));
 
@@ -47,10 +48,18 @@ async function runChecks() {
     const value = res.headers.get("referrer-policy");
     if (value !== "strict-origin") failures.push(`${path} referrer-policy: ${value ?? "(missing)"} - expected: strict-origin (D52)`);
   }
+  /** The Dropbox script by its path, never the whole host, and no feature name browsers do not know (D84). */
+  function checkNarrowed(path, res) {
+    const scripts = (res.headers.get("content-security-policy") ?? "").split(";").map((d) => d.trim().split(/\s+/)).find(([name]) => name === "script-src") ?? [];
+    const dropbox = scripts.filter((v) => v.includes("dropbox"));
+    if (dropbox.join(" ") !== DROPINS) failures.push(`${path} script-src for Dropbox: ${dropbox.join(" ") || "(missing)"} - expected: ${DROPINS} (D84)`);
+    if ((res.headers.get("permissions-policy") ?? "").includes("interest-cohort")) failures.push(`${path} permissions-policy names interest-cohort (D84)`);
+  }
   async function check(path) {
     const res = await get(`${base}${path}`);
     if (!res.ok) failures.push(`${path}: HTTP ${res.status}`);
     checkReferrerPolicy(path, res);
+    checkNarrowed(path, res);
     for (const [name, expected] of Object.entries(expectedFor(path))) {
       const actual = res.headers.get(name);
       if (actual !== expected) failures.push(`${path} ${name}: ${actual ?? "(missing)"} - expected: ${expected}`);

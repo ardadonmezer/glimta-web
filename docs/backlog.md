@@ -4,9 +4,12 @@ Ideas and requests that are out of scope for the current phase. Nothing here
 is a commitment; each item moves into a phase brief (and a decision in
 `DECISIONS.md`) before any code is written.
 
-- Scope `script-src` to the exact `dropins.js` path and drop `frame-src` if
-  the real Chooser never frames - needs verification against the live
-  script, not its test stub.
+- A network seen only in the warm-up scans of a snapshot has no statistics (D28),
+  and the signal chart cannot be drawn with one: the page stays empty below
+  the snapshot's header. Decide what its line and tooltip say, then draw it.
+- Drop Dropbox from `frame-src`: the Chooser is a window, and its script adds
+  a hidden frame in Internet Explorer only (D84). Needs a check of the whole
+  pick with a real account.
 - A 404 page.
 - Page numbers in Firefox: it has no `@page` margin boxes, so its PDF
   carries the in-flow footer line without "page x of y".

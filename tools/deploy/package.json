@@ -1,0 +1,9 @@
+{
+  "name": "glimta-web-deploy",
+  "private": true,
+  "description": "The deploy tool, apart from the viewer's own dependencies (docs/DECISIONS.md, D85).",
+  "license": "Apache-2.0",
+  "dependencies": {
+    "wrangler": "4.171.0"
+  }
+}

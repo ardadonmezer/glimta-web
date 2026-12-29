@@ -6,7 +6,8 @@
 import ouiMeta from "../../schema/oui-meta.json";
 import { t } from "../i18n";
 import { sourceOf, type Coded } from "../reader/enums";
-import { CURRENT_SCHEMA } from "../reader/read";
+import { MAX_LIST, MAX_NOTED, MAX_NOTED_CHARS, cut } from "../reader/limits";
+import { CURRENT_SCHEMA, isFieldName } from "../reader/read";
 import type { Field, NetworkRecord, ScanRecord } from "../reader/types";
 import type { VendorView } from "../vendor/resolve";
 import { h } from "./dom";
@@ -52,14 +53,37 @@ export function neverRecorded(record: ScanRecord): string[] {
   return NETWORK_FIELDS.filter(([, get]) => record.networks.every((n) => get(n).kind === "not_recorded")).map(([name]) => name);
 }
 
+const cutName = (name: string): string => cut(name, MAX_NOTED_CHARS);
+
 /**
- * `field=code` pairs the reader did not recognise, each once. A masked report
- * leaves an unknown source origin out: it can be any text (D62).
+ * Names from the file in a note, in file order: every known one, at most
+ * MAX_NOTED others, each cut, and how many more there are (D80). Masked, a name
+ * the viewer does not know is only counted (D79).
  */
-export function unknownCodes(record: ScanRecord, masked = false): string[] {
+export function nameList(names: Iterable<string>, masked: boolean, known: (name: string) => boolean = () => false, short: (name: string) => string = cutName): string {
+  const shown: string[] = [];
+  let others = 0;
+  for (const name of names) {
+    if (known(name)) shown.push(name);
+    else if (++others <= MAX_NOTED && !masked) shown.push(short(name));
+  }
+  if (masked && others) shown.push(t("notes.unnamed", { count: others }));
+  else if (others > MAX_NOTED) shown.push(t("notes.more", { count: others - MAX_NOTED }));
+  return shown.join(", ");
+}
+
+/** `field=code` with the code cut. */
+const cutCode = (pair: string): string => {
+  const at = pair.indexOf("=") + 1;
+  return pair.slice(0, at) + cutName(pair.slice(at));
+};
+
+/** `field=code` pairs the reader did not recognise, each once. Any text can stand in them: a masked report gives their number only (D79). */
+export function unknownCodes(record: ScanRecord): string[] {
   const seen = new Set<string>();
-  if (!record.sourcePlatform.recognised) seen.add(`source_platform=${record.sourcePlatform.code}`);
-  if (record.source.kind === "value" && !masked) {
+  // A platform without a code was too long to use; the note on such fields names it (D80).
+  if (!record.sourcePlatform.recognised && record.sourcePlatform.code) seen.add(`source_platform=${record.sourcePlatform.code}`);
+  if (record.source.kind === "value") {
     const { origin } = sourceOf(record.source.value);
     if (!origin.recognised) seen.add(`source=${origin.code}`);
   }
@@ -76,6 +100,9 @@ export function unknownCodes(record: ScanRecord, masked = false): string[] {
   return [...seen];
 }
 
+/** Fields the viewer does not know: named, or counted in a masked report (D79). */
+export const unknownKeysNote = (keys: ReadonlySet<string>, masked: boolean): string => (masked ? t("notes.unknown_keys_masked", { count: keys.size }) : t("notes.unknown_keys", { keys: nameList(keys, false) }));
+
 export interface NotesExtras {
   /** Table columns left out because no row has a value (D19). */
   hiddenColumns?: ColumnKey[];
@@ -88,13 +115,14 @@ export interface NotesExtras {
 }
 
 export function noteItems(record: ScanRecord, extras: NotesExtras = {}): string[] {
+  const masked = extras.masked ?? false;
   const items: string[] = [];
   if (record.originalSchemaVersion !== CURRENT_SCHEMA) items.push(t("notes.upgraded", { original: record.originalSchemaVersion, current: CURRENT_SCHEMA }));
   if (extras.hiddenColumns?.length) items.push(t("notes.columns_hidden", { columns: extras.hiddenColumns.map(columnTitle).join(", ") }));
-  if (record.notAvailable.length) items.push(t("notes.not_available", { fields: record.notAvailable.join(", ") }));
+  if (record.notAvailable.length) items.push(t("notes.not_available", { fields: nameList(new Set(record.notAvailable), masked, isFieldName) }));
   const notApplicable = new Set(record.notApplicable);
   for (const n of record.networks) for (const f of n.notApplicable) notApplicable.add(f);
-  if (notApplicable.size) items.push(t("notes.not_applicable", { fields: [...notApplicable].join(", ") }));
+  if (notApplicable.size) items.push(t("notes.not_applicable", { fields: nameList(notApplicable, masked, isFieldName) }));
   // A vendor the viewer derived (5.5) is said in the vendor note below, not as a gap.
   const derived = extras.vendors && [...extras.vendors.values()].some((v) => v.kind === "derived" || v.kind === "derived_none");
   const never = neverRecorded(record).filter((f) => !record.notAvailable.includes(f) && !notApplicable.has(f) && !(f === "vendor" && derived));
@@ -104,13 +132,15 @@ export function noteItems(record: ScanRecord, extras: NotesExtras = {}): string[
   if (unclaimed && unclaimed < record.networks.length) items.push(t("notes.associated_partial", { count: unclaimed, total: record.networks.length }));
   const unusable = new Set([...record.unusable, ...record.networks.flatMap((n) => n.unusable)]);
   if (unusable.size) items.push(t("notes.unusable", { fields: [...unusable].join(", ") }));
+  const cutLists = new Set([...record.cutLists, ...record.networks.flatMap((n) => n.cutLists)]);
+  if (cutLists.size) items.push(t("notes.lists_cut", { max: MAX_LIST, fields: [...cutLists].join(", ") }));
   const conflicts = record.networks.filter((n) => n.nameConflict && !n.hidden).length;
   if (conflicts) items.push(t("notes.name_conflict", { count: conflicts }));
-  const codes = unknownCodes(record, extras.masked);
-  if (codes.length) items.push(t("notes.unknown_codes", { codes: codes.join(", ") }));
+  const codes = unknownCodes(record);
+  if (codes.length) items.push(masked ? t("notes.unknown_codes_masked", { count: codes.length }) : t("notes.unknown_codes", { codes: nameList(codes, false, undefined, cutCode) }));
   const keys = new Set(record.unknownKeys);
   for (const n of record.networks) for (const k of n.unknownKeys) keys.add(k);
-  if (keys.size) items.push(t("notes.unknown_keys", { keys: [...keys].join(", ") }));
+  if (keys.size) items.push(unknownKeysNote(keys, masked));
   if (extras.notDrawn) items.push(t("chart.not_drawn", { count: extras.notDrawn }));
   if (extras.labelsOmitted) items.push(t("chart.labels_omitted", { count: extras.labelsOmitted }));
   if (record.networks.some(nameHasControl) && !extras.masked) items.push(t("notes.control_characters"));

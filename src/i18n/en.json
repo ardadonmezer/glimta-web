@@ -240,7 +240,7 @@
   "notes.not_applicable": "Not applicable here (field names): {fields}.",
   "notes.not_recorded": "Not recorded in this file (field names): {fields}.",
   "notes.unknown_codes": "Values this viewer does not recognise are shown as \"unknown\": {codes}.",
-  "notes.unusable": "Out of range or of the wrong type, and shown as \"unknown\" (field names): {fields}.",
+  "notes.unusable": "Out of range, too long or of the wrong type, and shown as \"unknown\" (field names): {fields}.",
   "notes.name_conflict": "{count} network(s) carry both ssid and ssid_hex; the two contradict each other, so the name is shown as \"unknown\".",
   "notes.associated_partial": "Not recorded for {count} of {total} networks (field name): associated.",
   "notes.unknown_keys": "Fields this viewer does not know were ignored: {keys}.",
@@ -325,5 +325,17 @@
   "chart.tip_width_missing": "width {state}",
   "chart.stem_title": "width or centre not given; drawn at the primary frequency",
   "snapshot.legend_undecided": "dashed ring: fresh or repeat cannot be told, not a sample",
-  "vendor.basis_not_recorded": "As the file says; the file does not record how the name was found."
+  "vendor.basis_not_recorded": "As the file says; the file does not record how the name was found.",
+  "error.too_many_networks": "This scan lists {found} networks. This viewer opens scans with up to {networks}.",
+  "error.too_many_scans": "This snapshot holds {found} scans. This viewer opens snapshots with up to {scans}.",
+  "error.too_many_entries": "The scans in this snapshot list {found} networks in total. This viewer opens up to {entries}.",
+  "error.more_problems": "{count} more problem(s) not shown.",
+  "notes.more": "and {count} more",
+  "notes.unnamed": "{count} this viewer does not know",
+  "notes.unknown_codes_masked": "{count} value(s) this viewer does not recognise are shown as \"unknown\".",
+  "notes.unknown_keys_masked": "{count} field(s) this viewer does not know were ignored.",
+  "notes.lists_cut": "Only the first {max} entries of these lists were read (field names): {fields}.",
+  "chart.legend_hue_masked": "colour: which network (from its number in this report), never its signal",
+  "value.unknown_suite_masked": "unknown suite",
+  "status.reopen": "The page was refreshed to keep your file private; please open it again."
 }

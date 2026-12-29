@@ -67,7 +67,9 @@ async function stubGoogle(page: Page, scenario: Scenario, seen: { picker?: Recor
           initTokenClient(c) { return { requestAccessToken() {
             const scenario = ${JSON.stringify(scenario)};
             // Was this called inside the user's click? (undefined where the engine has no userActivation.)
-            (window.__tokenRequests = window.__tokenRequests || []).push(navigator.userActivation ? navigator.userActivation.isActive : null);
+            const active = navigator.userActivation ? navigator.userActivation.isActive : null;
+            (window.__tokenRequests = window.__tokenRequests || []).push(active);
+            if (window.__tokenRequested) window.__tokenRequested(active);
             window.__tokenConfig = { client_id: c.client_id, scope: c.scope };
             if (scenario === "popup-blocked") c.error_callback({ type: "popup_failed_to_open" });
             else if (scenario === "consent-closed") c.error_callback({ type: "popup_closed" });
@@ -188,7 +190,9 @@ for (const [scenario, message] of [
     await page.goto("/?gdrive", { waitUntil: "networkidle" });
     await openDrive(page);
     await expect(page.locator("#status")).toHaveText(message);
-    await expect(page.getByRole("button", { name: "Continue with Google" })).toBeEnabled();
+    // An error keeps the page and its second step; a cancelled pick starts a clean page at the first (D83).
+    await expect(page.getByRole("button", { name: scenario === "cancel-picker" ? "Open from Google Drive" : "Continue with Google" })).toBeEnabled();
+    expect(await page.evaluate(() => "gapi" in window)).toBe(scenario !== "cancel-picker");
     expect(downloads).toEqual([]);
     expect(errors).toEqual([]);
   });
@@ -234,6 +238,9 @@ test("after a Google Drive file, Open another file reloads the page so no Google
 
 test("the first click only loads Google's scripts and turns the button into Continue with Google; the second asks for the token inside the click (D52)", async ({ page }) => {
   const fetched = await stubGoogle(page, "cancel-picker");
+  // The cancelled pick loads the page anew (D83): what the click asked for is noted outside it.
+  const requests: (boolean | null)[] = [];
+  await page.exposeFunction("__tokenRequested", (active: boolean | null) => void requests.push(active));
   await page.goto("/?gdrive", { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Open from Google Drive" }).click();
   const next = page.getByRole("button", { name: "Continue with Google" });
@@ -244,7 +251,6 @@ test("the first click only loads Google's scripts and turns the button into Cont
   expect(await page.evaluate(() => (window as unknown as { __tokenRequests?: unknown[] }).__tokenRequests)).toBeUndefined();
   await next.click();
   await expect(page.locator("#status")).toHaveText("Cancelled.");
-  const requests = await page.evaluate(() => (window as unknown as { __tokenRequests: (boolean | null)[] }).__tokenRequests);
   expect(requests).toHaveLength(1);
   // Where the engine reports it, the request ran while the click's activation was live.
   expect(requests[0]).not.toBe(false);

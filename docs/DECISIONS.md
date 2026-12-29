@@ -1358,3 +1358,109 @@ goes into rev 17 of the contract. `schema/` stays pinned to rev 16.
 
 **D77 CI time limit.** The test job may take 30 minutes instead of 20: a slow
 package mirror used up the limit before any browser test had started.
+
+## Masked report, limits and deployment
+
+Approved by Arda on 2026-12-29. The reading of ordinary files, the unmasked
+screen and the unmasked PDF do not change.
+
+**D78 A masked report takes its colours and its order from the tokens (amends
+D26 and D30).**
+
+1. The hue rule is the shared one, but masked it is applied to the token
+   `ap_<n>` instead of the BSSID: bells, stems, table dots, the snapshot chart
+   and its table. Unmasked, the hue is the BSSID's, on screen and in the PDF.
+2. Members of an overlap group (D26) stand in token order when masked, in
+   BSSID order otherwise. `data-bssid` holds the token too, and the legend says
+   the colour comes from the network's number in the report.
+3. The test for it: two files that differ only in names and addresses (one to
+   one, same length and kind, another alphabetical order) give the same masked
+   report - text, attributes, colours, order and drawing.
+
+**D79 A masked report prints only text the viewer knows (amends D30, D62 and
+D16).**
+
+1. Codes and field names the viewer does not know, `not_*_fields` entries that
+   are no known field name included, are counted, not printed. Tooltips say
+   "unknown suite" without the code.
+2. A time (`scanned_at`, `started_at`, `ended_at`) is printed as written when it
+   is a real date in the contract's form: `YYYY-MM-DDTHH:MM:SS`, a fraction of up
+   to six digits allowed, then `Z` or an offset. Otherwise it is "unknown", in the
+   header and the page footer too, and no duration is given. This is checked
+   with a pattern, since engines disagree on what `Date.parse` accepts.
+3. Every other line is a number, a word of the viewer, a recognised code or a
+   token.
+
+**D80 Limits on what a file may hold (amends D27, D36, D65 and D70).**
+
+1. A scan holds at most 5000 networks. A larger one is refused by its own
+   message; in a snapshot it is skipped and counted.
+2. A snapshot holds at most 512 scans, also as a single JSON file, and 50,000
+   network entries in total, those of skipped scans included; beyond that the
+   file is refused. In a zip the 512 entries of 7a include the manifest.
+   The counts are checked before the scans are read.
+3. `scanned_at` longer than 64 characters refuses the scan. Any other text
+   longer than 256 characters is unknown, named in the notes, and the file opens;
+   for `source_platform` too. An entry that long in a list counts as an entry of
+   the wrong type (D70).
+4. Contract 7 has no description field in `meta`; the free text there is the
+   `name` of `site` and `area`. It may have 1000 characters; a longer one is
+   unknown, and the snapshot opens.
+5. `akm_suites`, `pairwise_ciphers` and the `not_*_fields` lists keep their
+   first 64 entries, and the notes name the lists that were cut. The type rules of
+   D70 look at the whole list, contradictions (4.1) at what is kept.
+6. The notes name at most 20 unknown fields or codes, each cut at 64
+   characters, and say how many more there are. Known field names are all named.
+7. A table of more than 1000 networks writes the control characters of a name as
+   text instead of boxes, and gives the first 32 characters of a longer name, the
+   whole name in its tooltip. A name on the air has at most 32 bytes; only the
+   escape text of Linux 0.1.x (`\xe4`) can be longer, and is cut like the rest.
+   This keeps 5000 networks at about 5 seconds, whatever the names hold.
+
+**D81 Problem lists.** The page shows the first 50 problems of a file, each line
+at most 200 characters, and says how many more there are. A snapshot's scan
+list shares the 50 among its skipped scans.
+
+**D82 Zip entries lie apart (amends D36).** Before anything is inflated, the
+bytes of every entry (local header, name, extra field, data) must end before the
+central directory starts and must not overlap another entry's. Gaps are allowed,
+as data descriptors lie there. Otherwise the zip is refused as damaged.
+
+**D83 Local files and the cloud scripts (amends D2/D6 and D50).**
+
+1. The page notes when it adds a Dropbox or Google script, from the click on,
+   not from what the script leaves in `window`. A script that failed to load does
+   not count. While one is there, a chosen or dropped file is not read: the page
+   is loaded anew and asks for the file again. "Choose a file" does so before
+   the dialog opens.
+2. A cancelled pick loads the page anew as well and says "Cancelled." in the
+   same card. For Google Drive this means starting from the first click.
+3. After a cloud error the page stays, with its message.
+4. The new page learns what to say from `?notice=<code>`, one of three fixed
+   codes, and removes it from the address at once. Nothing of a file is in it,
+   and nothing is stored. A clean page never carries `?demo` along.
+
+**D84 The CSP names the Dropbox script by its path (amends D6 and D51).**
+
+1. `script-src` allows `https://www.dropbox.com/static/api/2/dropins.js`, no
+   longer the whole host. Checked against the real script in Chromium and
+   Firefox: it loads and its window opens. `frame-src` stays as it is; the
+   script adds its hidden frame in Internet Explorer only (see the backlog).
+2. The Google entries stay as they are. `accounts.google.com/gsi/client` is
+   already an exact path. `apis.google.com` cannot be one: `api.js` loads the
+   Picker's modules from `/_/scs/...` paths that hold a version and change
+   without notice.
+3. `interest-cohort` leaves `Permissions-Policy`: browsers no longer know the
+   name and log a message about it.
+
+**D85 The deploy tool has its own lockfile (amends D13).**
+
+1. `tools/deploy/` holds a `package.json` and a lockfile with wrangler alone, so
+   the viewer's own dependencies stay as they are. The audit step covers it.
+2. Version 4.171.0 instead of 4.149.0: up to 4.170.0 `npm audit` reports high
+   issues in the packages wrangler brings (undici, ws, miniflare); 4.171.0 is the
+   first without.
+3. It is installed by `npm ci --ignore-scripts` in a step without secrets. Only
+   the deploy step gets them, and it runs that copy. The wrangler action is
+   gone.
+4. Every CI run does `wrangler deploy --dry-run` without secrets.

@@ -24,7 +24,7 @@ test("wrong types: the file opens, alone and in a bundle; unknown or not recorde
     await expect(row.locator("td.col-vendor")).toHaveText("unknown");
     await expect(row.locator("td.col-mfp")).toHaveText("required");
     await expect(page.locator(".connected-card")).toHaveCount(0);
-    await expect(page.locator(".notes")).toContainText('Out of range or of the wrong type, and shown as "unknown" (field names): ssid, security, vendor, akm_suites.');
+    await expect(page.locator(".notes")).toContainText('Out of range, too long or of the wrong type, and shown as "unknown" (field names): ssid, security, vendor, akm_suites.');
     await expect(page.locator(".notes")).toContainText("Not recorded for 1 of 2 networks (field name): associated.");
     expect(await page.locator("main").innerText()).not.toMatch(/\bOpen\b(?! another)|Cisco/);
   };

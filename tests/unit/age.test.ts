@@ -19,7 +19,7 @@ function both(raw: Raw): [string, ScanRecord][] {
 }
 
 const LIMIT = 9999999999;
-const UNUSABLE = 'Out of range or of the wrong type, and shown as "unknown" (field names): age_s.';
+const UNUSABLE = 'Out of range, too long or of the wrong type, and shown as "unknown" (field names): age_s.';
 
 describe("age_s", () => {
   const CASES: Array<[string, unknown, unknown, boolean]> = [

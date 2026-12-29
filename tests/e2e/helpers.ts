@@ -96,3 +96,46 @@ export const LINUX_FIXTURE_SECRETS = [
   "wlan0",
   "v3-linux.json",
 ];
+
+/** Everything the viewer's own origin could keep (D33, G1). */
+export async function storage(page: Page) {
+  const inPage = await page.evaluate(async () => ({
+    local: localStorage.length,
+    session: sessionStorage.length,
+    cookie: document.cookie,
+    idb: "databases" in indexedDB ? (await indexedDB.databases()).length : 0,
+    caches: "caches" in window ? (await caches.keys()).length : 0,
+  }));
+  const cookies = await page.context().cookies(ORIGIN);
+  return { ...inPage, cookies: cookies.length };
+}
+export const NOTHING_STORED = { local: 0, session: 0, cookie: "", idb: 0, caches: 0, cookies: 0 };
+
+/** Every write to the browser's storage as it happens, noted outside the page: the list outlives a page loaded anew. */
+export async function noteWrites(page: Page): Promise<string[]> {
+  const writes: string[] = [];
+  await page.exposeFunction("__write", (what: string) => void writes.push(what));
+  await page.addInitScript(() => {
+    const note = (what: string): void => void (window as unknown as { __write(what: string): void }).__write(what);
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k: string, v: string) {
+      note(`storage:${k}`);
+      return setItem.call(this, k, v);
+    };
+    const cookie = Object.getOwnPropertyDescriptor(Document.prototype, "cookie")!;
+    Object.defineProperty(Document.prototype, "cookie", { get: cookie.get!, set(v: string) { note(`cookie:${v}`); cookie.set!.call(this, v); }, configurable: true });
+    const open = IDBFactory.prototype.open;
+    IDBFactory.prototype.open = function (name: string, version?: number) {
+      note(`indexeddb:${name}`);
+      return open.call(this, name, version);
+    };
+    if ("caches" in window) {
+      const cacheOpen = CacheStorage.prototype.open;
+      CacheStorage.prototype.open = function (name: string) {
+        note(`cache:${name}`);
+        return cacheOpen.call(this, name);
+      };
+    }
+  });
+  return writes;
+}

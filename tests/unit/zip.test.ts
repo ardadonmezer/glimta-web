@@ -153,3 +153,74 @@ describe("limits are enforced on real output, not on the declared sizes", () => 
     expect(Date.now() - t0).toBeLessThan(3000);
   });
 });
+
+/** Offsets of a zip built by buildZip: the central directory, and each entry's record in it. */
+function directory(bytes: Uint8Array): { view: DataView; cdOffset: number; records: number[] } {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const eocd = bytes.length - 22;
+  const cdOffset = view.getUint32(eocd + 16, true);
+  const records: number[] = [];
+  for (let p = cdOffset, i = 0; i < view.getUint16(eocd + 10, true); i++) {
+    records.push(p);
+    p += 46 + view.getUint16(p + 28, true) + view.getUint16(p + 30, true) + view.getUint16(p + 32, true);
+  }
+  return { view, cdOffset, records };
+}
+
+describe("entries lie apart (D82)", () => {
+  const copy = (name: string): Uint8Array => new Uint8Array(zips[name]!).slice();
+  /** Runs `read` and says whether anything was inflated on the way. */
+  async function inflated(read: () => Promise<unknown>): Promise<{ count: number; error: ReadError | undefined }> {
+    const Real = globalThis.DecompressionStream;
+    let count = 0;
+    globalThis.DecompressionStream = class extends Real {
+      constructor(format: ConstructorParameters<typeof Real>[0]) {
+        super(format);
+        count += 1;
+      }
+    };
+    try {
+      await read();
+      return { count, error: undefined };
+    } catch (err) {
+      if (err instanceof ScanReadError) return { count, error: err.error };
+      throw err;
+    } finally {
+      globalThis.DecompressionStream = Real;
+    }
+  }
+
+  it("an untouched zip opens and is inflated", async () => {
+    const { count, error } = await inflated(() => readDocumentBytes(copy("valid-deflate.zip")));
+    expect(error).toBeUndefined();
+    expect(count).toBeGreaterThan(1);
+  });
+  it("two entries on the same bytes: refused before anything is inflated", async () => {
+    const bytes = copy("valid-deflate.zip");
+    const { view, records } = directory(bytes);
+    // The third entry points at the second one's local header, sizes and checksum included.
+    for (const at of [16, 20, 24, 42]) view.setUint32(records[2]! + at, view.getUint32(records[1]! + at, true), true);
+    expect(await inflated(() => readDocumentBytes(bytes))).toMatchObject({ count: 0, error: { code: "zip", reason: "corrupt" } });
+  });
+  it("an entry that reaches one byte into the next is refused; one that ends right before it is not", async () => {
+    const bytes = copy("valid-stored.zip");
+    const { view, records } = directory(bytes);
+    const size = view.getUint32(records[0]! + 20, true);
+    expect((await readDocumentBytes(bytes)).kind).toBe("snapshot");
+    view.setUint32(records[0]! + 20, size + 1, true);
+    expect(await inflated(() => readDocumentBytes(bytes))).toMatchObject({ count: 0, error: { code: "zip", reason: "corrupt" } });
+  });
+  it("an entry that reaches one byte into the central directory is refused", async () => {
+    const bytes = copy("valid-stored.zip");
+    const { view, records } = directory(bytes);
+    const last = records.at(-1)!;
+    view.setUint32(last + 20, view.getUint32(last + 20, true) + 1, true);
+    expect(await inflated(() => readDocumentBytes(bytes))).toMatchObject({ count: 0, error: { code: "zip", reason: "corrupt" } });
+  });
+  it("a local header inside the central directory is refused", async () => {
+    const bytes = copy("valid-deflate.zip");
+    const { view, cdOffset, records } = directory(bytes);
+    view.setUint32(records[1]! + 42, cdOffset, true);
+    expect(await refusal(bytes)).toMatchObject({ code: "zip", reason: "corrupt" });
+  });
+});

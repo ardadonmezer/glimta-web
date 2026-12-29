@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseHeaders } from "../../scripts/headers.mjs";
+import { DROPINS_URL } from "../../src/sources/dropbox";
 import { source } from "./helpers";
 
 const rules = parseHeaders(source("public/_headers"));
@@ -26,6 +27,10 @@ describe("_headers", () => {
     expect(csp["worker-src"]).toEqual(["'none'"]);
   });
 
+  it("names no feature browsers do not know in Permissions-Policy (D84)", () => {
+    expect(all["Permissions-Policy"]).toBe("camera=(), microphone=(), geolocation=(), payment=(), usb=()");
+  });
+
   it("allows no third-party origin except the ones Dropbox (D6) and Google Drive (D51) need", () => {
     const origins = new Set<string>();
     for (const values of Object.values(csp)) for (const v of values) if (v.startsWith("http")) origins.add(v);
@@ -35,9 +40,10 @@ describe("_headers", () => {
       "https://apis.google.com",
       "https://docs.google.com",
       "https://www.dropbox.com",
+      "https://www.dropbox.com/static/api/2/dropins.js",
       "https://www.googleapis.com",
     ]);
-    expect(csp["script-src"]).toEqual(["'self'", "https://www.dropbox.com", "https://apis.google.com", "https://accounts.google.com/gsi/client"]);
+    expect(csp["script-src"]).toEqual(["'self'", DROPINS_URL, "https://apis.google.com", "https://accounts.google.com/gsi/client"]);
     expect(csp["connect-src"]).toEqual(["'self'", "https://*.dropboxusercontent.com", "https://www.googleapis.com"]);
     expect(csp["frame-src"]).toEqual(["https://www.dropbox.com", "https://docs.google.com"]);
   });

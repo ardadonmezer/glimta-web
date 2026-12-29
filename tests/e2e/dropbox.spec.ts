@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { ORIGIN, loadPage, openFixture, requestLog } from "./helpers";
 
 const isDropbox = (url: string): boolean => /(^|\.)dropbox\.com$|dropboxusercontent\.com$/.test(new URL(url).hostname);
@@ -16,21 +16,25 @@ test("no request to any dropbox.com origin before the Dropbox button is clicked"
 test("clicking the button loads dropins.js from www.dropbox.com with the app key, and nothing else", async ({ page }) => {
   // Serve a stand-in for dropins.js so the test never reaches Dropbox.
   const fetched: string[] = [];
+  // A cancelled pick loads the page anew (D83), so the stand-in hands out the key it was given.
+  const keys: (string | null)[] = [];
+  await page.exposeFunction("__key", (key: string | null) => void keys.push(key));
   await page.route("https://www.dropbox.com/**", async (route) => {
     fetched.push(route.request().url());
-    await route.fulfill({ status: 200, contentType: "text/javascript", body: "window.Dropbox = { choose(o) { o.cancel(); } };" });
+    await route.fulfill({ status: 200, contentType: "text/javascript", body: `window.Dropbox = { choose(o) { window.__key(document.querySelector("script#dropboxjs").getAttribute("data-app-key")).then(() => o.cancel()); } };` });
   });
   await loadPage(page);
   const log = requestLog(page);
   await page.getByRole("button", { name: "Open from Dropbox" }).click();
   await expect(page.locator("#status")).toHaveText("Cancelled.");
   expect(fetched).toEqual(["https://www.dropbox.com/static/api/2/dropins.js"]);
-  expect(await page.locator("script#dropboxjs").getAttribute("data-app-key")).toBe("hs1zdu1e369ggsr");
+  expect(keys).toEqual(["hs1zdu1e369ggsr"]);
   const thirdParty = log.map((r) => r.url()).filter((u) => !u.startsWith(ORIGIN));
   expect(thirdParty).toEqual(["https://www.dropbox.com/static/api/2/dropins.js"]);
 });
 
-test("a chosen file is fetched from the direct link in the browser and shown", async ({ page }) => {
+/** A stand-in for dropins.js whose Chooser picks a scan, and the scan behind its link. */
+async function stubDropboxFile(page: Page): Promise<void> {
   await page.route("https://www.dropbox.com/**", (route) =>
     route.fulfill({
       status: 200,
@@ -45,6 +49,10 @@ test("a chosen file is fetched from the direct link in the browser and shown", a
       body: JSON.stringify({ schema_version: 3, scanned_at: "2026-10-06T00:00:00+00:00", source_platform: "android", networks: [{ bssid: "00:00:0c:00:00:01", ssid: "From-Dropbox" }] }),
     }),
   );
+}
+
+test("a chosen file is fetched from the direct link in the browser and shown", async ({ page }) => {
+  await stubDropboxFile(page);
   await loadPage(page);
   await page.getByRole("button", { name: "Open from Dropbox" }).click();
   await expect(page.getByRole("table")).toContainText("From-Dropbox");
@@ -52,13 +60,11 @@ test("a chosen file is fetched from the direct link in the browser and shown", a
 });
 
 test("after a Dropbox file, Open another file reloads the page so no third-party code stays resident", async ({ page }) => {
-  await page.route("https://www.dropbox.com/**", (route) =>
-    route.fulfill({ status: 200, contentType: "text/javascript", body: "window.Dropbox = { choose(o) { o.cancel(); } };" }),
-  );
+  await stubDropboxFile(page);
   await loadPage(page);
   await page.getByRole("button", { name: "Open from Dropbox" }).click();
-  await expect(page.locator("#status")).toHaveText("Cancelled.");
-  await openFixture(page, "v3-empty.json");
+  await expect(page.getByRole("table")).toContainText("From-Dropbox");
+  expect(await page.evaluate(() => "Dropbox" in window)).toBe(true);
   const reloaded = page.waitForEvent("load");
   await page.getByRole("button", { name: "Open another file" }).click();
   await reloaded;
@@ -67,14 +73,16 @@ test("after a Dropbox file, Open another file reloads the page so no third-party
 });
 
 test("the Chooser offers .json and .zip and the card names no platform (Z2, D56)", async ({ page }) => {
+  const offered: string[][] = [];
+  await page.exposeFunction("__ext", (extensions: string[]) => void offered.push(extensions));
   await page.route("https://www.dropbox.com/**", (route) =>
-    route.fulfill({ status: 200, contentType: "text/javascript", body: "window.Dropbox = { choose(o) { window.__ext = o.extensions; o.cancel(); } };" }),
+    route.fulfill({ status: 200, contentType: "text/javascript", body: "window.Dropbox = { choose(o) { window.__ext(o.extensions).then(() => o.cancel()); } };" }),
   );
   await loadPage(page);
   await expect(page.locator('.source[data-card="dropbox"]')).toHaveText("DropboxA scan you saved to your Dropbox.Open from Dropbox");
   await page.getByRole("button", { name: "Open from Dropbox" }).click();
   await expect(page.locator("#status")).toHaveText("Cancelled.");
-  expect(await page.evaluate(() => (window as unknown as { __ext: string[] }).__ext)).toEqual([".json", ".zip"]);
+  expect(offered).toEqual([[".json", ".zip"]]);
 });
 
 test("a zip from Dropbox (application/octet-stream) is read by its signature", async ({ page }) => {

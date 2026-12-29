@@ -1,8 +1,10 @@
 /**
  * The shared spectrum colour rule (design tokens revision 2,
  * `literal_colours.spectrum_bssid_hue`; docs/DECISIONS.md, D26). A colour
- * identifies a BSSID; it never says anything about the signal.
+ * identifies a BSSID; it never says anything about the signal. In a masked
+ * report the rule is applied to the token instead of the address (D78).
  */
+import { tokenNumber, type Masker } from "../mask";
 
 /** SHA-1 of a UTF-8 string, as lower-case hex. Synchronous: the render is. */
 export function sha1Hex(text: string): string {
@@ -53,6 +55,25 @@ export function normalBssid(bssid: string): string {
   return /^[0-9a-f]{12}$/.test(digits) ? digits.match(/../g)!.join(":") : bssid;
 }
 
+/** What a network's colour and its place in an overlap group follow: its address, or its token when masked (D78). */
+export interface ColourRule {
+  hue(bssid: string): number;
+  compare(a: string, b: string): number;
+}
+
+const byAddress: ColourRule = {
+  hue: (bssid) => bssidHue(normalBssid(bssid)),
+  compare: (a, b) => (a < b ? -1 : a > b ? 1 : 0),
+};
+
+export function colourRule(masker: Masker): ColourRule {
+  if (!masker.masked) return byAddress;
+  return {
+    hue: (bssid) => bssidHue(masker.ap(bssid)),
+    compare: (a, b) => tokenNumber(masker.ap(a)) - tokenNumber(masker.ap(b)),
+  };
+}
+
 export interface Spread {
   hue: number;
   /** Set for members of an overlap group: [u, u*(n-1)] with offset u*i, u = 9. */
@@ -70,11 +91,11 @@ export interface BellKey {
 
 /**
  * The overlap spread, per band panel: bells with exactly equal (low edge,
- * high edge, signal) form a group; members in ordinal BSSID order take
+ * high edge, signal) form a group; members in the order of `rule` (ordinal BSSID order) take
  * `base + i * (360 div n)` from the first member's own hue, and a dash. No
  * chaining; partial overlap or touching edges is not a group.
  */
-export function spreadBells(bells: BellKey[]): Map<number, Spread> {
+export function spreadBells(bells: BellKey[], rule: ColourRule = byAddress): Map<number, Spread> {
   const out = new Map<number, Spread>();
   const groups = new Map<string, BellKey[]>();
   for (const b of bells) {
@@ -86,12 +107,12 @@ export function spreadBells(bells: BellKey[]): Map<number, Spread> {
   for (const members of groups.values()) {
     if (members.length === 1) {
       const b = members[0]!;
-      out.set(b.id, { hue: bssidHue(normalBssid(b.bssid)), dash: undefined });
+      out.set(b.id, { hue: rule.hue(b.bssid), dash: undefined });
       continue;
     }
-    const sorted = [...members].sort((a, b) => (a.bssid < b.bssid ? -1 : a.bssid > b.bssid ? 1 : 0));
+    const sorted = [...members].sort((a, b) => rule.compare(a.bssid, b.bssid));
     const n = sorted.length;
-    const base = bssidHue(normalBssid(sorted[0]!.bssid));
+    const base = rule.hue(sorted[0]!.bssid);
     const step = Math.floor(360 / n);
     sorted.forEach((b, i) => out.set(b.id, { hue: (base + i * step) % 360, dash: { array: `${U} ${U * (n - 1)}`, offset: U * i } }));
   }

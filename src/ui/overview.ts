@@ -11,7 +11,7 @@ import { securityConsistency } from "../reader/security";
 import type { NetworkRecord, ScanRecord } from "../reader/types";
 import { BANDS_IN_ORDER, bandOf } from "./charts";
 import { h, s } from "./dom";
-import { barsText, codeText, dbm, fieldText, fileSize, localTime, missingText, signalClass } from "./format";
+import { barsText, codeText, dbm, fieldText, fileSize, localTime, maskedStamp, missingText, signalClass } from "./format";
 import { icon } from "./icons";
 import { markedText, nameText } from "./names";
 
@@ -35,12 +35,12 @@ export function detailsCard(record: ScanRecord, { masker, masked, file }: Detail
   const rows: Row[] = [];
   // The file name can name a place; a masked report leaves it out (D16).
   if (file && !masked) rows.push({ icon: "file", label: t("header.file"), value: file.name, mono: true, secondary: fileSize(file.size) });
-  // A masked report is meant to travel: it carries the stamp as written, not the printing machine's zone.
+  // A masked report is meant to travel: it carries the stamp as written (when it is one, D79), not the printing machine's zone.
   const when = masked ? { local: undefined, date: undefined } : localTime(record.scannedAt);
   rows.push(
     when.local
       ? { icon: "clock", label: t("header.scanned_local"), value: when.local, mono: true, secondary: t("header.scanned_written", { iso: record.scannedAt }) }
-      : { icon: "clock", label: t("header.scanned_at"), value: record.scannedAt, mono: true },
+      : { icon: "clock", label: t("header.scanned_at"), value: masked ? maskedStamp(record.scannedAt) : record.scannedAt, mono: true },
   );
   rows.push({
     icon: "chip",
