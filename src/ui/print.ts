@@ -7,18 +7,18 @@
 import { neutral } from "./control";
 
 export interface PrintHooks {
-  /** Re-render for print (masked when wanted, page-width charts) or back for the screen. Synchronous. */
-  setPrinting(printing: boolean, masked: boolean): void;
+  /** Re-render for print (masked when wanted, page-width charts) or back for the screen. Synchronous. False when that failed. */
+  setPrinting(printing: boolean, masked: boolean): boolean;
   /** Whether the "Mask names and addresses in the PDF" box is ticked. */
   maskWanted(): boolean;
 }
 
 export function setupPrint(hooks: PrintHooks): { print(): void } {
   let printing = false;
-  const before = (): void => {
-    if (printing) return;
+  const before = (): boolean => {
+    if (printing) return true;
     printing = true;
-    hooks.setPrinting(true, hooks.maskWanted());
+    return hooks.setPrinting(true, hooks.maskWanted());
   };
   const after = (): void => {
     if (!printing) return;
@@ -29,8 +29,9 @@ export function setupPrint(hooks: PrintHooks): { print(): void } {
   window.addEventListener("afterprint", after);
   return {
     print() {
-      before();
-      window.print();
+      if (before()) window.print();
+      // No report, no dialog: the page says why (D87).
+      else after();
     },
   };
 }

@@ -104,6 +104,26 @@ export function hasDeliveryTimes(bundle: SnapshotBundle): boolean {
   );
 }
 
+/** Section 6 for one BSS, over its samples outside warm-up; with none of those, nothing is counted and there is no value (D86). */
+export function statsOf(s: NetworkSeries, deliveryTimes: boolean): NetworkStats {
+  const counting = s.samples.filter((x) => !x.warmup);
+  const signals = (list: Sample[]): number[] => list.filter((x) => x.signal !== undefined).map((x) => x.signal!);
+  const fresh = signals(counting.filter((x) => x.freshness === "fresh"));
+  const values = deliveryTimes ? signals(counting) : fresh;
+  return {
+    bssid: s.bssid,
+    first: s.first,
+    returned: counting.length,
+    freshScans: counting.filter((x) => x.freshness === "fresh").length,
+    fresh,
+    undecided: counting.filter((x) => x.freshness === "undecided").length,
+    values,
+    min: values.length ? Math.min(...values) : undefined,
+    mean: mean(values),
+    max: values.length ? Math.max(...values) : undefined,
+  };
+}
+
 /**
  * Freshness (section 6): fresh when the BSS was absent from the previous scan
  * or its last_seen_boottime_s grew. The previous scan is the bundle's previous
@@ -157,24 +177,7 @@ export function summarise(bundle: SnapshotBundle): SnapshotSummary {
   const counted = valid.filter((s) => !s.warmup).length;
   const series = [...seriesBy.values()];
   // A network seen only in warm-up scans has no place in the statistics (D28).
-  const stats = series.filter((s) => s.samples.some((x) => !x.warmup)).map((s): NetworkStats => {
-    const counting = s.samples.filter((x) => !x.warmup);
-    const signals = (list: Sample[]): number[] => list.filter((x) => x.signal !== undefined).map((x) => x.signal!);
-    const fresh = signals(counting.filter((x) => x.freshness === "fresh"));
-    const values = deliveryTimes ? signals(counting) : fresh;
-    return {
-      bssid: s.bssid,
-      first: s.first,
-      returned: counting.length,
-      freshScans: counting.filter((x) => x.freshness === "fresh").length,
-      fresh,
-      undecided: counting.filter((x) => x.freshness === "undecided").length,
-      values,
-      min: values.length ? Math.min(...values) : undefined,
-      mean: mean(values),
-      max: values.length ? Math.max(...values) : undefined,
-    };
-  });
+  const stats = series.filter((s) => s.samples.some((x) => !x.warmup)).map((s) => statsOf(s, deliveryTimes));
   return {
     deliveryTimes,
     counted,

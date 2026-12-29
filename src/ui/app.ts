@@ -30,7 +30,7 @@ import { icon, type IconName } from "./icons";
 import { notesSection } from "./notes";
 import { PRINT_BAR_WIDTH, detailsCard, distributionSection, overviewTiles } from "./overview";
 import { detectNamedPages, portraitPrint, removePageFooter, setPageFooter, setupPrint } from "./print";
-import { defaultScan, scanList, scanTitle, signalChart, snapshotHeader, snapshotNoteItems, statsTable } from "./snapshot";
+import { defaultScan, scanList, scanTitle, signalChart, snapshotHeader, snapshotNoteItems, statsTable, warmupOnlyText } from "./snapshot";
 import { sponsorBlock } from "./sponsor";
 import { SORT_KEYS, networkTable, planColumns, sortNetworks, type SortKey } from "./table";
 
@@ -83,7 +83,7 @@ const printer = setupPrint({
   setPrinting(printing, masked) {
     state.printing = printing;
     state.masked = masked;
-    renderResults();
+    return renderResults();
   },
   maskWanted: () => state.maskWanted,
 });
@@ -155,7 +155,17 @@ function layoutFor(width: number): ChartLayout {
   return chartLayout(width - 2 * rem - 2, state.printing);
 }
 
+/** Draws the whole page. What an open file adds around the results is held to the same rule as the results (D87). */
 function render(): void {
+  if (!state.doc) return drawPage();
+  try {
+    drawPage();
+  } catch {
+    showError({ code: "draw" });
+  }
+}
+
+function drawPage(): void {
   clear(root);
   statusEl = h("p", { id: "status", class: "status", role: "status", "aria-live": "polite" });
   const header = h(
@@ -349,14 +359,16 @@ async function load(opened: OpenedFile): Promise<void> {
     const bytes = await opened.bytes();
     checkSize(bytes.length);
     const doc = await readDocumentBytes(bytes);
+    const summarised = doc.kind === "snapshot" ? summarise(doc.bundle) : undefined;
     state.doc = doc;
     state.file = { name: opened.name, size: opened.size, origin: opened.origin };
     state.masked = false;
     state.bandFilter = "all";
     state.view = "overview";
-    summary = doc.kind === "snapshot" ? summarise(doc.bundle) : undefined;
+    summary = summarised;
     state.selected = doc.kind === "snapshot" ? defaultScan(doc.bundle) : undefined;
     render();
+    if (!state.doc) return; // it could not be drawn; the page says so
     setStatus("");
     document.getElementById("main")?.focus();
   } catch (err) {
@@ -458,8 +470,22 @@ function firstSheet(): CSSStyleSheet | undefined {
   return undefined;
 }
 
+/**
+ * Draws the results. An error on the way never leaves a half-drawn page: the
+ * file is closed and the error box says so (D87). False when that happened.
+ */
+function renderResults(): boolean {
+  try {
+    drawResults();
+    return true;
+  } catch {
+    showError({ code: "draw" });
+    return false;
+  }
+}
+
 /** Everything under the toolbar, for the screen or the printed page. */
-function renderResults(): void {
+function drawResults(): void {
   const doc = state.doc;
   if (!doc || !resultsEl) return;
   clear(resultsEl);
@@ -567,9 +593,10 @@ function renderSnapshotSummary(container: HTMLElement, bundle: SnapshotBundle): 
     row.addEventListener("mouseenter", () => highlight(row.dataset["bssid"]));
     row.addEventListener("mouseleave", () => highlight(undefined));
   }
-  container.append(h("section", { class: "card table-card", "aria-labelledby": "stats-heading" }, h("h2", { id: "stats-heading" }, t("snapshot.stats_heading")), stats));
+  const warmupOnly = warmupOnlyText(s);
+  container.append(h("section", { class: "card table-card", "aria-labelledby": "stats-heading" }, h("h2", { id: "stats-heading" }, t("snapshot.stats_heading")), s.stats.length || !warmupOnly ? stats : null, warmupOnly ? h("p", { class: "table-legend small warmup-only" }, warmupOnly) : null));
   const items = snapshotNoteItems(bundle, s, state.masked);
-  if (chart.labelsOmitted) items.push(t("snapshot.labels_omitted", { count: chart.labelsOmitted }));
+  if (chart.labelsOmitted) items.push(t(chart.omittedWithoutRow ? "snapshot.labels_omitted_no_row" : "snapshot.labels_omitted", { count: chart.labelsOmitted }));
   container.append(h("section", { class: "card notes", "aria-labelledby": "snapshot-notes-heading" }, h("h2", { id: "snapshot-notes-heading" }, t("snapshot.notes_heading")), h("ul", {}, ...items.map((x) => h("li", {}, x)))));
 }
 

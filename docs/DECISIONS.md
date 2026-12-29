@@ -1464,3 +1464,27 @@ as data descriptors lie there. Otherwise the zip is refused as damaged.
    the deploy step gets them, and it runs that copy. The wrangler action is
    gone.
 4. Every CI run does `wrangler deploy --dry-run` without secrets.
+
+## Networks seen only in warm-up scans, and drawing errors
+
+**D86 A network seen only in warm-up scans (section 6; completes D28, D29 and
+D63).**
+
+1. The existing rules hold: warm-up scans are drawn in the shaded band and left
+   out of every count, so the network is in the chart, takes no part in N and
+   has no row in the statistics table.
+2. Its tooltip uses the contract's words for a network without a counted
+   sample: "reported as fresh in 0 of N scans" (with delivery times "listed in 0
+   of N scans"), and "seen, current signal could not be read" for min / mean /
+   max. The warm-up signal is drawn, never given as a value.
+3. A line under the table says how many networks have no row and why, on the
+   page and in both PDFs. When every network is like this, the line stands in
+   place of an empty table.
+4. The note on labels left off the chart says "every network is in the table"
+   only when that holds for the networks it speaks of.
+
+**D87 An error while drawing closes the file and says so.** Whatever fails
+while an open file is drawn - on opening, on a change of order, band, scan or
+window width, or for the PDF - ends in the normal error box with its own
+sentence, never in an empty or half-drawn page. The PDF button opens no print
+dialog then.
