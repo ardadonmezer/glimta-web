@@ -24,6 +24,12 @@ a demo") and the page shows it as the shared export contract
   many scans the platform reported it as fresh, with min / max / mean over
   those; or, when the file records when each scan list was delivered, or does not
   tell, in how many scans it was listed. Warm-up scans are drawn but never counted;
+- **a session** (a zip: scans at an interval): when it ran, how often, how many
+  scans opened and how it ended; the signal of every network over clock time,
+  with a gap where a turn was skipped or a scan could not be read; the same
+  table as for a snapshot, whose rows pick a network out on the chart; and the
+  turns, each opening as a single scan. Walk tests and collections are not
+  opened yet;
 - what the file does not say, in the contract's words: **unread** (null),
   **not recorded** (absent; a dash in the tables), **not collected**,
   **not applicable**, and **unknown** only for a value the viewer does not
@@ -38,8 +44,8 @@ a demo") and the page shows it as the shared export contract
   (`network_<n>`, `ap_<n>`, `card_<n>`, `area_<n>`), from which a masked
   report takes its colours too.
 
-A file may be up to 25 MB. A scan with more than 5000 networks and a snapshot
-with more than 512 scans or 50,000 network entries are refused with a message;
+A file may be up to 25 MB. A scan with more than 5000 networks and a snapshot or
+session with more than 512 scans or 50,000 network entries are refused with a message;
 `docs/DECISIONS.md` (D80, D90) lists every limit.
 
 The screen is dark, in the shared design tokens' palette; the fonts (DejaVu

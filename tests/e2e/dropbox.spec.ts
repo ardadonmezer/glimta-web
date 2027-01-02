@@ -79,7 +79,7 @@ test("the Chooser offers .json and .zip and the card names no platform (Z2, D56)
     route.fulfill({ status: 200, contentType: "text/javascript", body: "window.Dropbox = { choose(o) { window.__ext(o.extensions).then(() => o.cancel()); } };" }),
   );
   await loadPage(page);
-  await expect(page.locator('.source[data-card="dropbox"]')).toHaveText("DropboxA scan you saved to your Dropbox.Open from Dropbox");
+  await expect(page.locator('.source[data-card="dropbox"]')).toHaveText("DropboxA scan, snapshot or session you saved to your Dropbox.Open from Dropbox");
   await page.getByRole("button", { name: "Open from Dropbox" }).click();
   await expect(page.locator("#status")).toHaveText("Cancelled.");
   expect(offered).toEqual([[".json", ".zip"]]);

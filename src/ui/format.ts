@@ -2,7 +2,10 @@
 import { t } from "../i18n";
 import type { Coded } from "../reader/enums";
 import type { Field, MissingKind } from "../reader/types";
+import { isStamp } from "../reader/stamp";
 import { codePoint, hasControl } from "./control";
+
+export { isStamp };
 
 /**
  * The shared words for "no value" (design tokens `shared_words`; D25):
@@ -91,22 +94,6 @@ export function scannedAtText(iso: string): string {
   return iso.replace("T", " ");
 }
 
-const STAMP_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,6})?(?:Z|[+-](\d{2}):(\d{2}))$/;
-
-/**
- * Whether a text is a time as the contract writes it (3.1; D79): a real date
- * and time of day, with a zone. A pattern, because what `Date.parse` accepts
- * beyond it differs between engines.
- */
-export function isStamp(text: string): boolean {
-  const m = STAMP_RE.exec(text);
-  if (!m) return false;
-  const [y, mo, d, h, min, sec, zh, zm] = m.slice(1).map((v) => Number(v ?? 0)) as [number, number, number, number, number, number, number, number];
-  const date = new Date(Date.UTC(2000, mo - 1, d));
-  date.setUTCFullYear(y, mo - 1, d);
-  return mo >= 1 && mo <= 12 && d >= 1 && date.getUTCMonth() === mo - 1 && date.getUTCDate() === d && h <= 23 && min <= 59 && sec <= 59 && zh <= 23 && zm <= 59;
-}
-
 /** A time as a masked report prints it: as written, or "unknown" when it is not one (D79). */
 export const maskedStamp = (iso: string | undefined): string => (iso !== undefined && isStamp(iso) ? iso : t("value.unknown"));
 
@@ -168,6 +155,24 @@ export function durationText(fromIso: string, toIso: string): string | undefined
   if (h) parts.push(t("unit.hours", { value: h }));
   if (m) parts.push(t("unit.minutes", { value: m }));
   if (s || !parts.length) parts.push(t("unit.seconds", { value: s }));
+  return parts.join(" ");
+}
+
+/** A time span in words: days from 48 hours on (without seconds), else `1 h 2 min 5 s`; a fraction keeps one decimal, or two digits below one second. */
+export function spanText(seconds: number): string {
+  if (seconds > 0 && seconds < 1) return t("unit.seconds", { value: Number(seconds.toPrecision(2)) });
+  let s = Math.round(seconds * 10) / 10;
+  const parts: string[] = [];
+  const days = s >= 2 * 86400 ? Math.floor(s / 86400) : 0;
+  if (days) parts.push(t("unit.days", { value: days }));
+  s -= days * 86400;
+  const h = Math.floor(s / 3600);
+  s -= h * 3600;
+  const m = Math.floor(s / 60);
+  s = Math.round((s - m * 60) * 10) / 10;
+  if (h) parts.push(t("unit.hours", { value: h }));
+  if (m) parts.push(t("unit.minutes", { value: m }));
+  if ((s && !days) || !parts.length) parts.push(t("unit.seconds", { value: s }));
   return parts.join(" ");
 }
 

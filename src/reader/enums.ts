@@ -11,6 +11,11 @@ export const SOURCE_ORIGINS = ["iw", "nl80211", "wifimanager", "wlanapi", "mock"
 export const HEARING_ORIGINS: readonly string[] = ["iw", "nl80211", "wlanapi"];
 /** 3.1, 7b: which kind of time last_seen_boottime_s is. */
 export const HEARD_BASIS = ["heard", "delivered"] as const;
+/** 7b, a session: closed lists. Any other value is read as "unknown" and never shown as written. */
+export const SESSION_STATES = ["completed", "stopped", "aborted", "interrupted"] as const;
+export const END_CODES = ["scan_failed", "scan_in_progress", "write_denied", "disk_full", "write_failed", "internal_error"] as const;
+export const SKIP_CODES = ["scan_in_progress", "scan_failed"] as const;
+export const UNREAD_CODES = ["record_missing", "record_unreadable", "record_schema", "record_invalid"] as const;
 export const BANDS = ["2.4", "5", "6"] as const;
 export const CHANNEL_SOURCES = ["ds", "ht", "freq"] as const;
 /** 5.1. */

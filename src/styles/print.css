@@ -502,6 +502,23 @@
     fill: var(--print-ink-muted);
     fill-opacity: 0.12;
   }
+  svg.session-chart .gap-line {
+    stroke: var(--print-ink-muted);
+  }
+  svg.session-chart .muted:not(.hl):not(.picked) .net {
+    stroke: var(--print-ink-rule);
+  }
+  svg.session-chart .muted:not(.hl):not(.picked) .point,
+  .hue-dot.muted circle {
+    fill: var(--print-ink-rule);
+  }
+  .session-tiles .tile-words {
+    font-size: 11pt;
+  }
+  .swatch-grey,
+  .swatch-gap {
+    border-color: var(--print-ink-muted);
+  }
   /* A snapshot PDF: the summary, then the selected scan's report on a new page (E2). */
   .scan-report {
     break-before: page;

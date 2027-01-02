@@ -20,7 +20,12 @@ is a commitment; each item moves into a phase brief (and a decision in
   back to the system stack.
 - The PDF is untagged (no structure tree); Chromium's `page.pdf` cannot
   tag it, a print dialog's "Save as PDF" may.
-- Session (auto-scan) and walk-test bundles (after launch, docs/LAUNCH.md).
+- Walk tests and collections (contract 7b): refused by name today (D97).
+- A session's chart colours follow the shared hue rule (D26, D99), so networks
+  whose addresses or tokens hash close look alike, most of all in a masked
+  package with made-up addresses in a row. End labels and the table's pick tell
+  them apart; a rule of its own for lines would have to be shared by every
+  Glimta program.
 - A shared demo-network definition from the handoff folder, when one
   appears: switching to it is `site.json` `demo.path` plus the file (D38).
 - The 2.4 GHz chart can draw several bells of near hues when their BSSIDs

@@ -203,7 +203,8 @@ describe("kind and bundle_version (7b, D90)", () => {
   it("a file without a kind says so; another kind is one this version does not know", async () => {
     const { kind: _kind, ...rest } = bundle([scan([])]);
     expect(await refusal(() => snapshot(rest))).toEqual({ code: "not_package" });
-    expect(await refusal(() => snapshot({ ...rest, kind: "walktest" }))).toEqual({ code: "bundle_kind", found: '"walktest"' });
+    expect(await refusal(() => snapshot({ ...rest, kind: "walktest-draft" }))).toEqual({ code: "bundle_kind", found: '"walktest-draft"' });
+    for (const kind of ["walktest", "collection"]) expect(await refusal(() => snapshot({ ...rest, kind }))).toEqual({ code: "other_kind", reason: kind });
   });
 });
 
@@ -282,7 +283,7 @@ describe("files (7b, D92)", () => {
     for (const files of [null, [{ name: "scan-1.json", size: 1, sha256: "0".repeat(64) }]]) expect(await refusal(() => snapshot({ ...bundle([scan([])]), files }))).toMatchObject({ code: "files", reason: "invalid" });
   });
   it("the kind is looked at before the list", async () => {
-    expect((await refused(listedZip(undefined, (m) => Object.assign(m, { kind: "session", files: 5 })))).code).toBe("bundle_kind");
+    expect((await refused(listedZip(undefined, (m) => Object.assign(m, { kind: "collection", files: 5 })))).code).toBe("other_kind");
   });
   it("producer decides nothing, whatever it holds", () => {
     for (const producer of ["glimta/9", "x".repeat(300), null, 5, { a: 1 }]) expect(snapshotNoteItems(snapshot(bundle([scan([])], {}, { producer })), summarise(snapshot(bundle([scan([])])))).join(" ")).not.toContain("producer");
@@ -451,8 +452,9 @@ describe("the example packages of rev 17", () => {
     expect([m.area(b.site.name), m.area(b.area!.name)]).toEqual(["site_1", "area_1"]);
     for (const s of b.scans) if (s.ok) for (const n of s.record.networks) if (n.ssid.kind === "value") expect(m.network(n)).toBe(n.ssid.value);
   });
-  it("the walk test is a kind this version does not know", async () => {
+  it("the walk test is refused by its name (D97)", async () => {
     const error = await refusal(() => example("4-walktest.zip"));
-    expect(error).toEqual({ code: "bundle_kind", found: '"walktest"' });
+    expect(error).toEqual({ code: "other_kind", reason: "walktest" });
+    expect(errorText(error)).toContain("This file holds a walk test.");
   });
 });

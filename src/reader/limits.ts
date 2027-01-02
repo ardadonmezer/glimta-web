@@ -1,6 +1,8 @@
 /** What a file may hold (docs/DECISIONS.md, D80, D81, D90). The byte limits are in read.ts and zip.ts. */
 export const MAX_NETWORKS = 5000;
 export const MAX_SCANS = 512;
+/** Turns of a session: the bound the contract gives `planned_turns` (7b, D97). */
+export const MAX_TURNS = 100_000;
 /** Network entries of all scans of a snapshot together. */
 export const MAX_TOTAL_NETWORKS = 50_000;
 export const MAX_STAMP_CHARS = 64;

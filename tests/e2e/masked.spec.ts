@@ -5,6 +5,7 @@
  */
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import { sessionZip } from "../session-files";
 import { fixturePath, loadPage, openBytes, poppler } from "./helpers";
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
@@ -61,6 +62,16 @@ function crowded(shift = 0): Json {
   };
 }
 const snapshot = (scans: Json[]): Json => ({ kind: "snapshot", bundle_version: 1, source_platform: "linux", meta: { site: { id: "s", name: "Harbour" }, area: { id: "a", name: "Attic" }, started_at: "2026-12-20T10:00:00+00:00", ended_at: "2026-12-20T10:05:00+00:00", warmup_scans: 1 }, scans });
+/** A session is a zip; its scans stand here, to be packed when the file is opened. */
+const session = (turns: Json[]): Json => ({ session: turns });
+/** Many networks with the same signal, so that who is in colour is a tie; one of the last is connected. */
+const tied = (shift: number): Json => ({
+  schema_version: 3,
+  scanned_at: `2026-12-20T10:${String(shift * 5).padStart(2, "0")}:00+00:00`,
+  source_platform: "linux",
+  interface: "wlan7",
+  networks: Array.from({ length: 14 }, (_, i) => ({ bssid: `00:00:01:0b:${(i * 91 % 256).toString(16).padStart(2, "0")}:${i.toString(16).padStart(2, "0")}`, ssid: `${["Willow", "Aspen", "Osier", "Broom"][i % 4]}-${(i * 5) % 14}`, signal_dbm: -60, band: "2.4", channel: 6, associated: i === 12 })),
+});
 const fixture = (name: string): Json => JSON.parse(readFileSync(fixturePath(name), "utf8")) as Json;
 
 const DOCUMENTS: Array<[string, () => Json]> = [
@@ -69,12 +80,16 @@ const DOCUMENTS: Array<[string, () => Json]> = [
   ["v3-linux.json", () => fixture("v3-linux.json")],
   // Names that look like a masked package's own, in a file whose addresses do not bear the claim out (D93, D94).
   ["a snapshot that wrongly calls itself masked", () => JSON.parse(JSON.stringify({ ...(snapshot([crowded(), crowded(1)]) as { [key: string]: Json }), masked: true }).replaceAll('"Quay"', '"network_9"').replaceAll('"Moss"', '"network_2"').replace('"Attic"', '"area_7"')) as Json],
+  ["a session of crowded scans", () => session([{ scan: crowded() }, { skip: "scan_failed", at: null }, { scan: crowded(5) }, { scan: crowded(9) }])],
+  ["a session with ties among the strongest", () => session([{ scan: tied(0) }, { scan: tied(1) }, { unread: "unknown" }, { scan: tied(3) }])],
   ["contract-snapshot.json", () => fixture("handoff/linux/contract-snapshot.json")],
 ];
 
 const open = async (page: Page, doc: Json, name: string): Promise<void> => {
   await loadPage(page);
-  await openBytes(page, name, Buffer.from(JSON.stringify(doc)), "application/json");
+  const turns = (doc as { session?: Parameters<typeof sessionZip>[0]["turns"] }).session;
+  if (turns) await openBytes(page, name.replace(".json", ".zip"), sessionZip({ turns, startMs: Date.UTC(2026, 11, 20, 10) }));
+  else await openBytes(page, name, Buffer.from(JSON.stringify(doc)), "application/json");
   await expect(page.locator(".results")).toBeVisible();
 };
 
@@ -118,7 +133,7 @@ for (const [name, make] of DOCUMENTS)
     expect(await reports(page, false)).not.toEqual(plain);
   });
 
-for (const [name, doc] of [["scan", crowded()], ["snapshot", snapshot([crowded(), crowded(1), crowded(2)])]] as const)
+for (const [name, doc] of [["scan", crowded()], ["snapshot", snapshot([crowded(), crowded(1), crowded(2)])], ["session", session([{ scan: crowded() }, { skip: "unknown", at: null }, { scan: crowded(5) }])]] as const)
   test(`the masked PDFs of the two files are the same, in text and on every page: a ${name} (D78)`, async ({ page, browserName }, testInfo) => {
     test.skip(browserName !== "chromium", "page.pdf is Chromium only; the print view above is checked on every engine");
     const pdf = async (file: Json, label: string, masked: boolean) => {

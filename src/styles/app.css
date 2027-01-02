@@ -767,6 +767,44 @@ svg.signal-chart .warmup-band {
 svg.signal-chart .warmup-label {
   font-size: 11px;
 }
+/* A session's chart (D99): the networks that are not in colour stand back, a picked one comes forward. */
+svg.session-chart .gap-line {
+  stroke: var(--dim);
+  stroke-width: 1.25;
+  stroke-dasharray: 1.5 4;
+  stroke-linecap: round;
+}
+svg.session-chart .gap-label {
+  font-size: 11px;
+}
+svg.session-chart .muted:not(.hl):not(.picked) .net {
+  stroke: var(--dim);
+  stroke-width: 1;
+}
+svg.session-chart .muted:not(.hl):not(.picked) .point {
+  stroke: none;
+  fill: var(--dim);
+  fill-opacity: 0.5;
+}
+svg.session-chart .networks:has(.picked) .net-group:not(.picked):not(.hl) {
+  opacity: 0.25;
+}
+svg.session-chart .muted:is(.hl, .picked) .net {
+  stroke-opacity: 1;
+}
+svg.session-chart .picked .net {
+  stroke-width: 3.5;
+}
+.chart-note,
+.chart-picked {
+  margin: 0 0 var(--space-2);
+}
+.chart-picked:empty {
+  display: none;
+}
+.chart-names {
+  margin-top: var(--space-2);
+}
 svg.spectrum .net-label {
   font-size: 11px;
   fill: var(--text);
@@ -839,6 +877,15 @@ svg.spectrum .tip-title {
   height: 0.6rem;
   border-radius: 50%;
   border: 1.5px solid var(--text);
+}
+.swatch-grey {
+  border-top: 2px solid var(--dim);
+  opacity: 0.6;
+}
+.swatch-gap {
+  width: 0;
+  height: 0.9rem;
+  border-left: 2px dotted var(--dim);
 }
 .swatch-warmup {
   height: 0.7rem;
@@ -1259,6 +1306,42 @@ table.stats .col-presence .secondary {
 }
 .toolbar .field[hidden] {
   display: none;
+}
+.session-tiles .tile-words {
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+.session-file {
+  color: var(--dim);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.show-all {
+  margin-top: var(--space-3);
+}
+.hue-dot.muted circle {
+  fill: var(--dim);
+  fill-opacity: 0.6;
+}
+tr.pickable {
+  cursor: pointer;
+}
+button.pick {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+button.pick[aria-pressed="true"] {
+  font-weight: 700;
+}
+table.networks tbody tr.picked-row td {
+  background: var(--chip-checked);
 }
 .swatch-ring.swatch-dashed {
   border-style: dashed;

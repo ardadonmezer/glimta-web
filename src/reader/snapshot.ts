@@ -1,11 +1,11 @@
 /**
- * Aggregates over a snapshot's scans (contract section 6; D28). Nothing is
+ * Aggregates over the scans of a snapshot or a session (contract section 6; D28). Nothing is
  * stored in the file; everything here is computed from the scans: from fresh
  * samples, or from every listed scan when the file's times are not known to be
  * hearing times (D63, D89).
  */
 import { HEARING_ORIGINS, sourceOf } from "./enums";
-import type { BundleScan, HeardBasis, NetworkRecord, ScanRecord, SnapshotBundle } from "./types";
+import type { BundleScan, HeardBasis, NetworkRecord, ScanRecord, ScanSeries } from "./types";
 
 /** One BSS in one scan. */
 export interface Sample {
@@ -66,7 +66,7 @@ export interface SnapshotSummary {
   stats: NetworkStats[];
 }
 
-const okScans = (bundle: SnapshotBundle): Array<Extract<BundleScan, { ok: true }>> => bundle.scans.filter((s): s is Extract<BundleScan, { ok: true }> => s.ok);
+const okScans = (bundle: ScanSeries): Array<Extract<BundleScan, { ok: true }>> => bundle.scans.filter((s): s is Extract<BundleScan, { ok: true }> => s.ok);
 
 /** The mean, rounded to 0.1 dB (Linux rounds its RSSI mean to one decimal too). */
 export function mean(values: number[]): number | undefined {
@@ -109,7 +109,7 @@ function scanBasis(record: ScanRecord, bundleBasis: HeardBasis | undefined): Hea
  * judged has them, hearing times when one has not, undefined when none can be
  * judged. Warm-up scans are judged; scans that could not be read are not.
  */
-export function timesOf(bundle: SnapshotBundle): HeardBasis | undefined {
+export function timesOf(bundle: ScanSeries): HeardBasis | undefined {
   const judged = new Set(okScans(bundle).map((s) => scanBasis(s.record, bundle.heardBasis)));
   return judged.has("heard") ? "heard" : judged.has("delivered") ? "delivered" : undefined;
 }
@@ -140,7 +140,7 @@ export function statsOf(s: NetworkSeries, times: HeardBasis | undefined): Networ
  * entry, warm-up included. After an invalid entry, a sample is fresh only when
  * its last_seen_boottime_s grew since the last valid scan, otherwise undecided.
  */
-export function summarise(bundle: SnapshotBundle): SnapshotSummary {
+export function summarise(bundle: ScanSeries): SnapshotSummary {
   const times = timesOf(bundle);
   const seriesBy = new Map<string, NetworkSeries>();
   let previous: Map<string, NetworkRecord> | undefined;
@@ -201,6 +201,6 @@ export function summarise(bundle: SnapshotBundle): SnapshotSummary {
 }
 
 /** The scan records of a bundle in file order (valid ones). */
-export function bundleRecords(bundle: SnapshotBundle): ScanRecord[] {
+export function bundleRecords(bundle: ScanSeries): ScanRecord[] {
   return okScans(bundle).map((s) => s.record);
 }
