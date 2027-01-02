@@ -1,4 +1,4 @@
-import type { Coded, HEARD_BASIS } from "./enums";
+import type { Coded, END_CODES, HEARD_BASIS, SESSION_STATES, SKIP_CODES } from "./enums";
 
 export type HeardBasis = (typeof HEARD_BASIS)[number];
 
@@ -113,20 +113,14 @@ export type BundleScan =
   | { index: number; ok: true; record: ScanRecord; warmup: boolean }
   | { index: number; ok: false; error: ReadError; warmup: boolean; scannedAt: string | undefined; networkCount: number | undefined };
 
-/** A snapshot bundle (section 7, bundle_version 1). */
-export interface SnapshotBundle {
-  kind: "snapshot";
-  bundleVersion: number;
-  /** Top-level `source_platform` when the bundle carries one. */
+/** What a snapshot and a session share: scans in order, and one verdict on their times (section 6). */
+export interface ScanSeries {
+  /** Top-level `source_platform` when the file carries one. */
   sourcePlatform: Coded | undefined;
-  site: Place;
-  /** Absent: the measurement is not tied to an area ("No area"). */
-  area: Place | undefined;
   startedAt: string;
-  endedAt: string;
   /** `meta.last_heard_basis`: for the scans without a key of their own (6, 7b). */
   heardBasis: HeardBasis | undefined;
-  /** As written. */
+  /** As written; 0 in a session. */
   warmupScans: number;
   scans: BundleScan[];
   /** The file says `masked`: `yes` when its addresses bear that out, `doubtful` when one does not (D93). */
@@ -134,8 +128,35 @@ export interface SnapshotBundle {
   unknownKeys: string[];
 }
 
+/** A snapshot bundle (section 7, bundle_version 1). */
+export interface SnapshotBundle extends ScanSeries {
+  kind: "snapshot";
+  bundleVersion: number;
+  site: Place;
+  /** Absent: the measurement is not tied to an area ("No area"). */
+  area: Place | undefined;
+  endedAt: string;
+}
+
+/** One turn of a session: a recorded scan (its index in `scans`), or a turn that gave none (7b, D98). */
+export type Turn = { turn: number; kind: "scan"; scan: number } | { turn: number; kind: "skipped"; at: string | undefined; code: Code<typeof SKIP_CODES> };
+
+type Code<L extends readonly string[]> = L[number] | "unknown";
+
+/** A session (section 7b, bundle_version 1). `scans` holds every recorded scan, the unreadable ones too. */
+export interface SessionBundle extends ScanSeries {
+  kind: "session";
+  /** Undefined: the end is not known. */
+  endedAt: string | undefined;
+  intervalS: number;
+  state: Code<typeof SESSION_STATES>;
+  endCode: Code<typeof END_CODES> | undefined;
+  plannedTurns: number | undefined;
+  turns: Turn[];
+}
+
 /** What a file turned out to be. */
-export type ScanDocument = { kind: "scan"; record: ScanRecord } | { kind: "snapshot"; bundle: SnapshotBundle };
+export type ScanDocument = { kind: "scan"; record: ScanRecord } | { kind: "snapshot"; bundle: SnapshotBundle } | { kind: "session"; bundle: SessionBundle };
 
 export type ReadErrorCode =
   | "too_large"
@@ -152,6 +173,9 @@ export type ReadErrorCode =
   | "too_deep"
   | "not_package"
   | "bundle_kind"
+  | "other_kind"
+  | "session_json"
+  | "unread"
   | "bundle_version"
   | "bundle_invalid"
   | "bundle_no_valid_scan"
@@ -165,7 +189,7 @@ export interface ReadError {
   version?: number;
   /** For bundle_kind / bundle_version: the value the file carries, as text; for zip and files: the entry concerned; for too_many_*: the count. */
   found?: string;
-  /** For zip and files: which rule refused it (reader/zip.ts ZipReason, reader/files.ts). */
+  /** For zip and files: which rule refused it (reader/zip.ts ZipReason, reader/files.ts); for other_kind: the kind; for unread: the code. */
   reason?: string;
   /** The first problems (D81). */
   problems?: string[];

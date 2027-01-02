@@ -1614,3 +1614,69 @@ miniflare, and so does the newest wrangler (4.177.0). `tools/deploy/package.json
 therefore overrides `ws` with 8.23.4, a patch release; wrangler stays at 4.171.0
 and the audit step stays as strict as it was. The override goes when a wrangler
 release brings a fixed `ws` itself. The viewer has no `ws` in what it serves.
+
+## Sessions (contract rev 17, section 7b)
+
+**D97 A session opens, from a zip only; walk tests and collections get a message
+of their own.**
+
+1. The container, `files`, `masked`, the limits and the scans follow the rules
+   of D80 and D88-D94 unchanged. `files` and `source_platform` are required.
+2. A session as one JSON object is refused and told that it exists only as a zip.
+   A walk test or a collection is refused with a message that names it. Any other
+   kind, `walktest-draft` included, is a kind this version does not know.
+3. A required key of `meta` that is missing or of a wrong type refuses the file,
+   and so do counts that do not add up, an empty `scan_files`, a `turn` that
+   repeats or is out of range, `end_code` null in an aborted session and
+   `end_code` in another known state.
+4. The contract does not say what a reader does with these; each refuses the
+   file, because the turns cannot be placed: a `scan` in `unread_scans` that
+   repeats or is not one of the recorded scans; `planned_turns` outside its
+   bounds or smaller than the turns there are. More than 100,000 turns are
+   refused too, the bound `planned_turns` has.
+5. Opened with a value that is not known: an unknown `state`, `end_code` or
+   `code` (also one that is missing in a skipped turn or an unread scan), an `at`
+   that is missing or cannot be read, a null `ended_at` in any state, and a
+   `started_at` or `ended_at` that is text but no time. What the file wrote
+   there is never shown.
+
+**D98 Turns and scans of a session.**
+
+1. Every recorded scan has its place in the list of scans, the ones in
+   `unread_scans` as scans that could not be read. So section 6 is worked out by
+   the same code as for a snapshot: after an unreadable scan only a time that
+   moved forward is fresh, and a skipped turn breaks nothing there.
+2. Numbers shown are the record's: `turn` counts every turn, `scan` the recorded
+   ones. The list names both.
+3. The list starts with 12 turns; a button shows all of them.
+
+**D99 The chart "Signal over time".**
+
+1. The x axis is clock time: the scan's `scanned_at`, a skipped turn's `at`. On
+   the page it is the viewer's time zone; in a masked report the offset the
+   file's first scan is written with, never the zone of the machine.
+2. A turn without a time stands evenly between its neighbours; before the first
+   time it is spread from the session's start, after the last one by the
+   interval. Such a place is never printed as a time.
+3. When a scan that was read has no usable time, when the times run backwards,
+   or when all turns have the same time, the chart goes by scan number and says
+   so. Equal neighbours are not backwards.
+4. A line joins two consecutive turns in which the network has a signal, and
+   nothing else. A skipped turn and an unreadable scan are dotted vertical lines;
+   where several fall within 4 px they share one, and labels that would overlap
+   are left out.
+5. Up to 8 networks are in colour. Of more, the 8 with the strongest mean of the
+   table (section 6) and every network the file calls connected in any scan;
+   the others are grey behind them. Ties go by first appearance in the file, so
+   that a masked report says nothing about addresses (D78).
+6. Colours stay those of D26.
+7. Dots only from 9 px per turn, and only for networks in colour. A sample with
+   no neighbour always has one.
+8. Below 600 px the names stand under the chart instead of beside it.
+9. A network chosen in the table stays picked out on the chart until it is
+   chosen again. It is a button in the row, and the whole row can be clicked. The
+   choice is not carried into the PDF.
+
+**D100 The four boxes.** Time, interval, scans and end, and nothing of a site,
+an area or a warm-up. The file name and the platform stand in one line under
+them, the file name not in a masked report.

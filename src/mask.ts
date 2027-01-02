@@ -14,7 +14,7 @@
  * - Colours and the order of overlapping shapes follow the tokens (ui/hue.ts, D78).
  * - Vendor names and the locally administered flag are not shown (D30).
  */
-import type { NetworkRecord, ScanRecord, SnapshotBundle } from "./reader/types";
+import type { NetworkRecord, Place, ScanRecord, SessionBundle, SnapshotBundle } from "./reader/types";
 
 export interface Masker {
   readonly masked: boolean;
@@ -49,8 +49,11 @@ export const unmasked: Masker = {
 
 export interface SeededMasker extends Masker {
   seedRecord(record: ScanRecord): void;
-  seedBundle(bundle: SnapshotBundle): void;
+  seedBundle(bundle: SnapshotBundle | SessionBundle): void;
 }
+
+/** A session names no place (7b). */
+const placesOf = (bundle: SnapshotBundle | SessionBundle): Array<Place | undefined> => (bundle.kind === "snapshot" ? [bundle.site, bundle.area] : []);
 
 /** The names a masked package gives itself (contract 7b), and the number in them when it is one a token can have (D94). */
 const ownNumber = (name: string, pattern: RegExp): number | undefined => {
@@ -93,7 +96,7 @@ export function createMasker(keepOwn = false): SeededMasker {
     return undefined;
   };
   /** Keeps the file's own names before any other name gets a token. */
-  const keepNames = (bundle: SnapshotBundle): void => {
+  const keepNames = (bundle: SnapshotBundle | SessionBundle): void => {
     for (const scan of bundle.scans)
       for (const n of scan.ok ? scan.record.networks : []) {
         const number = n.hidden || n.ssid.kind !== "value" ? undefined : ownNumber(n.ssid.value, OWN_NETWORK);
@@ -101,7 +104,7 @@ export function createMasker(keepOwn = false): SeededMasker {
         ssids.set(nameKey(n)!, `network_${number}`);
         takenNetworks.add(number);
       }
-    for (const place of [bundle.site, bundle.area]) {
+    for (const place of placesOf(bundle)) {
       const number = place && ownNumber(place.name, OWN_PLACE);
       if (number === undefined) continue;
       areas.set(place!.name, place!.name);
@@ -146,7 +149,7 @@ export function createMasker(keepOwn = false): SeededMasker {
     },
     seedBundle(bundle) {
       if (keepOwn) keepNames(bundle);
-      for (const place of [bundle.site, bundle.area]) if (place) masker.area(place.name);
+      for (const place of placesOf(bundle)) if (place) masker.area(place.name);
       for (const scan of bundle.scans) if (scan.ok) masker.seedRecord(scan.record);
     },
   };

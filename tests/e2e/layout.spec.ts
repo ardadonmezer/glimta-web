@@ -78,9 +78,9 @@ test("the Glimta bar: no label, the logo first at the card's padding and centred
 });
 
 const CARDS = [
-  ["This device", "A scan saved on this computer or phone.", "Choose a file"],
-  ["Dropbox", "A scan you saved to your Dropbox.", "Open from Dropbox"],
-  ["Google Drive", "A scan you saved to your Google Drive.", "Open from Google Drive"],
+  ["This device", "A scan, snapshot or session saved on this computer or phone.", "Choose a file"],
+  ["Dropbox", "A scan, snapshot or session you saved to your Dropbox.", "Open from Dropbox"],
+  ["Google Drive", "A scan, snapshot or session you saved to your Google Drive.", "Open from Google Drive"],
   ["Demo", "A sample snapshot, no file needed.", "Try a demo"],
 ];
 
@@ -109,7 +109,7 @@ for (const [width, columns] of [[1440, 4], [1000, 4], [800, 2], [390, 1]] as con
 test("the open screen says the limit once and names no platform; the old texts are gone, the click-gating is on the Licenses page (D56)", async ({ page }) => {
   await loadPage(page);
   const open = page.locator(".open");
-  await expect(open.locator(".drop-hint")).toHaveText("Drop a Glimta scan or snapshot here (.json or .zip, up to 25 MB), or choose:");
+  await expect(open.locator(".drop-hint")).toHaveText("Drop a Glimta scan, snapshot or session here (.json or .zip, up to 25 MB), or choose:");
   await expect(open.locator(".cloud-note")).toHaveText("Dropbox and Google Drive open in their own window, where you sign in and pick a file.");
   for (const gone of [/Glimta for Android/, /loaded only when you click/, /Files up to/, /served by this site/]) await expect(open).not.toContainText(gone);
   expect((await open.innerText()).match(/25 MB/g)).toHaveLength(1);

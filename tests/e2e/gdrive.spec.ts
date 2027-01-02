@@ -97,7 +97,7 @@ test("without ?gdrive the button shows too, and nothing from Google is requested
   await loadPage(page);
   await expect(page.getByRole("button", { name: "Open from Dropbox" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Open from Google Drive" })).toBeVisible();
-  await expect(page.getByText("A scan you saved to your Google Drive.")).toBeVisible();
+  await expect(page.getByText("A scan, snapshot or session you saved to your Google Drive.")).toBeVisible();
   await openFixture(page, "v3-linux.json");
   await page.getByRole("button", { name: "Open another file" }).click();
   await page.waitForTimeout(300);
@@ -110,7 +110,7 @@ test("?gdrive is harmless: the same button in its card, and nothing from Google 
   await page.goto("/?gdrive", { waitUntil: "networkidle" });
   const button = page.getByRole("button", { name: "Open from Google Drive" });
   await expect(button).toBeVisible();
-  await expect(page.locator('.source[data-card="gdrive"]')).toHaveText("Google DriveA scan you saved to your Google Drive.Open from Google Drive");
+  await expect(page.locator('.source[data-card="gdrive"]')).toHaveText("Google DriveA scan, snapshot or session you saved to your Google Drive.Open from Google Drive");
   await openFixture(page, "v3-linux.json");
   await page.getByRole("button", { name: "Open another file" }).click();
   await expect(button).toBeVisible();
@@ -170,6 +170,16 @@ test("a picked zip is told by its signature and opens as a snapshot", async ({ p
   await page.goto("/?gdrive", { waitUntil: "networkidle" });
   await openDrive(page);
   await expect(page.locator(".snapshot-details")).toBeVisible();
+});
+
+test("a picked session opens as a session", async ({ page }) => {
+  const { sessionZip } = await import("../session-files");
+  await stubGoogle(page, "pick-zip");
+  const body = sessionZip({ turns: [[{ bssid: "02:00:00:00:00:01", signal_dbm: -50 }], { skip: "scan_failed" }] });
+  await page.route("https://www.googleapis.com/**", (route) => route.fulfill({ status: 200, contentType: "application/octet-stream", body, headers: { "access-control-allow-origin": "*" } }));
+  await page.goto("/?gdrive", { waitUntil: "networkidle" });
+  await openDrive(page);
+  await expect(page.locator(".session-details")).toBeVisible();
 });
 
 for (const [scenario, message] of [

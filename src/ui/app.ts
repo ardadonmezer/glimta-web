@@ -2,7 +2,8 @@
  * The page: one state object, one render. Everything the user sees is built
  * from the typed document through dom.ts; nothing from a file is ever
  * markup. A document is one scan record or a snapshot (a JSON bundle or a
- * section 7a zip); a snapshot has an overview and one view per scan.
+ * section 7a zip) or a session (a 7b zip); the last two have an overview and
+ * one view per scan.
  */
 import site from "../../site.json";
 import wordmarkDark from "../assets/wordmark-on-dark.svg?inline";
@@ -11,7 +12,7 @@ import { t } from "../i18n";
 import { createMasker, tokenNumber, unmasked, type Masker } from "../mask";
 import { checkSize, readDocumentBytes } from "../reader/read";
 import { summarise, type SnapshotSummary } from "../reader/snapshot";
-import { ScanReadError, type ReadError, type ScanDocument, type ScanRecord, type SnapshotBundle } from "../reader/types";
+import { ScanReadError, type ReadError, type ScanDocument, type ScanRecord, type SessionBundle, type SnapshotBundle } from "../reader/types";
 import { DropboxDownloadError, DropboxScriptError } from "../sources/dropbox";
 import { activeSources } from "../sources";
 import { cleanPage, cloudScriptPresent, takeNotice, type Notice } from "../sources/cloud";
@@ -31,7 +32,9 @@ import { notesSection } from "./notes";
 import { PRINT_BAR_WIDTH, detailsCard, distributionSection, overviewTiles } from "./overview";
 import { detectNamedPages, portraitPrint, removePageFooter, setPageFooter, setupPrint } from "./print";
 import { defaultScan, maskedBanner, scanList, scanTitle, signalChart, snapshotHeader, snapshotNoteItems, statsTable, warmupOnlyText } from "./snapshot";
+import { sessionChart, sessionHeader, sessionNoteItems, turnList, turnTitle } from "./session";
 import { sponsorBlock } from "./sponsor";
+import { nameText } from "./names";
 import { SORT_KEYS, networkTable, planColumns, sortNetworks, type SortKey } from "./table";
 
 type BandFilter = "all" | (typeof BANDS_IN_ORDER)[number];
@@ -39,10 +42,14 @@ type BandFilter = "all" | (typeof BANDS_IN_ORDER)[number];
 interface State {
   file: { name: string; size: number; origin: string } | undefined;
   doc: ScanDocument | undefined;
-  /** Snapshot only: the overview, or the index of the scan on screen. */
+  /** Snapshot and session: the overview, or the index of the scan on screen. */
   view: "overview" | number;
-  /** Snapshot only: the scan a snapshot PDF reports after the summary (the last one opened). */
+  /** Snapshot and session: the scan the PDF reports after the summary (the last one opened). */
   selected: number | undefined;
+  /** Session only: every turn in the list, not the first ones alone. */
+  allTurns: boolean;
+  /** Session only: the address of the network picked out on the chart (D99). */
+  picked: string | undefined;
   error: ReadError | undefined;
   masked: boolean;
   maskWanted: boolean;
@@ -57,6 +64,8 @@ const state: State = {
   doc: undefined,
   view: "overview",
   selected: undefined,
+  allTurns: false,
+  picked: undefined,
   error: undefined,
   masked: false,
   maskWanted: true,
@@ -216,7 +225,7 @@ function drawPage(): void {
   if (resultsEl) renderResults();
 }
 
-/** The date a report is about: the scan's, or the snapshot's start. */
+/** The date a report is about: the scan's, or the start of the snapshot or session. */
 function reportIso(): string | undefined {
   const doc = state.doc;
   if (!doc) return undefined;
@@ -359,14 +368,16 @@ async function load(opened: OpenedFile): Promise<void> {
     const bytes = await opened.bytes();
     checkSize(bytes.length);
     const doc = await readDocumentBytes(bytes);
-    const summarised = doc.kind === "snapshot" ? summarise(doc.bundle) : undefined;
+    const summarised = doc.kind === "scan" ? undefined : summarise(doc.bundle);
     state.doc = doc;
     state.file = { name: opened.name, size: opened.size, origin: opened.origin };
     state.masked = false;
     state.bandFilter = "all";
     state.view = "overview";
     summary = summarised;
-    state.selected = doc.kind === "snapshot" ? defaultScan(doc.bundle) : undefined;
+    state.selected = doc.kind === "scan" ? undefined : defaultScan(doc.bundle);
+    state.allTurns = false;
+    state.picked = undefined;
     render();
     if (!state.doc) return; // it could not be drawn; the page says so
     setStatus("");
@@ -433,8 +444,8 @@ function toolbar(): HTMLElement {
     render();
     document.querySelector<HTMLElement>("[data-source]")?.focus();
   });
-  // Sort and band filter act on a scan's table; the snapshot overview has none.
-  const onOverview = state.doc?.kind === "snapshot" && state.view === "overview";
+  // Sort and band filter act on a scan's table; an overview has none.
+  const onOverview = state.doc !== undefined && state.doc.kind !== "scan" && state.view === "overview";
   return h(
     "div",
     { class: "toolbar no-print", role: "group", "aria-label": t("toolbar.label") },
@@ -493,14 +504,14 @@ function drawResults(): void {
   // One masker for the whole document, seeded in file order so a token names
   // the same thing in every section and every scan (D30).
   if (state.masked) {
-    const m = createMasker(doc.kind === "snapshot" && doc.bundle.masked === "yes");
-    if (doc.kind === "snapshot") m.seedBundle(doc.bundle);
-    else m.seedRecord(doc.record);
+    const m = createMasker(doc.kind !== "scan" && doc.bundle.masked === "yes");
+    if (doc.kind === "scan") m.seedRecord(doc.record);
+    else m.seedBundle(doc.bundle);
     masker = m;
   } else masker = unmasked;
 
   const date = reportDate();
-  const title = doc.kind === "snapshot" ? t("print.title_snapshot") : t("print.title");
+  const title = t(doc.kind === "scan" ? "print.title" : doc.kind === "session" ? "print.title_session" : "print.title_snapshot");
   resultsEl.append(
     h(
       "div",
@@ -520,32 +531,34 @@ function drawResults(): void {
     return;
   }
   const bundle = doc.bundle;
+  const drawOverview = (container: HTMLElement): void => (bundle.kind === "session" ? renderSession(container, bundle) : renderSnapshotSummary(container, bundle));
+  const titleOf = (index: number): string => (bundle.kind === "session" ? turnTitle(bundle, index) : scanTitle(bundle.scans[index]!, bundle.scans.length));
   const banner = maskedBanner(bundle);
   if (banner) resultsEl.append(banner);
   if (state.printing) {
-    // E2: the snapshot summary, then the selected scan's report.
-    renderSnapshotSummary(resultsEl, bundle);
+    // E2: the overview, then the selected scan's report.
+    drawOverview(resultsEl);
     const record = currentRecord();
     if (record && state.selected !== undefined) {
-      const section = h("section", { class: "scan-report", "aria-labelledby": "scan-report-heading" }, h("h2", { id: "scan-report-heading", class: "report-break" }, t("snapshot.scan_report", { scan: scanTitle(bundle.scans[state.selected]!, bundle.scans.length) })));
+      const section = h("section", { class: "scan-report", "aria-labelledby": "scan-report-heading" }, h("h2", { id: "scan-report-heading", class: "report-break" }, t("snapshot.scan_report", { scan: titleOf(state.selected) })));
       resultsEl.append(section);
       renderScan(section, record);
     }
     return;
   }
   if (state.view === "overview") {
-    renderSnapshotSummary(resultsEl, bundle);
+    drawOverview(resultsEl);
     return;
   }
   const record = currentRecord();
   const entry = bundle.scans[state.view]!;
-  const back = h("button", { type: "button", class: "back", id: "back-overview" }, t("snapshot.back"));
+  const back = h("button", { type: "button", class: "back", id: "back-overview" }, t(bundle.kind === "session" ? "session.back" : "snapshot.back"));
   back.addEventListener("click", () => {
     state.view = "overview";
     render();
-    document.getElementById("snapshot-heading")?.focus();
+    document.getElementById(`${bundle.kind}-heading`)?.focus();
   });
-  const nav = h("nav", { class: "scan-nav no-print", "aria-label": t("snapshot.nav") }, back);
+  const nav = h("nav", { class: "scan-nav no-print", "aria-label": t(bundle.kind === "session" ? "session.nav" : "snapshot.nav") }, back);
   for (const [delta, key] of [[-1, "snapshot.previous"], [1, "snapshot.next"]] as const) {
     let i = (state.view as number) + delta;
     while (bundle.scans[i] && !bundle.scans[i]!.ok) i += delta;
@@ -555,7 +568,7 @@ function drawResults(): void {
     b.addEventListener("click", () => openScan(target));
     nav.append(b);
   }
-  resultsEl.append(nav, h("h2", { class: "scan-heading", id: "scan-heading", tabindex: "-1" }, scanTitle(entry, bundle.scans.length), entry.warmup ? h("span", { class: "chip chip-warmup" }, t("snapshot.tag_warmup")) : null));
+  resultsEl.append(nav, h("h2", { class: "scan-heading", id: "scan-heading", tabindex: "-1" }, titleOf(state.view), entry.warmup ? h("span", { class: "chip chip-warmup" }, t("snapshot.tag_warmup")) : null));
   if (record) renderScan(resultsEl, record);
 }
 
@@ -600,6 +613,85 @@ function renderSnapshotSummary(container: HTMLElement, bundle: SnapshotBundle): 
   const items = snapshotNoteItems(bundle, s, state.masked);
   if (chart.labelsOmitted) items.push(t(chart.omittedWithoutRow ? "snapshot.labels_omitted_no_row" : "snapshot.labels_omitted", { count: chart.labelsOmitted }));
   container.append(h("section", { class: "card notes", "aria-labelledby": "snapshot-notes-heading" }, h("h2", { id: "snapshot-notes-heading" }, t("snapshot.notes_heading")), h("ul", {}, ...items.map((x) => h("li", {}, x)))));
+}
+
+/** D97-D100: the boxes, the chart, the table, the turns, the notes. */
+function renderSession(container: HTMLElement, bundle: SessionBundle): void {
+  const s = summary ?? summarise(bundle);
+  const print = state.printing;
+  container.append(sessionHeader(bundle, { masked: state.masked, file: state.file }));
+  const layout = layoutFor(container.clientWidth || root.clientWidth);
+  const chart = sessionChart(bundle, s, { layout, masker, print, onHighlight: highlight });
+  const pill = (swatch: string, key: string): HTMLElement => h("li", { class: "pill" }, h("span", { class: `swatch ${swatch}`, "aria-hidden": "true" }), t(key));
+  const picked = h("p", { class: "small chart-picked no-print", role: "status" });
+  container.append(
+    h(
+      "section",
+      { class: "charts", "aria-labelledby": "signal-heading" },
+      h("h2", { id: "signal-heading" }, t("session.chart_heading")),
+      h(
+        "figure",
+        { class: "card chart-card" },
+        h("figcaption", { class: "chart-head" }, h("span", { class: "chart-band" }, t("session.chart_title")), h("span", { class: "chart-count" }, t("snapshot.chart_count", { count: s.series.length, n: s.counted }))),
+        chart.note ? h("p", { class: "small chart-note" }, chart.note) : null,
+        chart.fallback ? h("p", { class: "small chart-note chart-fallback" }, t("session.chart_fallback")) : null,
+        print ? null : picked,
+        h("div", { class: "chart-box" }, chart.svg),
+        chart.names ?? null,
+      ),
+      h(
+        "ul",
+        { class: "legend", "aria-label": t("chart.legend") },
+        pill("swatch-hue", state.masked ? "chart.legend_hue_masked" : "chart.legend_hue"),
+        chart.muted.size ? pill("swatch-grey", "session.legend_grey") : null,
+        chart.gaps ? pill("swatch-gap", "session.legend_gap") : null,
+        chart.dots ? pill("swatch-point", s.times === "heard" ? "snapshot.legend_fresh" : "snapshot.legend_listed") : null,
+        chart.lone ? pill("swatch-point", "session.legend_lone") : null,
+        chart.dots && s.times === "heard" ? pill("swatch-ring", "snapshot.legend_repeat") : null,
+        chart.dots && s.stats.some((st) => st.undecided) ? pill("swatch-ring swatch-dashed", "snapshot.legend_undecided") : null,
+      ),
+    ),
+  );
+  const stats = statsTable(s, masker, print, { muted: chart.muted, picked: state.picked, onPick: print ? undefined : choose });
+  const rows = [...stats.querySelectorAll<HTMLTableRowElement>("tbody tr[data-bssid]")];
+  const showPick = (): void => {
+    chart.pick(state.picked);
+    for (const row of rows) {
+      const on = row.dataset["bssid"] === state.picked;
+      row.classList.toggle("picked-row", on);
+      row.querySelector(".pick")?.setAttribute("aria-pressed", String(on));
+    }
+    const series = state.picked === undefined ? undefined : s.series.find((x) => x.bssid === state.picked);
+    picked.textContent = series ? t("session.picked", { name: `${nameText(series.first, masker)} (${series.bssid})` }) : "";
+  };
+  function choose(bssid: string): void {
+    state.picked = state.picked === bssid ? undefined : bssid;
+    showPick();
+  }
+  if (!print) {
+    showPick();
+    for (const row of rows) {
+      row.addEventListener("mouseenter", () => highlight(row.dataset["bssid"]));
+      row.addEventListener("mouseleave", () => highlight(undefined));
+    }
+  }
+  container.append(h("section", { class: "card table-card", "aria-labelledby": "stats-heading" }, h("h2", { id: "stats-heading" }, t("session.stats_heading")), h("p", { class: "small no-print pick-hint" }, t("session.pick_hint")), stats));
+  if (!print)
+    container.append(
+      turnList(bundle, {
+        selected: state.selected,
+        all: state.allTurns,
+        onOpen: openScan,
+        onAll: () => {
+          state.allTurns = true;
+          renderResults();
+          document.getElementById("scans-heading")?.focus();
+        },
+      }),
+    );
+  const items = sessionNoteItems(bundle, s, state.masked);
+  if (chart.labelsOmitted) items.push(t("snapshot.labels_omitted", { count: chart.labelsOmitted }));
+  container.append(h("section", { class: "card notes", "aria-labelledby": "session-notes-heading" }, h("h2", { id: "session-notes-heading" }, t("session.notes_heading")), h("ul", {}, ...items.map((x) => h("li", {}, x)))));
 }
 
 /** The single-scan view (D16-D19): details, overview, charts, table, notes. */

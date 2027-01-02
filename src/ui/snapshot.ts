@@ -8,7 +8,7 @@ import { t } from "../i18n";
 import { MAX_PROBLEMS } from "../reader/limits";
 import type { Masker } from "../mask";
 import { statsOf, type NetworkStats, type SnapshotSummary } from "../reader/snapshot";
-import type { BundleScan, Place, ScanRecord, SnapshotBundle } from "../reader/types";
+import type { BundleScan, Place, ScanRecord, ScanSeries, SnapshotBundle } from "../reader/types";
 import { bandOf, CHAR_W, LABEL_H, PAD, tooltip, yRange, type ChartLayout } from "./charts";
 import { h, s } from "./dom";
 import { dbm, durationText, isStamp, localTime, maskedStamp, missingText, utcText } from "./format";
@@ -34,7 +34,7 @@ function timeValue(iso: string, masked: boolean): HTMLElement {
 const placeName = (place: Place, masker: Masker): HTMLElement => h("span", {}, ...markedText(masker.area(place.name)));
 
 /** What a snapshot that calls itself masked says near its top, on every view and in the PDF (7b, D93). */
-export function maskedBanner(bundle: SnapshotBundle): HTMLElement | null {
+export function maskedBanner(bundle: ScanSeries): HTMLElement | null {
   if (!bundle.masked) return null;
   const sure = bundle.masked === "yes";
   return h("p", { class: sure ? "card masked-file" : "card masked-file warn-text" }, t(sure ? "masked.yes" : "masked.doubtful"));
@@ -249,8 +249,16 @@ export function rangeText(st: NetworkStats, summary: SnapshotSummary): string {
   return t("snapshot.range", { min: dbm(st.min!), mean: dbm(st.mean!), max: dbm(st.max!) });
 }
 
+/** What a session adds to the table: which networks its chart draws in grey, and the one picked out (D99). */
+export interface PickOptions {
+  muted: ReadonlySet<string>;
+  picked: string | undefined;
+  /** Undefined in print: nothing can be chosen there. */
+  onPick: ((bssid: string) => void) | undefined;
+}
+
 /** D29/D37: per network, presence and min / mean / max. */
-export function statsTable(summary: SnapshotSummary, masker: Masker, print: boolean): HTMLElement {
+export function statsTable(summary: SnapshotSummary, masker: Masker, print: boolean, pick?: PickOptions): HTMLElement {
   const head = h("tr", {}, ...["network", "bssid", "band", "channel", "presence", "min", "mean", "max"].map((c) => h("th", { scope: "col", class: `col-${c}${["min", "mean", "max"].includes(c) ? " num" : ""}` }, t(`snapshot.col_${c}`))));
   const colours = colourRule(masker);
   const rows = [...summary.stats]
@@ -258,10 +266,11 @@ export function statsTable(summary: SnapshotSummary, masker: Masker, print: bool
     .map((st) => {
       const n = st.first;
       const hue = colours.hue(st.bssid);
-      const dot = s("svg", { viewBox: "0 0 10 10", width: 10, height: 10, class: "hue-dot", "aria-hidden": "true", focusable: "false" });
+      const dot = s("svg", { viewBox: "0 0 10 10", width: 10, height: 10, class: pick?.muted.has(st.bssid) ? "hue-dot muted" : "hue-dot", "aria-hidden": "true", focusable: "false" });
       dot.append(s("circle", { cx: 5, cy: 5, r: 4, fill: hueColours.swatch(hue, print) }));
+      const name = nameNode(n, masker, false, summary.stats.length <= BOXED_ROWS);
       const cells: HTMLTableCellElement[] = [
-        h("td", { class: "col-network wrap" }, dot, nameNode(n, masker, false, summary.stats.length <= BOXED_ROWS)),
+        h("td", { class: "col-network wrap" }, dot, pick?.onPick ? h("button", { type: "button", class: "pick", "aria-pressed": String(st.bssid === pick.picked) }, name) : name),
         h("td", { class: "col-bssid mono" }, masker.ap(st.bssid)),
         h("td", { class: "col-band" }, bandOf(n) ? t("unit.ghz_band", { band: bandOf(n)! }) : n.band.kind === "value" ? t("value.unknown") : missingText(n.band.kind)),
         h("td", { class: "col-channel num" }, n.channel.kind === "value" ? String(n.channel.value) : missingText(n.channel.kind)),
@@ -269,7 +278,15 @@ export function statsTable(summary: SnapshotSummary, masker: Masker, print: bool
       ];
       if (st.values.length >= 2) cells.push(h("td", { class: "num mono" }, dbm(st.min!)), h("td", { class: "num mono" }, dbm(st.mean!)), h("td", { class: "num mono" }, dbm(st.max!)));
       else cells.push(h("td", { class: "stat-merged", colspan: 3 }, rangeText(st, summary)));
-      return h("tr", { "data-bssid": masker.ap(st.bssid) }, ...cells);
+      const row = h("tr", { "data-bssid": masker.ap(st.bssid) }, ...cells);
+      if (pick?.onPick) {
+        const choose = pick.onPick;
+        // The button in the row is the control; a click anywhere in the row does the same.
+        row.classList.add("pickable");
+        row.classList.toggle("picked-row", st.bssid === pick.picked);
+        row.addEventListener("click", () => choose(st.bssid));
+      }
+      return row;
     });
   const table = h("table", { class: "networks stats" }, h("caption", { class: "visually-hidden" }, t("snapshot.stats_caption", { count: summary.stats.length, n: summary.counted })), h("thead", {}, head), h("tbody", {}, ...rows));
   return h("div", { class: "table-wrap", tabindex: "0", role: "region", "aria-labelledby": "stats-heading" }, table);
@@ -294,12 +311,12 @@ export function snapshotNoteItems(bundle: SnapshotBundle, summary: SnapshotSumma
 }
 
 /** The record of a selected scan, if it is valid. */
-export function scanRecord(bundle: SnapshotBundle, index: number | undefined): ScanRecord | undefined {
+export function scanRecord(bundle: ScanSeries, index: number | undefined): ScanRecord | undefined {
   const entry = index === undefined ? undefined : bundle.scans[index];
   return entry?.ok ? entry.record : undefined;
 }
 
-/** The scan a snapshot PDF reports by default: the first valid scan outside warm-up, else the first valid one. */
-export function defaultScan(bundle: SnapshotBundle): number {
+/** The scan a snapshot or session PDF reports by default: the first valid scan outside warm-up, else the first valid one. */
+export function defaultScan(bundle: ScanSeries): number {
   return (bundle.scans.find((e) => e.ok && !e.warmup) ?? bundle.scans.find((e) => e.ok))!.index;
 }
