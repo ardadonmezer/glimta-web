@@ -1605,3 +1605,12 @@ D30).**
 When no BSS of the connected network has a label to compare, the Connected card
 says so and for how many BSS the label is missing and why. Before, it said
 nothing.
+
+## The deploy tool's own dependencies
+
+**D96 `ws` is held at 8.23.4 in the deploy tool (amends D85).** New high
+advisories cover `ws` up to 8.23.3. The deploy tool pins 8.23.1 through
+miniflare, and so does the newest wrangler (4.177.0). `tools/deploy/package.json`
+therefore overrides `ws` with 8.23.4, a patch release; wrangler stays at 4.171.0
+and the audit step stays as strict as it was. The override goes when a wrangler
+release brings a fixed `ws` itself. The viewer has no `ws` in what it serves.
