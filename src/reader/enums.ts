@@ -1,12 +1,16 @@
 /**
- * The closed value lists of the shared contract rev 16
- * (schema/shared-export-schema-v1-draft.md, sections 3.1, 3.2, 5). A value
+ * The closed value lists of the shared contract rev 17
+ * (schema/shared-export-schema-v1-rev17.md, sections 3.1, 3.2, 5). A value
  * outside its list is shown as "unknown" and the file is kept (principle 4):
  * a newer writer may add one, and a reader never refuses a file over a label.
  */
 export const PLATFORMS = ["linux", "windows", "android"] as const;
 /** 3.1: the part of `source` before the first colon. */
 export const SOURCE_ORIGINS = ["iw", "nl80211", "wifimanager", "wlanapi", "mock"] as const;
+/** 6: origins whose writer knows that it has hearing times. */
+export const HEARING_ORIGINS: readonly string[] = ["iw", "nl80211", "wlanapi"];
+/** 3.1, 7b: which kind of time last_seen_boottime_s is. */
+export const HEARD_BASIS = ["heard", "delivered"] as const;
 export const BANDS = ["2.4", "5", "6"] as const;
 export const CHANNEL_SOURCES = ["ds", "ht", "freq"] as const;
 /** 5.1. */

@@ -48,6 +48,7 @@ function fail(reason: ZipReason, found?: string, problems?: string[]): never {
 
 interface Entry {
   name: string;
+  rawName: Uint8Array;
   flags: number;
   method: number;
   crc: number;
@@ -128,7 +129,9 @@ export function listEntries(bytes: Uint8Array): { entries: Entry[]; cdOffset: nu
     const extraLen = u16(p + 30);
     const commentLen = u16(p + 32);
     const localOffset = u32(p + 42);
-    const name = entryName(bytes.subarray(p + 46, p + 46 + nameLen), (flags & 0x0800) !== 0);
+    if (p + 46 + nameLen + extraLen + commentLen > eocd) fail("corrupt", "central directory");
+    const rawName = bytes.subarray(p + 46, p + 46 + nameLen);
+    const name = entryName(rawName, (flags & 0x0800) !== 0);
     // Extra fields are ignored, except that a ZIP64 one (id 0x0001) means ZIP64.
     for (let e = p + 46 + nameLen; e + 4 <= p + 46 + nameLen + extraLen; ) {
       if (u16(e) === 0x0001) fail("zip64", name);
@@ -139,16 +142,17 @@ export function listEntries(bytes: Uint8Array): { entries: Entry[]; cdOffset: nu
     if (name.endsWith("/") || name.endsWith("\\")) fail("directory", name);
     if (name.includes("/") || name.includes("\\")) fail("not_root", name);
     if (method !== 0 && method !== 8) fail("method", name);
-    if (/\.(zip|jar|gz|tgz|7z|rar|tar)$/i.test(name)) fail("nested", name);
     if (name !== MANIFEST) {
       const why = entryNameProblem(name);
       if (why) throw new ScanReadError({ code: "zip", reason: "bad_name", found: name, problems: [why] });
     }
     if (names.has(name.toLowerCase())) fail("duplicate", name);
     names.add(name.toLowerCase());
-    entries.push({ name, flags, method, crc, compressedSize, size, localOffset });
+    entries.push({ name, rawName, flags, method, crc, compressedSize, size, localOffset });
     p += 46 + nameLen + extraLen + commentLen;
   }
+  // 7b: nothing lies between the directory and its end record.
+  if (p !== eocd || cdOffset + cdSize !== eocd) fail("corrupt", "central directory");
   return { entries, cdOffset };
 }
 
@@ -236,11 +240,13 @@ async function inflate(entry: Entry, data: Uint8Array, budget: Budget): Promise<
   return out;
 }
 
+const SIG_DESCRIPTOR = 0x08074b50;
+
 /**
  * Where each entry's data lies (D82). The bytes of every entry - local header,
- * name, extra field, data - end before the central directory and overlap no
- * other entry's, so no byte is unpacked twice. Gaps are allowed: data
- * descriptors lie there.
+ * name, extra field, data, data descriptor - end before the central directory
+ * and overlap no other entry's, so no byte is unpacked twice. Each local header
+ * says the same as the directory (7b, D91).
  */
 function dataRanges(bytes: Uint8Array, entries: Entry[], cdOffset: number): Array<{ start: number; end: number }> {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -251,10 +257,19 @@ function dataRanges(bytes: Uint8Array, entries: Entry[], cdOffset: number): Arra
     const start = at + 30 + view.getUint16(at + 26, true) + view.getUint16(at + 28, true);
     const end = start + entry.compressedSize;
     if (end > cdOffset) fail("corrupt", entry.name);
-    return { name: entry.name, at, start, end };
+    const sums = [entry.crc, entry.compressedSize, entry.size];
+    const same = (from: number, zeroToo = false): boolean => sums.every((sum, i) => view.getUint32(from + 4 * i, true) === sum || (zeroToo && view.getUint32(from + 4 * i, true) === 0));
+    const described = (view.getUint16(at + 6, true) & 0x0008) !== 0;
+    const nameAt = bytes.subarray(at + 30, at + 30 + view.getUint16(at + 26, true));
+    const sameName = nameAt.length === entry.rawName.length && nameAt.every((b, i) => b === entry.rawName[i]);
+    if (!sameName || view.getUint16(at + 8, true) !== entry.method || !same(at + 14, described)) fail("corrupt", entry.name);
+    if (!described) return { name: entry.name, at, start, end, stop: end };
+    // The descriptor follows the data, with or without its signature.
+    for (const head of [4, 0]) if (end + head + 12 <= cdOffset && (head === 0 || view.getUint32(end, true) === SIG_DESCRIPTOR) && same(end + head)) return { name: entry.name, at, start, end, stop: end + head + 12 };
+    return fail("corrupt", entry.name);
   });
   const inOrder = [...ranges].sort((a, b) => a.at - b.at);
-  for (let i = 1; i < inOrder.length; i++) if (inOrder[i]!.at < inOrder[i - 1]!.end) fail("corrupt", inOrder[i]!.name);
+  for (let i = 1; i < inOrder.length; i++) if (inOrder[i]!.at < inOrder[i - 1]!.stop) fail("corrupt", inOrder[i]!.name);
   return ranges;
 }
 
@@ -276,8 +291,8 @@ export async function readEntries(bytes: Uint8Array): Promise<Map<string, Uint8A
     const { start, end } = ranges[i]!;
     const data = await inflate(entry, bytes.subarray(start, end), budget);
     if (data.length !== entry.size || crc32(data) !== entry.crc) fail("corrupt", entry.name);
-    // Z3: no nested archives, whatever the entry is called.
-    if (data.length >= 4 && data[0] === 0x50 && data[1] === 0x4b && (data[2] === 0x03 || data[2] === 0x05) && (data[3] === 0x04 || data[3] === 0x06)) fail("nested", entry.name);
+    // 7b: another archive is known by its first bytes, whatever the entry is called.
+    if (isZip(data) || (data.length >= 4 && data[0] === 0x50 && data[1] === 0x4b && data[2] === 0x05 && data[3] === 0x06)) fail("nested", entry.name);
     out.set(entry.name, data);
   }
   return out;

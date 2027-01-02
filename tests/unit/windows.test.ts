@@ -57,7 +57,7 @@ describe("the scans of the Windows snapshot folder, in a bundle assembled by thi
   const stat = (last: string) => s.stats.find((x) => x.bssid === at(last))!;
 
   it("11 scans, one of them warm-up, all read; hearing times, not delivery times", () => {
-    expect([doc.bundle.scans.length, s.counted, s.warmup, s.invalid, s.deliveryTimes, s.outOfOrder, s.stats.length]).toEqual([11, 10, 1, 0, false, [], 14]);
+    expect([doc.bundle.scans.length, s.counted, s.warmup, s.invalid, s.times, s.outOfOrder, s.stats.length]).toEqual([11, 10, 1, 0, "heard", [], 14]);
   });
   it("a value that did not advance is a repeat (counted from the raw files apart from the viewer)", () => {
     const HELD = [at("60:00:00"), at("90:00:00")];

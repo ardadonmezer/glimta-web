@@ -18,7 +18,9 @@ export type Consistency =
   /** `differing`: the 6 GHz BSSes step 2 leaves out. */
   | (Judged & { result: "expected_6ghz"; differing: NetworkRecord[] })
   | (Judged & { result: "inconsistent"; common: string | null; differing: NetworkRecord[] })
-  | { result: "unknown"; reason: "own_network_hidden" | "no_own_network" | "no_label" };
+  | { result: "unknown"; reason: "own_network_hidden" | "no_own_network" }
+  /** No BSS of the group has a label to compare. */
+  | { result: "unknown"; reason: "no_label"; group: NetworkRecord[] };
 
 /** Whether the file makes a claim about the label: a string or null. A missing key, or a value of the wrong type, is no claim (principle 2, 4.4, D70). */
 const hasLabel = (n: NetworkRecord): boolean => n.security.kind === "value" || n.security.kind === "unread";
@@ -39,7 +41,7 @@ export function securityConsistency(record: ScanRecord): Consistency {
   const ssid = own.ssid.value;
   const group = record.networks.filter((n) => !n.hidden && n.ssid.kind === "value" && n.ssid.value === ssid);
   const compared = group.filter(hasLabel);
-  if (!compared.length) return { result: "unknown", reason: "no_label" };
+  if (!compared.length) return { result: "unknown", reason: "no_label", group };
   const judged: Judged = { group, compared, own };
   const distinct = (list: NetworkRecord[]): Set<string | null> => new Set(list.map(labelOf));
   // 1. One distinct label -> consistent (a single BSS too).

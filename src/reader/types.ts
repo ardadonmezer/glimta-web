@@ -1,4 +1,6 @@
-import type { Coded } from "./enums";
+import type { Coded, HEARD_BASIS } from "./enums";
+
+export type HeardBasis = (typeof HEARD_BASIS)[number];
 
 /**
  * One field of a scan record, with the ways of saying "no value" the
@@ -44,12 +46,11 @@ export interface NetworkRecord {
   centerSource: Field<Coded>;
   signalDbm: Field<number>;
   lastSeenBoottimeS: Field<number>;
-  /** Seconds from the last hearing to the reading of the scan (D76). Read, but not shown anywhere yet. */
+  /** Seconds from the last update to the reading of the scan (D76). Read, but not shown anywhere yet. */
   ageS: Field<number>;
   encrypted: Field<boolean>;
   security: Field<Coded>;
-  /** 3.2: an int 4..7; `recognised` is false outside that range. */
-  generation: Field<{ n: number; recognised: boolean }>;
+  generation: Field<number>;
   generationIe: Field<Coded>;
   generationIgnored: Field<Coded>;
   associated: Field<boolean>;
@@ -86,6 +87,8 @@ export interface ScanRecord {
   sourcePlatform: Coded;
   interface: Field<string>;
   source: Field<string>;
+  /** 3.1: which kind of time last_seen_boottime_s is, when the scan says so itself. */
+  heardBasis: HeardBasis | undefined;
   notAvailable: string[];
   notApplicable: string[];
   networks: NetworkRecord[];
@@ -100,10 +103,9 @@ export interface ScanRecord {
   linux010: boolean;
 }
 
-/** A text too long to use is undefined: unknown (D80). */
 export interface Place {
-  id: string | undefined;
-  name: string | undefined;
+  id: string;
+  name: string;
 }
 
 /** One entry of a bundle's `scans`: read, or refused with the reasons (D27). */
@@ -120,14 +122,15 @@ export interface SnapshotBundle {
   site: Place;
   /** Absent: the measurement is not tied to an area ("No area"). */
   area: Place | undefined;
-  /** Undefined: too long to use (D80). */
-  startedAt: string | undefined;
-  endedAt: string | undefined;
+  startedAt: string;
+  endedAt: string;
+  /** `meta.last_heard_basis`: for the scans without a key of their own (6, 7b). */
+  heardBasis: HeardBasis | undefined;
   /** As written. */
   warmupScans: number;
   scans: BundleScan[];
-  /** Fields of the bundle and its meta whose value cannot be used (D80), by name. */
-  unusable: string[];
+  /** The file says `masked`: `yes` when its addresses bear that out, `doubtful` when one does not (D93). */
+  masked: "yes" | "doubtful" | undefined;
   unknownKeys: string[];
 }
 
@@ -146,20 +149,23 @@ export type ReadErrorCode =
   | "schema_too_old"
   | "schema_too_new"
   | "invalid"
+  | "too_deep"
+  | "not_package"
   | "bundle_kind"
   | "bundle_version"
   | "bundle_invalid"
   | "bundle_no_valid_scan"
   | "zip"
+  | "files"
   | "manifest_alone"
   | "snapshot_meta";
 
 export interface ReadError {
   code: ReadErrorCode;
   version?: number;
-  /** For bundle_kind / bundle_version: the value the file carries, as text; for zip: the entry concerned; for too_many_*: the count. */
+  /** For bundle_kind / bundle_version: the value the file carries, as text; for zip and files: the entry concerned; for too_many_*: the count. */
   found?: string;
-  /** For zip: which rule refused it (reader/zip.ts ZipReason). */
+  /** For zip and files: which rule refused it (reader/zip.ts ZipReason, reader/files.ts). */
   reason?: string;
   /** The first problems (D81). */
   problems?: string[];

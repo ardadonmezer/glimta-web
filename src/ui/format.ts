@@ -37,7 +37,7 @@ export function suiteText(code: Coded, masked = false): string {
 export const mhz = (v: number): string => t("unit.mhz", { value: v });
 export const dbm = (v: number): string => t("unit.dbm", { value: Number.isInteger(v) ? v : v.toFixed(1) });
 export const yesNo = (v: boolean): string => t(v ? "value.yes" : "value.no");
-export const generationText = (g: { n: number; recognised: boolean }): string => (g.recognised ? t("unit.generation", { n: g.n }) : t("value.unknown"));
+export const generationText = (n: number): string => t("unit.generation", { n });
 
 /** iw reports channel utilisation as N/255; the page shows a percentage and keeps N in the title. */
 export function utilisationPercent(raw: number): number {

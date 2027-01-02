@@ -1488,3 +1488,129 @@ while an open file is drawn - on opening, on a change of order, band, scan or
 window width, or for the PDF - ends in the normal error box with its own
 sentence, never in an empty or half-drawn page. The PDF button opens no print
 dialog then.
+
+## Contract rev 17: single scans and snapshots
+
+**D88 The contract is rev 17 (replaces the pin of D62).**
+
+1. `schema/shared-export-schema-v1-rev17.md`, sha256 `e9fb734c...274cba`, 97679
+   bytes, delivered in the hand-over folder. It is final, although two of its
+   headings still say DRAFT. The file now carries its own name.
+2. The contract names documents of other Glimta repositories and two phone
+   models, as rev 16 already did. The maintainer approved publishing it
+   unchanged (2027-01-02).
+3. Its five example files are vendored in `fixtures/handoff/linux/rev17/`. Every
+   name, address and place in them is invented.
+4. Sessions follow in the next release. Until then a session, a walk test and a
+   collection are refused as a kind this version does not know (7b).
+
+**D89 Hearing or delivery, scan by scan (section 6; replaces the test of D63).**
+
+1. Each scan is judged by its own `last_heard_basis`, then the one in `meta`,
+   then an origin of `iw`, `nl80211` or `wlanapi` (heard), then the 10 ms test.
+   An unknown word, or a value of the wrong type, counts as no key at either
+   place. A scan with fewer than two usable times is not judged by the last
+   step. Warm-up scans are judged.
+2. All judged scans "delivered": delivery times, as D63 shows them. One "heard":
+   fresh samples and repeats, for every scan of the snapshot. The contract does
+   not say how to treat the delivered scans of such a mix one by one; the
+   verdict is for the whole snapshot, so its rule is applied to the whole.
+3. No scan can be judged: no verdict. Presence reads "listed in N of M scans",
+   no sample is called fresh or repeated, and the notes say that the file does
+   not tell. The contract does not say what min, mean and max are taken over
+   then. They are taken over every scan that lists the network, as with delivery
+   times, and the note says that a value can be a repeat.
+
+**D90 Text, numbers and encoding (sections 3, 3.1, 3.2, 3.6, 7b; amends D70, D76
+and D80).**
+
+1. Lengths are counted in Unicode code points.
+2. A required text over its limit refuses what it belongs to. In a scan
+   (`scanned_at` 64, `source_platform` 256) that is the scan; in the manifest
+   (times 64; ids and names of site and area, and `source_platform`, 256) the
+   file. Before, a long one was unknown and a name could have 1000 characters.
+   The contract lets a reader accept longer names; this one does not. An
+   optional text over 256 stays unknown.
+3. `source_platform` may still be missing from a snapshot, as before: section 7
+   does not call it required.
+4. `generation` outside 4..7 is a number out of range, no longer an unknown
+   code. `age_s` has no upper limit. 5.0 is the whole number 5 everywhere.
+5. Bytes that are not UTF-8, or that start with a byte order mark, are no JSON,
+   in a single file as in a package. Before, both were read leniently.
+6. JSON may be 64 levels deep, the outermost object being the first. A deeper
+   scan is skipped, a deeper manifest refuses the file. The contract asks this of
+   files in a package; the viewer asks it of every file, and measures a scan
+   inside a single JSON snapshot on its own.
+7. The 50,000 network entries count every scan with at most 5000 networks, also
+   one that is then skipped. A scan with more is skipped and does not count.
+8. A `bundle_version` that is not a whole number from 1 is invalid, not "newer".
+   A file with `scans` or `scan_files` but no `kind` is no package, and the
+   message says so.
+
+**D91 The zip container (sections 7a, 7b; amends D36 and D82).**
+
+1. Each local header agrees with the directory in name, method, CRC-32 and both
+   sizes. With bit 3 set in the local header, a zero there is no disagreement,
+   and the data descriptor, with or without its signature, is compared instead.
+   It belongs to the bytes of its entry. Flags, dates and extra fields are not
+   compared.
+2. The directory ends where its end record begins.
+3. Another archive inside is known by its first bytes, not by its name. A name
+   such as `inner.zip` is refused as a name that does not end in `.json`.
+
+**D92 `files` (section 7b).**
+
+1. A list of name, size and SHA-256 for every file except the manifest. Where a
+   snapshot carries it, all of it is checked: a wrong shape, a name twice
+   (ignoring case), `manifest.json`, a file that is not in the zip, a file of the
+   zip that is not in the list, a wrong size or digest. Any of these refuses the
+   file.
+2. A file of the zip named only in `files` is ignored after its size and digest
+   have been checked. One named nowhere refuses the file, as before.
+3. A browser without SHA-256 gets a message of its own; the check is never left
+   out.
+4. The contract does not say what `files` means in the single JSON form, which
+   has no other files. The same rule is applied: an empty list is fine, a list
+   that names a file is refused.
+
+**D93 `producer`, `masked` and masked packages (section 7b).**
+
+1. `producer` decides nothing and is not shown.
+2. A snapshot is called masked when its top level says `masked: true` and every
+   `bssid` and `mld_address` of the scans that were read has the form
+   `02:4d:4b:xx:xx:xx`. The values are looked at as written: one that is no
+   address is another form. With no address at all the manifest's word stands.
+3. Then a line near the top of the page, on every view and in both PDFs, says
+   that names and addresses were replaced before the file was saved. It promises
+   nothing more.
+4. With an address of another form the line says instead that the file calls
+   itself masked and that its names and addresses may be real. Everything else,
+   the masked PDF included, is as for a file that is not masked.
+5. Any other value of `masked` is no claim and is not mentioned, and neither are
+   made-up addresses in a file without the key.
+
+**D94 The masked PDF of a masked package keeps the file's numbers (amends
+D30).**
+
+1. Network names of the exact form `network_<n>`, and site and area names of the
+   form `site_<n>` or `area_<n>`, are kept: n a whole number from 1 without
+   leading zeros, and no larger than a number can hold exactly. Page and PDF then
+   agree.
+2. Every other name, and a network without one, gets the next token whose number
+   no kept name of the file uses. The names of all scans are collected first.
+3. Files that are not masked packages by D93.2 are masked as before, whatever
+   their names look like.
+
+**D95 Security that cannot be compared is said (section 5.3c; amends D64.5).**
+When no BSS of the connected network has a label to compare, the Connected card
+says so and for how many BSS the label is missing and why. Before, it said
+nothing.
+
+## The deploy tool's own dependencies
+
+**D96 `ws` is held at 8.23.4 in the deploy tool (amends D85).** New high
+advisories cover `ws` up to 8.23.3. The deploy tool pins 8.23.1 through
+miniflare, and so does the newest wrangler (4.177.0). `tools/deploy/package.json`
+therefore overrides `ws` with 8.23.4, a patch release; wrangler stays at 4.171.0
+and the audit step stays as strict as it was. The override goes when a wrangler
+release brings a fixed `ws` itself. The viewer has no `ws` in what it serves.

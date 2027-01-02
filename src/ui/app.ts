@@ -30,7 +30,7 @@ import { icon, type IconName } from "./icons";
 import { notesSection } from "./notes";
 import { PRINT_BAR_WIDTH, detailsCard, distributionSection, overviewTiles } from "./overview";
 import { detectNamedPages, portraitPrint, removePageFooter, setPageFooter, setupPrint } from "./print";
-import { defaultScan, scanList, scanTitle, signalChart, snapshotHeader, snapshotNoteItems, statsTable, warmupOnlyText } from "./snapshot";
+import { defaultScan, maskedBanner, scanList, scanTitle, signalChart, snapshotHeader, snapshotNoteItems, statsTable, warmupOnlyText } from "./snapshot";
 import { sponsorBlock } from "./sponsor";
 import { SORT_KEYS, networkTable, planColumns, sortNetworks, type SortKey } from "./table";
 
@@ -226,7 +226,7 @@ function reportIso(): string | undefined {
 /** The report's date: the viewer's local date, or in a masked report the date as written (no zone of the printing machine, D16). */
 function reportDate(): string {
   const iso = reportIso();
-  if (iso === undefined) return state.doc ? t("value.unknown") : "";
+  if (iso === undefined) return "";
   return state.masked ? (isStamp(iso) ? iso.slice(0, 10) : t("value.unknown")) : (localTime(iso).date ?? iso.slice(0, 10));
 }
 
@@ -493,7 +493,7 @@ function drawResults(): void {
   // One masker for the whole document, seeded in file order so a token names
   // the same thing in every section and every scan (D30).
   if (state.masked) {
-    const m = createMasker();
+    const m = createMasker(doc.kind === "snapshot" && doc.bundle.masked === "yes");
     if (doc.kind === "snapshot") m.seedBundle(doc.bundle);
     else m.seedRecord(doc.record);
     masker = m;
@@ -520,6 +520,8 @@ function drawResults(): void {
     return;
   }
   const bundle = doc.bundle;
+  const banner = maskedBanner(bundle);
+  if (banner) resultsEl.append(banner);
   if (state.printing) {
     // E2: the snapshot summary, then the selected scan's report.
     renderSnapshotSummary(resultsEl, bundle);
@@ -581,8 +583,8 @@ function renderSnapshotSummary(container: HTMLElement, bundle: SnapshotBundle): 
         "ul",
         { class: "legend", "aria-label": t("chart.legend") },
         h("li", { class: "pill" }, h("span", { class: "swatch swatch-hue", "aria-hidden": "true" }), t(state.masked ? "chart.legend_hue_masked" : "chart.legend_hue")),
-        h("li", { class: "pill" }, h("span", { class: "swatch swatch-point", "aria-hidden": "true" }), t(s.deliveryTimes ? "snapshot.legend_listed" : "snapshot.legend_fresh")),
-        s.deliveryTimes ? null : h("li", { class: "pill" }, h("span", { class: "swatch swatch-ring", "aria-hidden": "true" }), t("snapshot.legend_repeat")),
+        h("li", { class: "pill" }, h("span", { class: "swatch swatch-point", "aria-hidden": "true" }), t(s.times === "heard" ? "snapshot.legend_fresh" : "snapshot.legend_listed")),
+        s.times === "heard" ? h("li", { class: "pill" }, h("span", { class: "swatch swatch-ring", "aria-hidden": "true" }), t("snapshot.legend_repeat")) : null,
         s.stats.some((st) => st.undecided) ? h("li", { class: "pill" }, h("span", { class: "swatch swatch-ring swatch-dashed", "aria-hidden": "true" }), t("snapshot.legend_undecided")) : null,
         bundle.warmupScans ? h("li", { class: "pill" }, h("span", { class: "swatch swatch-warmup", "aria-hidden": "true" }), t("snapshot.legend_warmup")) : null,
       ),

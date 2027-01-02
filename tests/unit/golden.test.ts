@@ -169,7 +169,7 @@ describe("linux/android-snapshot-synthetic-v1.json (5.5, 6, 7; D71)", () => {
 
   it("meets the delivery-time test: each scan's values lie within 0.13 ms", () => {
     const summary = summarise(bundle);
-    expect(summary.deliveryTimes).toBe(true);
+    expect(summary.times).toBe("delivered");
     const spread = (r: (typeof records)[number]) => {
       const times = r.networks.map((n) => (n.lastSeenBoottimeS.kind === "value" ? n.lastSeenBoottimeS.value : NaN));
       return Math.round((Math.max(...times) - Math.min(...times)) * 1e6);

@@ -81,8 +81,7 @@ const cutCode = (pair: string): string => {
 /** `field=code` pairs the reader did not recognise, each once. Any text can stand in them: a masked report gives their number only (D79). */
 export function unknownCodes(record: ScanRecord): string[] {
   const seen = new Set<string>();
-  // A platform without a code was too long to use; the note on such fields names it (D80).
-  if (!record.sourcePlatform.recognised && record.sourcePlatform.code) seen.add(`source_platform=${record.sourcePlatform.code}`);
+  if (!record.sourcePlatform.recognised) seen.add(`source_platform=${record.sourcePlatform.code}`);
   if (record.source.kind === "value") {
     const { origin } = sourceOf(record.source.value);
     if (!origin.recognised) seen.add(`source=${origin.code}`);
@@ -92,7 +91,6 @@ export function unknownCodes(record: ScanRecord): string[] {
       const f = get(n);
       if (f.kind === "value" && !f.value.recognised) seen.add(`${name}=${f.value.code}`);
     }
-    if (n.generation.kind === "value" && !n.generation.value.recognised) seen.add(`generation=${n.generation.value.n}`);
     for (const [name, f] of [["akm_suites", n.akmSuites], ["pairwise_ciphers", n.pairwiseCiphers]] as const) {
       if (f.kind === "value") for (const c of f.value) if (!c.recognised) seen.add(`${name}=${c.code}`);
     }

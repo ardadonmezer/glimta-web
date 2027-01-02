@@ -8,16 +8,15 @@ replaced and its row updated in the same commit.
 `scripts/check-provenance.mjs` (`npm run check:provenance`, run in CI before
 the tests) reads every table marked `provenance-table` in this file and in
 `fixtures/handoff/PROVENANCE.md`, and fails if any listed file's sha256
-differs from the value recorded. The contract is **not frozen** (it says so
-itself): the hash pins the revision this viewer was written against, not a
-final text.
+differs from the value recorded. The hash pins the revision of the contract
+this viewer was written against; a later revision gets a new file and a new row.
 
 ## Contract, design tokens, vendor table
 
 <!-- provenance-table -->
 | file | sha256 | revision | source |
 |---|---|---|---|
-| `schema/shared-export-schema-v1-draft.md` | `0b5ea11c83f32030d4c08ce3617231b490b5d2f06c00a526ebe0fd42861dfef4` | v1 draft, rev 16 (2026-12-24), 65282 bytes | shared contract (owned by the Linux project); delivered inside the maintainer's task message and verified by this sha256 (D62) |
+| `schema/shared-export-schema-v1-rev17.md` | `e9fb734cc5a69307fba7020c9f8ac2da6613a44e35deb6921d401f718b274cba` | v1, rev 17 (2027-01-01), 97679 bytes | shared contract (owned by the Linux project); copied from the hand-over folder and verified by this sha256 (D88) |
 | `schema/design-tokens-v1.json` | `40c9054f8459dc6aefb80537cd98c7d99cc1330f0638996d42d6aa7e16ef163b` | version 1, revision 2 | shared contract; copied from the `contract/` folder of the Glimta for Android repository at `ef5f3fe` |
 | `schema/oui.tsv` | `7827b1a19b0a026a5ba81b82999fcef7cbb6d6b6ed3612c806c739b0d7e87f62` | IEEE MA-L + MA-M + MA-S, fetched 2026-09-02T11:00:31Z | `glimta/core/data/oui.tsv` in `glimta` at `d47b022` (the hash contract 5.5 names) |
 | `schema/oui-meta.json` | `7279a48d4d870f3ed14593aa6149a0e3d9da338fafd5ffd1fb8e07ad49e054ed` | as `oui.tsv` | `glimta/core/data/oui-meta.json` in `glimta` at `d47b022` |
@@ -42,6 +41,10 @@ its sha256 (`0b5ea11c...dfef4`) and size (65282 bytes, LF) equal the announced
 values. An interim rev 16 (sha256 starting `217576ab`, 64553 bytes) is invalid
 and was never used. The vector files rev 16 names are for writers and
 parsers and are not vendored here (docs/DECISIONS.md, D62).
+
+Rev 17 replaced rev 16 on 2027-01-02, as a byte copy from the hand-over folder
+(docs/DECISIONS.md, D88). Until then the file was called
+`shared-export-schema-v1-draft.md`.
 
 The Phase 1 `export-schema-v3.md` (derived from Linux code at `f71679a`) is
 gone: the shared contract replaces it.

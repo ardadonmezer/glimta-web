@@ -14,7 +14,7 @@ const num =
   (v: unknown): boolean =>
     typeof v === "number" && v >= lo && v <= hi;
 
-/** The numeric per-BSS fields, limits included. `generation` has no range in 3.6: an int outside 4..7 is an unknown code. */
+/** The numeric per-BSS fields, limits included. */
 export const NUMERIC_FIELDS: Record<string, (v: unknown) => boolean> = {
   freq_mhz: int(100, 100000),
   center_freq_mhz: int(100, 100000),
@@ -23,11 +23,11 @@ export const NUMERIC_FIELDS: Record<string, (v: unknown) => boolean> = {
   width_mhz: (v) => WIDTHS.includes(v as number),
   signal_dbm: num(-130, 30),
   last_seen_boottime_s: num(0, 9999999999),
-  age_s: num(0, 9999999999), // not in rev 16 (D76)
+  age_s: (v) => Number.isFinite(v) && (v as number) >= 0, // 3.2: no upper limit
   station_count: int(0, 65535),
   channel_utilisation: int(0, 255),
-  mlo_link_id: int(0, 14), // 3.2, 4.3
-  generation: Number.isInteger,
+  mlo_link_id: int(0, 14),
+  generation: int(4, 7),
 };
 
 /** Whether `key` is a numeric field whose value (not null) cannot be used. */
