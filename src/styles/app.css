@@ -410,6 +410,12 @@ select:hover {
   margin: var(--space-3) 0 0;
 }
 
+/* The line on a file that calls itself masked (D93). */
+.masked-file {
+  padding: var(--space-3) var(--space-4);
+  margin: 0 0 var(--space-4);
+}
+
 /* ---------- chips ---------- */
 .chip {
   display: inline-block;

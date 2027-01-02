@@ -124,6 +124,7 @@ describe("limits are enforced on real output, not on the declared sizes", () => 
     // Rewrite the central directory's uncompressed size of entry 1 to 1024.
     const cd = zip.lastIndexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]));
     zip.writeUInt32LE(1024, cd + 24);
+    zip.writeUInt32LE(1024, zip.readUInt32LE(cd + 42) + 22); // the local header tells the same lie (D91)
     const t0 = Date.now();
     expect(await refusal(new Uint8Array(zip))).toMatchObject({ code: "zip", reason: "entry_too_large" });
     expect(Date.now() - t0).toBeLessThan(5000);
@@ -146,6 +147,8 @@ describe("limits are enforced on real output, not on the declared sizes", () => 
     const cd2 = cd + shift;
     patched.writeUInt32LE(bomb.length, cd2 + 20);
     patched.writeUInt32LE(1024, cd2 + 24);
+    patched.writeUInt32LE(bomb.length, local + 18); // the local header tells the same lie (D91)
+    patched.writeUInt32LE(1024, local + 22);
     const eocd = patched.length - 22;
     patched.writeUInt32LE(patched.readUInt32LE(eocd + 16) + shift, eocd + 16);
     const t0 = Date.now();

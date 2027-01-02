@@ -1,6 +1,6 @@
 /** Why a file was refused, in words, and its problem list (docs/DECISIONS.md, D81). */
 import { t } from "../i18n";
-import { MAX_NETWORKS, MAX_PROBLEMS, MAX_SCANS, MAX_TOTAL_NETWORKS, cut } from "../reader/limits";
+import { MAX_DEPTH, MAX_NETWORKS, MAX_PROBLEMS, MAX_SCANS, MAX_TOTAL_NETWORKS, cut } from "../reader/limits";
 import { MAX_FILE_BYTES } from "../reader/read";
 import type { ReadError } from "../reader/types";
 import { h } from "./dom";
@@ -11,8 +11,8 @@ export const MAX_MB = Math.round(MAX_FILE_BYTES / 1024 / 1024);
 const MAX_FOUND_CHARS = 120;
 
 export function errorText(error: ReadError): string {
-  const key = error.code === "zip" ? `error.zip.${error.reason}` : error.code === "bundle_version" && error.version !== undefined ? "error.bundle_version_newer" : `error.${error.code}`;
-  return t(key, { version: error.version ?? "", found: cut(error.found ?? "", MAX_FOUND_CHARS), minimum: 3, current: 3, bundle: 1, mb: MAX_MB, networks: MAX_NETWORKS, scans: MAX_SCANS, entries: MAX_TOTAL_NETWORKS });
+  const key = error.code === "zip" || error.code === "files" ? `error.${error.code}.${error.reason}` : error.code === "bundle_version" && error.version !== undefined ? "error.bundle_version_newer" : `error.${error.code}`;
+  return t(key, { version: error.version ?? "", found: cut(error.found ?? "", MAX_FOUND_CHARS), minimum: 3, current: 3, bundle: 1, mb: MAX_MB, networks: MAX_NETWORKS, scans: MAX_SCANS, depth: MAX_DEPTH, entries: MAX_TOTAL_NETWORKS });
 }
 
 /** The first `room` problems as list items, then how many are left out. */

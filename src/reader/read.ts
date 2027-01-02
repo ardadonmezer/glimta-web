@@ -3,7 +3,7 @@
  * (contract section 3) or a snapshot bundle (section 7). For a scan record:
  * version gate, upgrade chain, shape check, then the typed record with the
  * no-value rules of section 4 applied field by field (docs/DECISIONS.md,
- * D23, D27, D70, D72). The contract is schema/shared-export-schema-v1-draft.md.
+ * D23, D27, D70, D72, D90). The contract is schema/shared-export-schema-v1-rev17.md.
  *
  * Errors carry codes, not sentences; the wording lives in the locale file.
  */
@@ -16,6 +16,7 @@ import {
   GENERATION_IE,
   GENERATION_IGNORED,
   GROUP_CIPHERS,
+  HEARD_BASIS,
   MFP,
   PLATFORMS,
   SECURITY_LABELS,
@@ -24,11 +25,12 @@ import {
   sourceOf,
   type Coded,
 } from "./enums";
+import { checkFiles, readFileList } from "./files";
 import { MANIFEST, entryNameProblem, isZip, readEntries } from "./zip";
 import { NUMERIC_FIELDS, OBSERVATION_FIELDS, isUnusable } from "./ranges";
-import { MAX_LIST, MAX_NAME_CHARS, MAX_NETWORKS, MAX_SCANS, MAX_STAMP_CHARS, MAX_TEXT_CHARS, MAX_TOTAL_NETWORKS, Problems } from "./limits";
+import { MAX_DEPTH, MAX_LIST, MAX_NETWORKS, MAX_SCANS, MAX_STAMP_CHARS, MAX_TEXT_CHARS, MAX_TOTAL_NETWORKS, Problems, deeperThan, longerThan } from "./limits";
 import { BSSID_RE } from "../vendor/mac";
-import { ScanReadError, type BundleScan, type Field, type NetworkRecord, type Place, type ReadError, type ScanDocument, type ScanRecord, type SnapshotBundle } from "./types";
+import { ScanReadError, type BundleScan, type Field, type HeardBasis, type NetworkRecord, type Place, type ReadError, type ScanDocument, type ScanRecord, type SnapshotBundle } from "./types";
 
 /** The schema version this reader is written against. */
 export const CURRENT_SCHEMA = 3;
@@ -53,13 +55,15 @@ const isStr = (v: unknown): v is string => typeof v === "string";
 const isBool = (v: unknown): v is boolean => typeof v === "boolean";
 const isStrList = (v: unknown): v is string[] => Array.isArray(v) && v.every(isStr);
 /** A text short enough to use (D80); a longer one is unknown, as a wrong type is. */
-const isText = (v: unknown): v is string => isStr(v) && v.length <= MAX_TEXT_CHARS;
+const isText = (v: unknown): v is string => isStr(v) && !longerThan(v, MAX_TEXT_CHARS);
 const isTextList = (v: unknown): v is string[] => Array.isArray(v) && v.every(isText);
 const isObj = (v: unknown): v is Raw => typeof v === "object" && v !== null && !Array.isArray(v);
 /** Whole bytes in hex, in either case (3.3, D72). */
 const isHex = (v: unknown): v is string => isText(v) && /^(?:[0-9a-f]{2})+$/i.test(v);
 /** Six pairs of hex digits with colons, in either case (D70, D72). */
 const isAddress = (v: unknown): v is string => isStr(v) && BSSID_RE.test(v);
+/** 3.1, 7b: any other word is as good as no key. */
+const isHeardBasis = (v: unknown): v is HeardBasis => (HEARD_BASIS as readonly unknown[]).includes(v);
 const BASIS_PARTS = ["ie", "ignored"] as const;
 /** Whether a part of generation_basis holds something that is neither a code nor null. */
 const basisPartWrong = (basis: Raw, part: string): boolean => Object.hasOwn(basis, part) && basis[part] !== null && !isText(basis[part]);
@@ -77,6 +81,7 @@ const TOP_REQUIRED: Record<string, (v: unknown) => boolean> = {
 const TOP_OPTIONAL: Record<string, (v: unknown) => boolean> = {
   interface: isText,
   source: isText,
+  last_heard_basis: isHeardBasis,
   not_available_fields: isTextList,
   not_applicable_fields: isTextList,
 };
@@ -105,7 +110,7 @@ const NET_OPTIONAL: Record<string, (v: unknown) => boolean> = {
   not_applicable_fields: isTextList,
 };
 /** D70: of the wrong type, these read as if the key were absent - no claim, never false. */
-const ABSENT_IF_WRONG: readonly string[] = ["encrypted", "associated", "wps", "ft", "bss_transition", "rm_neighbor_report"];
+const ABSENT_IF_WRONG: readonly string[] = ["encrypted", "associated", "wps", "ft", "bss_transition", "rm_neighbor_report", "last_heard_basis"];
 const LISTS = ["not_available_fields", "not_applicable_fields"] as const;
 const CODE_LISTS = ["akm_suites", "pairwise_ciphers"] as const;
 const TOP_KNOWN = new Set(["schema_version", ...Object.keys(TOP_REQUIRED), ...Object.keys(TOP_OPTIONAL)]);
@@ -116,6 +121,7 @@ export const isFieldName = (name: string): boolean => TOP_KNOWN.has(name) || NET
 const MLD_FIELDS = ["mld_address", "mlo_link_id"];
 
 const show = (v: unknown): string => {
+  if (deeperThan(v, MAX_DEPTH)) return "...";
   const text = JSON.stringify(v) ?? String(v);
   return text.length > 60 ? text.slice(0, 57) + "..." : text;
 };
@@ -123,6 +129,14 @@ const show = (v: unknown): string => {
 /** Throw `too_large` for a file over the limit; the check runs before reading. */
 export function checkSize(bytes: number): void {
   if (bytes > MAX_FILE_BYTES) throw new ScanReadError({ code: "too_large" });
+}
+
+/** UTF-8 without a byte order mark; anything else is no JSON (3, D90). The mark is kept, and JSON.parse refuses it. */
+const decode = (bytes: Uint8Array): string => new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+
+/** Adds a problem when a required text is too long. */
+function checkLength(problems: Problems, name: string, value: unknown, max: number): void {
+  if (isStr(value) && longerThan(value, max)) problems.add(() => `${name} is longer than ${max} characters: ${show(value)}`);
 }
 
 function parse(text: string): unknown {
@@ -170,8 +184,8 @@ function validate(record: Raw): Problems {
     if (!(key in record)) problems.add(() => `missing ${key}`);
     else if (!ok(record[key])) problems.add(() => `${key} has the wrong type: ${show(record[key])}`);
   }
-  const stamp = record["scanned_at"];
-  if (isStr(stamp) && stamp.length > MAX_STAMP_CHARS) problems.add(() => `scanned_at is longer than ${MAX_STAMP_CHARS} characters: ${show(stamp)}`);
+  checkLength(problems, "scanned_at", record["scanned_at"], MAX_STAMP_CHARS);
+  checkLength(problems, "source_platform", record["source_platform"], MAX_TEXT_CHARS);
   const networks = Array.isArray(record["networks"]) ? (record["networks"] as unknown[]) : [];
   networks.forEach((network, i) => {
     if (!isObj(network)) {
@@ -301,7 +315,7 @@ function network(raw: Raw, recordLists: Lists, context: { linux010: boolean; mld
     ageS: field(raw, "age_s", lists, num),
     encrypted: field(raw, "encrypted", lists, bool),
     security: field(raw, "security", lists, code(SECURITY_LABELS)),
-    generation: field(raw, "generation", lists, (v) => ({ n: Number(v), recognised: Number(v) >= 4 && Number(v) <= 7 })),
+    generation: field(raw, "generation", lists, num),
     generationIe: basisField(raw, "ie", GENERATION_IE, lists),
     generationIgnored: basisField(raw, "ignored", GENERATION_IGNORED, lists),
     associated: field(raw, "associated", lists, bool),
@@ -343,6 +357,7 @@ function isLinux010(record: Raw, networks: Raw[]): boolean {
 
 /** A parsed JSON value -> typed scan record, or throw ScanReadError. */
 export function readScanData(data: unknown): ScanRecord {
+  if (deeperThan(data, MAX_DEPTH)) throw new ScanReadError({ code: "too_deep" });
   const { record, original } = upgrade(data);
   // Counted before anything looks at the networks (D80).
   if (Array.isArray(record["networks"]) && record["networks"].length > MAX_NETWORKS) throw new ScanReadError({ code: "too_many_networks", found: String(record["networks"].length) });
@@ -360,33 +375,32 @@ export function readScanData(data: unknown): ScanRecord {
     schemaVersion: CURRENT_SCHEMA,
     originalSchemaVersion: original,
     scannedAt: String(record["scanned_at"]),
-    sourcePlatform: platform(record["source_platform"]),
+    sourcePlatform: coded(String(record["source_platform"]), PLATFORMS),
     interface: field(record, "interface", lists, String, TOP_OPTIONAL),
     source: field(record, "source", lists, String, TOP_OPTIONAL),
+    heardBasis: isHeardBasis(record["last_heard_basis"]) ? record["last_heard_basis"] : undefined,
     notAvailable,
     notApplicable,
     networks: rawNetworks.map((n) => network(n, lists, { linux010, mldEvidence })),
-    unusable: [...(isText(record["source_platform"]) ? [] : ["source_platform"]), ...unusableKeys(record, TOP_OPTIONAL, lists).filter((k) => TOP_KNOWN.has(k))],
+    unusable: unusableKeys(record, TOP_OPTIONAL, lists).filter((k) => TOP_KNOWN.has(k)),
     cutLists: cutLists(record, LISTS),
     unknownKeys: Object.keys(record).filter((k) => !TOP_KNOWN.has(k)),
     linux010,
   };
 }
 
-/** A platform code; one too long to use is unknown and carries no code (D80). */
-const platform = (v: unknown): Coded => coded(isText(v) ? v : "", PLATFORMS);
-
 /** Parsed text -> typed scan record, or throw ScanReadError. A bundle is refused here. */
 export function readScan(text: string): ScanRecord {
   return readScanData(parse(text));
 }
 
-const BUNDLE_KNOWN = new Set(["kind", "bundle_version", "source_platform", "meta", "scans"]);
+const BUNDLE_KNOWN = new Set(["kind", "bundle_version", "source_platform", "meta", "scans", "files", "producer", "masked"]);
 const isPlace = (v: unknown): v is { id: string; name: string } => isObj(v) && isStr(v["id"]) && isStr(v["name"]);
 
-/** Section 7's two gates: the kind, and the bundle version ("made by a newer Glimta" above ours). */
+/** Section 7's two gates: the kind, and the bundle version ("made by a newer Glimta" above ours; no whole number from 1 is invalid). */
 export function checkBundleGate(data: Raw): void {
   const kind = data["kind"];
+  if (kind === undefined) throw new ScanReadError({ code: "not_package" });
   if (kind !== "snapshot") throw new ScanReadError({ code: "bundle_kind", found: show(kind) });
   const version = data["bundle_version"];
   if (version !== BUNDLE_VERSION) {
@@ -397,11 +411,24 @@ export function checkBundleGate(data: Raw): void {
 /** A scan entry that could not be parsed as JSON (a zip entry); read as an invalid scan, not fatal. */
 export const NOT_JSON: unique symbol = Symbol("not-json");
 
+/** 7b: the form of an address made up for a masked package. */
+const MADE_UP_RE = /^02:4d:4b(:[0-9a-f]{2}){3}$/i;
+
+/** 7b, D93: whether the scans that were read bear out the file's `masked`. Looked at as written, so that no odd value slips by. */
+function maskedState(claim: unknown, rawScans: unknown[], scans: BundleScan[]): SnapshotBundle["masked"] {
+  if (claim !== true) return undefined;
+  const madeUp = (v: unknown): boolean => isStr(v) && MADE_UP_RE.test(v);
+  const borneOut = scans.every((s) => !s.ok || ((rawScans[s.index] as Raw)["networks"] as Raw[]).every((n) => madeUp(n["bssid"]) && ((n["mld_address"] ?? null) === null || madeUp(n["mld_address"]))));
+  return borneOut ? "yes" : "doubtful";
+}
+
 /** Section 7: a snapshot bundle. One invalid scan is marked, not fatal (D27). */
 export function readBundleData(data: Raw): SnapshotBundle {
   checkBundleGate(data);
 
   const problems = new Problems();
+  const { scans: _scans, ...rest } = data;
+  if (deeperThan(rest, MAX_DEPTH)) problems.add(() => `nested deeper than ${MAX_DEPTH} levels`);
   const meta = data["meta"];
   if (!isObj(meta)) problems.add(() => "missing meta");
   const m: Raw = isObj(meta) ? meta : {};
@@ -412,6 +439,11 @@ export function readBundleData(data: Raw): SnapshotBundle {
     for (const key of ["started_at", "ended_at"]) {
       if (!(key in m)) problems.add(() => `missing meta.${key}`);
       else if (!isStr(m[key])) problems.add(() => `meta.${key} has the wrong type: ${show(m[key])}`);
+      checkLength(problems, `meta.${key}`, m[key], MAX_STAMP_CHARS);
+    }
+    for (const key of ["site", "area"]) {
+      const place = m[key];
+      if (isPlace(place)) for (const part of ["id", "name"] as const) checkLength(problems, `meta.${key}.${part}`, place[part], MAX_TEXT_CHARS);
     }
     if (!("warmup_scans" in m)) problems.add(() => "missing meta.warmup_scans");
     else if (!isInt(m["warmup_scans"]) || (m["warmup_scans"] as number) < 0) problems.add(() => `meta.warmup_scans is not a whole number >= 0: ${show(m["warmup_scans"])}`);
@@ -419,10 +451,15 @@ export function readBundleData(data: Raw): SnapshotBundle {
   if (!("scans" in data)) problems.add(() => "missing scans");
   else if (!Array.isArray(data["scans"])) problems.add(() => `scans has the wrong type: ${show(data["scans"])}`);
   if ("source_platform" in data && !isStr(data["source_platform"])) problems.add(() => `source_platform has the wrong type: ${show(data["source_platform"])}`);
+  checkLength(problems, "source_platform", data["source_platform"], MAX_TEXT_CHARS);
   if (problems.count) throw new ScanReadError({ code: "bundle_invalid", ...problems.report });
   const rawScans = data["scans"] as unknown[];
   if (rawScans.length > MAX_SCANS) throw new ScanReadError({ code: "too_many_scans", found: String(rawScans.length) });
-  const entries = rawScans.reduce((sum: number, raw) => sum + (isObj(raw) && Array.isArray(raw["networks"]) ? raw["networks"].length : 0), 0);
+  // 7b: a scan over its own limit is skipped and does not count; any other counts, also when it is skipped (D90).
+  const entries = rawScans.reduce((sum: number, raw) => {
+    const count = isObj(raw) && Array.isArray(raw["networks"]) ? raw["networks"].length : 0;
+    return sum + (count > MAX_NETWORKS ? 0 : count);
+  }, 0);
   if (entries > MAX_TOTAL_NETWORKS) throw new ScanReadError({ code: "too_many_entries", found: String(entries) });
 
   const warmupScans = m["warmup_scans"] as number;
@@ -439,7 +476,7 @@ export function readBundleData(data: Raw): SnapshotBundle {
         ok: false,
         error: err.error,
         warmup,
-        scannedAt: isStr(obj["scanned_at"]) && obj["scanned_at"].length <= MAX_STAMP_CHARS ? obj["scanned_at"] : undefined,
+        scannedAt: isStr(obj["scanned_at"]) && !longerThan(obj["scanned_at"], MAX_STAMP_CHARS) ? obj["scanned_at"] : undefined,
         networkCount: Array.isArray(obj["networks"]) ? obj["networks"].length : undefined,
       };
     }
@@ -448,29 +485,22 @@ export function readBundleData(data: Raw): SnapshotBundle {
     for (const s of scans) if (!s.ok) problems.add(() => `scans[${s.index}]: ${describe(s.error)}`);
     throw new ScanReadError({ code: "bundle_no_valid_scan", ...problems.report });
   }
-  // A text of the meta too long to use is unknown, by name in the notes (D80).
-  const unusable: string[] = [];
-  const usable = (name: string, value: string, max = MAX_TEXT_CHARS): string | undefined => {
-    if (value.length <= max) return value;
-    unusable.push(name);
-    return undefined;
-  };
   const place = (key: string): Place | undefined => {
     const p = m[key];
-    return isPlace(p) ? { id: usable(`${key}.id`, p.id), name: usable(`${key}.name`, p.name, MAX_NAME_CHARS) } : undefined;
+    return isPlace(p) ? { id: p.id, name: p.name } : undefined;
   };
-  if (isStr(data["source_platform"])) usable("source_platform", data["source_platform"]);
   return {
     kind: "snapshot",
     bundleVersion: BUNDLE_VERSION,
-    sourcePlatform: isStr(data["source_platform"]) ? platform(data["source_platform"]) : undefined,
+    sourcePlatform: isStr(data["source_platform"]) ? coded(data["source_platform"], PLATFORMS) : undefined,
     site: place("site")!,
     area: place("area"),
-    startedAt: usable("started_at", m["started_at"] as string),
-    endedAt: usable("ended_at", m["ended_at"] as string),
+    startedAt: m["started_at"] as string,
+    endedAt: m["ended_at"] as string,
+    heardBasis: isHeardBasis(m["last_heard_basis"]) ? m["last_heard_basis"] : undefined,
     warmupScans,
     scans,
-    unusable,
+    masked: maskedState(data["masked"], rawScans, scans),
     unknownKeys: Object.keys(data).filter((k) => !BUNDLE_KNOWN.has(k)),
   };
 }
@@ -485,7 +515,13 @@ function describe(error: ReadError): string {
 /** Bytes -> a scan record or a snapshot bundle, a zip told by its signature (addendum Z2). */
 export async function readDocumentBytes(bytes: Uint8Array): Promise<ScanDocument> {
   if (isZip(bytes)) return { kind: "snapshot", bundle: await readZipBundle(bytes) };
-  return readDocument(new TextDecoder("utf-8").decode(bytes));
+  let text: string;
+  try {
+    text = decode(bytes);
+  } catch {
+    throw new ScanReadError({ code: "not_json" });
+  }
+  return readDocument(text);
 }
 
 /** Section 7a: the manifest is the section 7 object with `scan_files` instead of `scans`. */
@@ -495,7 +531,7 @@ export async function readZipBundle(bytes: Uint8Array): Promise<SnapshotBundle> 
   if (!manifestBytes) throw new ScanReadError({ code: "zip", reason: "manifest_missing" });
   let manifest: unknown;
   try {
-    manifest = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(manifestBytes));
+    manifest = JSON.parse(decode(manifestBytes));
   } catch {
     throw new ScanReadError({ code: "zip", reason: "manifest_invalid", problems: ["manifest.json is not JSON"] });
   }
@@ -519,16 +555,21 @@ export async function readZipBundle(bytes: Uint8Array): Promise<SnapshotBundle> 
     if (seen.has(name.toLowerCase())) throw new ScanReadError({ code: "zip", reason: "bad_name", found: name, problems: ["the name repeats another, ignoring case"] });
     seen.add(name.toLowerCase());
   }
-  for (const name of entries.keys()) if (name !== MANIFEST && !listed.includes(name)) throw new ScanReadError({ code: "zip", reason: "unlisted", found: name });
   for (const name of listed) if (!entries.has(name)) throw new ScanReadError({ code: "zip", reason: "missing_entry", found: name });
+  // 7a, 7b: a file named only in `files` is checked and then ignored; one named nowhere refuses the package (D92).
+  const present = [...entries.keys()].filter((name) => name !== MANIFEST);
+  const hasFiles = "files" in manifest;
+  const named = new Set([...listed, ...(hasFiles && Array.isArray(manifest["files"]) ? manifest["files"].map((f: unknown) => (isObj(f) ? f["name"] : undefined)) : [])]);
+  for (const name of present) if (!named.has(name)) throw new ScanReadError({ code: "zip", reason: "unlisted", found: name });
+  if (hasFiles) await checkFiles(readFileList(manifest["files"], present), entries);
   const scans = listed.map((name) => {
     try {
-      return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(entries.get(name)!)) as unknown;
+      return JSON.parse(decode(entries.get(name)!)) as unknown;
     } catch {
       return NOT_JSON;
     }
   });
-  const { scan_files: _files, ...rest } = manifest;
+  const { scan_files: _names, files: _files, ...rest } = manifest;
   try {
     return readBundleData({ ...rest, scans });
   } catch (err) {
@@ -549,7 +590,9 @@ export function readDocument(text: string): ScanDocument {
     const files = "scan_files" in data;
     if (scans && files) throw new ScanReadError({ code: "bundle_invalid", problems: ["the object carries both scans and scan_files"] });
     if (files) throw new ScanReadError({ code: "manifest_alone" });
-    if (!scans) checkBundleGate(data);
+    checkBundleGate(data);
+    // The single JSON form holds no other file, so a list that names one does not hold (D92).
+    if ("files" in data) readFileList(data["files"], []);
     return { kind: "snapshot", bundle: readBundleData(data) };
   }
   return { kind: "scan", record: readScanData(data) };

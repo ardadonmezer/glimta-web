@@ -255,7 +255,7 @@ function row(n: NetworkRecord, options: TableOptions, state: { dashes: boolean; 
   const generationTitle = n.generationIe.kind === "value" ? t("table.generation_basis", { ie: n.generationIe.value.recognised ? t(`source.generation.${n.generationIe.value.code}`) : t("value.unknown") }) : undefined;
   const ignored = n.generationIgnored.kind === "value" ? (n.generationIgnored.value.recognised ? t(`source.ignored.${n.generationIgnored.value.code}`) : t("value.unknown")) : undefined;
   const genTitle = [generationTitle, ignored].filter(Boolean).join(" ") || undefined;
-  cells.generation = n.generation.kind === "value" ? h("td", { class: "col-generation", title: genTitle }, n.generation.value.recognised ? chip(generationText(n.generation.value), "chip-generation") : t("value.unknown")) : (() => {
+  cells.generation = n.generation.kind === "value" ? h("td", { class: "col-generation", title: genTitle }, chip(generationText(n.generation.value), "chip-generation")) : (() => {
     const c = missing(n.generation.kind, "col-generation");
     if (genTitle) c.title = c.title ? `${c.title}. ${genTitle}` : genTitle;
     return c;

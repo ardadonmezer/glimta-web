@@ -250,7 +250,7 @@ describe("rule 5: bssid", () => {
   });
 
   it("the same network matches across scans, whatever the case", () => {
-    const at = (bssid: string, i: number): Raw => scan([{ bssid, ssid: "Orchard", signal_dbm: -50 - i, last_seen_boottime_s: 10 * i }], { scanned_at: `2026-12-20T10:00:0${i}+00:00` });
+    const at = (bssid: string, i: number): Raw => scan([{ bssid, ssid: "Orchard", signal_dbm: -50 - i, last_seen_boottime_s: 10 * i }], { scanned_at: `2026-12-20T10:00:0${i}+00:00`, last_heard_basis: "heard" });
     const b = openBundle([at(A.toUpperCase(), 0), at(A, 1), at("02:00:00:70:00:0A", 2)]);
     const s = summarise(b);
     expect(s.stats.map((st) => [st.bssid, presenceText(st, s), st.values])).toEqual([[A, "reported as fresh in 3 of 3 scans", [-50, -51, -52]]]);

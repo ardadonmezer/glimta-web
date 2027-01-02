@@ -6,7 +6,7 @@ type Raw = Record<string, unknown>;
 const A = "00:00:01:00:00:01";
 const B = "00:00:01:00:00:02";
 const net = (bssid: string, ssid: string, signal: number | null, seen: number): Raw => ({ bssid, ssid, signal_dbm: signal, last_seen_boottime_s: seen, channel: 6, band: "2.4", freq_mhz: 2437, width_mhz: 20, center_freq_mhz: 2437 });
-const scan = (i: number, networks: Raw[]): Raw => ({ schema_version: 3, scanned_at: `2026-12-20T10:00:0${i}+00:00`, source_platform: "linux", networks });
+const scan = (i: number, networks: Raw[], extra: Raw = {}): Raw => ({ schema_version: 3, scanned_at: `2026-12-20T10:00:0${i}+00:00`, source_platform: "linux", networks, ...extra });
 const snapshot = (scans: Raw[], warmup: number): Buffer =>
   Buffer.from(JSON.stringify({ kind: "snapshot", bundle_version: 1, meta: { site: { id: "s", name: "Harbour" }, started_at: "2026-12-20T10:00:00+00:00", ended_at: "2026-12-20T10:00:09+00:00", warmup_scans: warmup }, scans }));
 const open = async (page: Page, file: Buffer): Promise<void> => {
@@ -14,8 +14,10 @@ const open = async (page: Page, file: Buffer): Promise<void> => {
   await openBytes(page, "snapshot.json", file, "application/json");
 };
 
+/** One value in a scan tells nothing by itself (D89): these scans say what their times are. */
+const HEARD: Raw = { last_heard_basis: "heard" };
 /** One network in every scan, one in the warm-up scan alone. */
-const ONE = snapshot([scan(0, [net(A, "Stays", -50, 1), net(B, "Early", -70, 1)]), scan(5, [net(A, "Stays", -52, 6)]), scan(8, [net(A, "Stays", -54, 9)])], 1);
+const ONE = snapshot([scan(0, [net(A, "Stays", -50, 1), net(B, "Early", -70, 1)], HEARD), scan(5, [net(A, "Stays", -52, 6)], HEARD), scan(8, [net(A, "Stays", -54, 9)], HEARD)], 1);
 /** Every network in a warm-up scan alone, with other scans that hold none. */
 const ALL = snapshot([scan(0, [net(A, "First", -50, 1), net(B, "Early", -70, 1)]), scan(5, [])], 1);
 /** Every scan is a warm-up scan. */

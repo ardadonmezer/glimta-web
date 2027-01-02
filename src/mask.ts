@@ -52,17 +52,34 @@ export interface SeededMasker extends Masker {
   seedBundle(bundle: SnapshotBundle): void;
 }
 
-export function createMasker(): SeededMasker {
+/** The names a masked package gives itself (contract 7b), and the number in them when it is one a token can have (D94). */
+const ownNumber = (name: string, pattern: RegExp): number | undefined => {
+  const n = Number(pattern.exec(name)?.[1]);
+  return Number.isSafeInteger(n) ? n : undefined;
+};
+const OWN_NETWORK = /^network_([1-9]\d*)$/;
+const OWN_PLACE = /^(?:site|area)_([1-9]\d*)$/;
+
+/** `keepOwn`: for a masked package, whose own names stay as they are, so that page and report agree (D94). */
+export function createMasker(keepOwn = false): SeededMasker {
   // SSID key -> token, and BSSID -> token for the per-BSSID (hidden / unnamed) ones; one counter (Mapping._new).
   const ssids = new Map<string, string>();
   const hidden = new Map<string, string>();
   let networkCounter = 0;
+  let areaCounter = 0;
+  // The numbers the file's own names hold; no other name gets one of them.
+  const takenNetworks = new Set<number>();
+  const takenAreas = new Set<number>();
   const aps = new Map<string, string>();
   const mlds = new Map<string, string>();
   const cards = new Map<string, string>();
   const areas = new Map<string, string>();
 
-  const next = (): string => `network_${++networkCounter}`;
+  const next = (): string => {
+    do networkCounter += 1;
+    while (takenNetworks.has(networkCounter));
+    return `network_${networkCounter}`;
+  };
   const tokenFrom = (table: Map<string, string>, prefix: string, key: string): string => {
     let token = table.get(key);
     if (!token) table.set(key, (token = `${prefix}${table.size + 1}`));
@@ -74,6 +91,22 @@ export function createMasker(): SeededMasker {
     if (n.ssid.kind === "value") return `s:${n.ssid.value}`;
     if (n.ssidHex !== undefined) return `x:${n.ssidHex}`;
     return undefined;
+  };
+  /** Keeps the file's own names before any other name gets a token. */
+  const keepNames = (bundle: SnapshotBundle): void => {
+    for (const scan of bundle.scans)
+      for (const n of scan.ok ? scan.record.networks : []) {
+        const number = n.hidden || n.ssid.kind !== "value" ? undefined : ownNumber(n.ssid.value, OWN_NETWORK);
+        if (number === undefined) continue;
+        ssids.set(nameKey(n)!, `network_${number}`);
+        takenNetworks.add(number);
+      }
+    for (const place of [bundle.site, bundle.area]) {
+      const number = place && ownNumber(place.name, OWN_PLACE);
+      if (number === undefined) continue;
+      areas.set(place!.name, place!.name);
+      takenAreas.add(number);
+    }
   };
 
   const masker: SeededMasker = {
@@ -92,7 +125,15 @@ export function createMasker(): SeededMasker {
     ap: (bssid) => tokenFrom(aps, "ap_", bssid),
     mld: (address) => tokenFrom(mlds, "mld_", address),
     card: (name) => tokenFrom(cards, "card_", name),
-    area: (name) => tokenFrom(areas, "area_", name),
+    area(name) {
+      let token = areas.get(name);
+      if (!token) {
+        do areaCounter += 1;
+        while (takenAreas.has(areaCounter));
+        areas.set(name, (token = `area_${areaCounter}`));
+      }
+      return token;
+    },
     source: (value) => value.split(":")[0]!.replace(MAC_IN_TEXT_RE, ""),
     text: (value) => value.replace(MAC_IN_TEXT_RE, ""),
     seedRecord(record) {
@@ -104,7 +145,8 @@ export function createMasker(): SeededMasker {
       }
     },
     seedBundle(bundle) {
-      for (const place of [bundle.site, bundle.area]) if (place?.name !== undefined) masker.area(place.name);
+      if (keepOwn) keepNames(bundle);
+      for (const place of [bundle.site, bundle.area]) if (place) masker.area(place.name);
       for (const scan of bundle.scans) if (scan.ok) masker.seedRecord(scan.record);
     },
   };

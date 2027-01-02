@@ -104,8 +104,8 @@ describe("closed lists (principle 4)", () => {
     for (const bad of ["WPA4", "WEP", "WPA/WPA", "wpa2"]) expect(label(bad), bad).toBe(false);
   });
 
-  it("generation outside 4..7 is kept and flagged", () => {
-    expect(readScan(minimal({}, { generation: 8 })).networks[0]!.generation).toEqual({ kind: "value", value: { n: 8, recognised: false } });
+  it("generation outside 4..7 is out of range: unknown (3.6)", () => {
+    expect(readScan(minimal({}, { generation: 8 })).networks[0]!.generation).toEqual({ kind: "unusable" });
   });
 });
 

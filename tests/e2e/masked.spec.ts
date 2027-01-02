@@ -67,6 +67,8 @@ const DOCUMENTS: Array<[string, () => Json]> = [
   ["a crowded scan", () => crowded()],
   ["a crowded snapshot", () => snapshot([crowded(), crowded(1), crowded(2)])],
   ["v3-linux.json", () => fixture("v3-linux.json")],
+  // Names that look like a masked package's own, in a file whose addresses do not bear the claim out (D93, D94).
+  ["a snapshot that wrongly calls itself masked", () => JSON.parse(JSON.stringify({ ...(snapshot([crowded(), crowded(1)]) as { [key: string]: Json }), masked: true }).replaceAll('"Quay"', '"network_9"').replaceAll('"Moss"', '"network_2"').replace('"Attic"', '"area_7"')) as Json],
   ["contract-snapshot.json", () => fixture("handoff/linux/contract-snapshot.json")],
 ];
 

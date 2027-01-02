@@ -25,14 +25,20 @@ export interface SnapshotOptions {
 }
 
 /** A local time with UTC in its tooltip; a masked report shows the stamp as written (D16), if it is one (D79). */
-function timeValue(iso: string | undefined, masked: boolean): HTMLElement {
-  if (masked || iso === undefined) return h("span", { class: "value mono" }, maskedStamp(iso));
+function timeValue(iso: string, masked: boolean): HTMLElement {
+  if (masked) return h("span", { class: "value mono" }, maskedStamp(iso));
   const when = localTime(iso);
   return h("span", { class: "value mono", title: utcText(iso) }, when.local ?? iso);
 }
 
-/** The name of a site or an area; one too long to use is "unknown" (D80). */
-const placeName = (place: Place, masker: Masker): HTMLElement => h("span", {}, ...(place.name === undefined ? [t("value.unknown")] : markedText(masker.area(place.name))));
+const placeName = (place: Place, masker: Masker): HTMLElement => h("span", {}, ...markedText(masker.area(place.name)));
+
+/** What a snapshot that calls itself masked says near its top, on every view and in the PDF (7b, D93). */
+export function maskedBanner(bundle: SnapshotBundle): HTMLElement | null {
+  if (!bundle.masked) return null;
+  const sure = bundle.masked === "yes";
+  return h("p", { class: sure ? "card masked-file" : "card masked-file warn-text" }, t(sure ? "masked.yes" : "masked.doubtful"));
+}
 
 /** D29, D58: file, site, area, started / ended, then duration, scan and warm-up counts and platform, as the overview's tiles. */
 export function snapshotHeader(bundle: SnapshotBundle, summary: SnapshotSummary, { masker, masked, file }: SnapshotOptions): HTMLElement {
@@ -47,7 +53,7 @@ export function snapshotHeader(bundle: SnapshotBundle, summary: SnapshotSummary,
   );
   const figures = h("div", { class: "tiles" });
   const { startedAt, endedAt } = bundle;
-  const timed = startedAt !== undefined && endedAt !== undefined && (!masked || (isStamp(startedAt) && isStamp(endedAt)));
+  const timed = !masked || (isStamp(startedAt) && isStamp(endedAt));
   const duration = timed ? durationText(startedAt, endedAt) : undefined;
   if (duration) figures.append(tile(t("snapshot.duration"), duration));
   figures.append(tile(t("snapshot.scans"), String(bundle.scans.length)), tile(t("snapshot.warmup"), String(bundle.warmupScans)));
@@ -165,7 +171,7 @@ export function signalChart(bundle: SnapshotBundle, summary: SnapshotSummary, op
     const name = nameText(series.first, masker);
     // A network seen only in warm-up scans is drawn with them, and counted in none (D86).
     const row = statsBy.get(series.bssid);
-    const st = row ?? statsOf(series, summary.deliveryTimes);
+    const st = row ?? statsOf(series, summary.times);
     const lineText = [name, masker.ap(series.bssid), presenceText(st, summary), rangeText(st, summary)];
     const group = s("g", { class: "net-group series", "data-bssid": masker.ap(series.bssid), tabindex: 0, role: "img", "aria-label": lineText.join(", ") });
     // Lines join consecutive scans in which the BSS has a signal; a gap stays a gap.
@@ -188,7 +194,7 @@ export function signalChart(bundle: SnapshotBundle, summary: SnapshotSummary, op
     flush();
     for (const sample of series.samples) {
       if (sample.signal === undefined) continue;
-      // Fresh samples filled, repeats as rings, with delivery times every sample alike (section 6); warm-up dimmed.
+      // Fresh samples filled, repeats as rings, without hearing times every sample alike (section 6); warm-up dimmed.
       const cls = `point point-${sample.freshness}${sample.warmup ? " point-warmup" : ""}`;
       group.append(s("circle", { cx: x(sample.scanIndex), cy: y(sample.signal), r: 3.2, class: cls, stroke: colour, ...(sample.freshness === "fresh" || sample.freshness === "listed" ? { fill: colour } : {}) }));
     }
@@ -231,15 +237,15 @@ export function signalChart(bundle: SnapshotBundle, summary: SnapshotSummary, op
   return { svg, labelsOmitted, omittedWithoutRow };
 }
 
-/** Section 6 presence: listed in x of N scans with delivery times, else reported as fresh in x of N (D63). */
+/** Section 6 presence: reported as fresh in x of N scans with hearing times, else listed in x of N (D63, D89). */
 export function presenceText(st: NetworkStats, summary: SnapshotSummary): string {
-  return summary.deliveryTimes ? t("snapshot.presence_listed", { x: st.returned, n: summary.counted }) : t("snapshot.presence", { x: st.freshScans, n: summary.counted });
+  return summary.times === "heard" ? t("snapshot.presence", { x: st.freshScans, n: summary.counted }) : t("snapshot.presence_listed", { x: st.returned, n: summary.counted });
 }
 
 /** min / mean / max over the values of section 6; one value is one value; none is a sentence (section 6). */
 export function rangeText(st: NetworkStats, summary: SnapshotSummary): string {
   if (st.values.length === 0) return t("snapshot.no_fresh_signal");
-  if (st.values.length === 1) return t(summary.deliveryTimes ? "snapshot.one_value_listed" : "snapshot.one_value", { value: dbm(st.values[0]!) });
+  if (st.values.length === 1) return t(summary.times === "heard" ? "snapshot.one_value" : "snapshot.one_value_listed", { value: dbm(st.values[0]!) });
   return t("snapshot.range", { min: dbm(st.min!), mean: dbm(st.mean!), max: dbm(st.max!) });
 }
 
@@ -277,13 +283,12 @@ export function warmupOnlyText(summary: SnapshotSummary): string | undefined {
 
 /** The notes of a snapshot: warm-up excluded, invalid scans, order, freshness (D27-D29). */
 export function snapshotNoteItems(bundle: SnapshotBundle, summary: SnapshotSummary, masked = false): string[] {
-  const items: string[] = [t(summary.deliveryTimes ? "snapshot.note_delivery" : "snapshot.note_freshness")];
+  const items: string[] = [t(summary.times === "heard" ? "snapshot.note_freshness" : summary.times === "delivered" ? "snapshot.note_delivery" : "snapshot.note_no_verdict")];
   items.push(bundle.warmupScans ? t("snapshot.note_warmup", { count: summary.warmup }) : t("snapshot.note_no_warmup"));
   if (summary.warmupExceeds) items.push(t("snapshot.note_warmup_exceeds", { warmup: bundle.warmupScans, scans: bundle.scans.length }));
   if (summary.invalid) items.push(t("snapshot.note_invalid", { count: summary.invalid }));
   if (summary.outOfOrder.length) items.push(t("snapshot.note_order", { scans: summary.outOfOrder.map((i) => i + 1).join(", ") }));
   if (summary.stats.some((st) => st.undecided)) items.push(t("snapshot.note_undecided"));
-  if (bundle.unusable.length) items.push(t("notes.unusable", { fields: bundle.unusable.join(", ") }));
   if (bundle.unknownKeys.length) items.push(unknownKeysNote(new Set(bundle.unknownKeys), masked));
   return items;
 }

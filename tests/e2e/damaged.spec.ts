@@ -5,7 +5,7 @@ import { loadPage, openBytes, openFixture, poppler, printedTexts, visibleText } 
 
 type Raw = Record<string, unknown>;
 const BSS = { hidden: false, freq_mhz: 5180, band: "5", channel: 36, width_mhz: 80, center_freq_mhz: 5210, signal_dbm: -55, encrypted: true, security: "WPA3", mfp: "required", generation: 7, associated: false };
-const scan = (networks: Raw[], i = 0): Raw => ({ schema_version: 3, scanned_at: `2026-12-20T10:00:0${i}+00:00`, source_platform: "android", networks });
+const scan = (networks: Raw[], i = 0, extra: Raw = {}): Raw => ({ schema_version: 3, scanned_at: `2026-12-20T10:00:0${i}+00:00`, source_platform: "android", networks, ...extra });
 const bundle = (scans: Raw[]): Raw => ({ kind: "snapshot", bundle_version: 1, meta: { site: { id: "s", name: "Site" }, started_at: "2026-12-20T10:00:00+00:00", ended_at: "2026-12-20T10:00:09+00:00", warmup_scans: 0 }, scans });
 const open = (page: Page, value: Raw): Promise<void> => openBytes(page, "damaged.json", Buffer.from(JSON.stringify(value)), "application/json");
 const GOOD = scan([{ ...BSS, bssid: "02:00:00:70:00:01", ssid: "Orchard" }]);
@@ -53,7 +53,7 @@ test("a bssid that is not an address: a clear refusal; in a bundle the scan is s
 
 test("an upper-case bssid is the same network in the next scan, and the masked PDF does not show it in any case (D70)", async ({ page, browserName }, testInfo) => {
   const upper = "AA:BB:CC:70:0E:0F";
-  const at = (bssid: string, i: number): Raw => scan([{ ...BSS, bssid, ssid: "Orchard", last_seen_boottime_s: 100 + i * 8 }], i);
+  const at = (bssid: string, i: number): Raw => scan([{ ...BSS, bssid, ssid: "Orchard", last_seen_boottime_s: 100 + i * 8 }], i, { last_heard_basis: "heard" });
   await loadPage(page);
   for (const value of [at(upper, 0), bundle([at(upper, 0), at(upper.toLowerCase(), 1)])]) {
     await open(page, value);

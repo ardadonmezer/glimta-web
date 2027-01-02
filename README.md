@@ -11,7 +11,7 @@ on Linux, Windows and Android.
 Open a Glimta file (drag-and-drop, file picker, the Dropbox Chooser, Google
 Drive, or "Try
 a demo") and the page shows it as the shared export contract
-(`schema/shared-export-schema-v1-draft.md`) defines it:
+(`schema/shared-export-schema-v1-rev17.md`) defines it:
 
 - **a single scan**: the scan details, an overview (counts per band, the
   strongest and the connected networks - every MLO link - and whether your
@@ -22,12 +22,14 @@ a demo") and the page shows it as the shared export contract
   area, times and scan counts, a list of the scans (each opens as a single
   scan), the signal of every network over the scans and, per network, in how
   many scans the platform reported it as fresh, with min / max / mean over
-  those; or, when the file records only when each scan list was delivered, in
-  how many scans it was listed. Warm-up scans are drawn but never counted;
+  those; or, when the file records when each scan list was delivered, or does not
+  tell, in how many scans it was listed. Warm-up scans are drawn but never counted;
 - what the file does not say, in the contract's words: **unread** (null),
   **not recorded** (absent; a dash in the tables), **not collected**,
   **not applicable**, and **unknown** only for a value the viewer does not
   recognise or a number outside the contract's range - shown, never refused, never guessed;
+- a package's own statements: the checksums it lists are checked before it
+  opens, and one that says its names and addresses were replaced is marked so;
 - vendor names from the file, or derived from the address by the contract's
   rule 5.5 and marked so;
 - "Save as PDF" through the browser's print dialog: a white report, with
@@ -38,7 +40,7 @@ a demo") and the page shows it as the shared export contract
 
 A file may be up to 25 MB. A scan with more than 5000 networks and a snapshot
 with more than 512 scans or 50,000 network entries are refused with a message;
-`docs/DECISIONS.md` (D80) lists every limit.
+`docs/DECISIONS.md` (D80, D90) lists every limit.
 
 The screen is dark, in the shared design tokens' palette; the fonts (DejaVu
 Sans and DejaVu Sans Mono) ship with the page.

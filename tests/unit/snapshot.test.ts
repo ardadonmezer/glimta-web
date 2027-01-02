@@ -7,6 +7,8 @@ const scan = (t: number, nets: Array<[string, number | null, number | undefined]
   schema_version: 3,
   scanned_at: `2026-10-06T00:00:${String(t).padStart(2, "0")}+00:00`,
   source_platform: "android",
+  // Rev 17: one value in a scan tells nothing by itself (D89); these scans say that their times are hearing times.
+  last_heard_basis: "heard",
   networks: nets.map(([bssid, signal, seen]) => ({ bssid, signal_dbm: signal, ...(seen === undefined ? {} : { last_seen_boottime_s: seen }) })),
 });
 
@@ -70,7 +72,7 @@ describe("section 6 freshness and statistics (D28)", () => {
   });
   it("its own figures count nothing and hold no value (D86)", () => {
     const b = bundle([scan(0, [["02:00:00:00:00:02", -70, 1]]), scan(5, [])], 1);
-    expect(statsOf(summarise(b).series[0]!, false)).toMatchObject({ returned: 0, freshScans: 0, undecided: 0, values: [], min: undefined, mean: undefined, max: undefined });
+    expect(statsOf(summarise(b).series[0]!, "heard")).toMatchObject({ returned: 0, freshScans: 0, undecided: 0, values: [], min: undefined, mean: undefined, max: undefined });
   });
 
   it("warmup_scans beyond the scan count is reported", () => {

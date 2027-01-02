@@ -11,7 +11,7 @@ import { securityConsistency } from "../reader/security";
 import type { NetworkRecord, ScanRecord } from "../reader/types";
 import { BANDS_IN_ORDER, bandOf } from "./charts";
 import { h, s } from "./dom";
-import { barsText, codeText, dbm, fieldText, fileSize, localTime, maskedStamp, missingText, signalClass } from "./format";
+import { barsText, codeText, dbm, fieldText, fileSize, generationText, localTime, maskedStamp, missingText, signalClass } from "./format";
 import { icon } from "./icons";
 import { markedText, nameText } from "./names";
 
@@ -161,17 +161,24 @@ function groupByText(nets: NetworkRecord[], text: (n: NetworkRecord) => string):
   return out;
 }
 
+/** Why labels are missing, each reason once. */
+const statesOf = (nets: NetworkRecord[]): string => [...new Set(nets.map(securityText))].join(" / ");
+
 /** The own network's security. The verdict is 5.3c's (reader/security.ts); this only words it. */
 function securityPart(record: ScanRecord): HTMLElement | null {
   const c = securityConsistency(record);
-  if (c.result === "unknown") return null;
+  if (c.result === "unknown") {
+    if (c.reason !== "no_label") return null;
+    const count = c.group.length;
+    return h("div", { class: "conn-part conn-security conn-unknown" }, h("span", { class: "tile-label" }, t("overview.own_security")), h("span", { class: "conn-value" }, t("overview.security_not_compared")), h("span", { class: "conn-note" }, t("overview.security_missing", { missing: count, state: statesOf(c.group), count })));
+  }
   // The connected BSS's label; when the file does not record it, the one the others agree on (D64).
   const shown = c.compared.includes(c.own) ? c.own : c.compared.find((n) => c.result === "consistent" || !c.differing.includes(n))!;
   const label = securityText(shown);
   const same = c.result === "consistent" && c.compared.length > 1 && shown.security.kind === "value";
   const missing = c.group.length - c.compared.length;
   // Why a label is missing: the key is absent, or its value cannot be used (D70).
-  const state = [...new Set(c.group.filter((n) => !c.compared.includes(n)).map((n) => securityText(n)))].join(" / ");
+  const state = statesOf(c.group.filter((n) => !c.compared.includes(n)));
   const notes: string[] = [];
   if (c.result !== "consistent") {
     // For an expected 6 GHz difference, only what is not the shown label; an inconsistent group lists all 5.3c names.
@@ -205,7 +212,7 @@ export function generationSegments(nets: NetworkRecord[]): Segment[] {
   const counts = new Map<string, number>();
   const bump = (k: string): void => void counts.set(k, (counts.get(k) ?? 0) + 1);
   for (const n of nets) {
-    if (n.generation.kind === "value") bump(n.generation.value.recognised ? t("unit.generation", { n: n.generation.value.n }) : t("value.unknown"));
+    if (n.generation.kind === "value") bump(generationText(n.generation.value));
     else bump(missingText(n.generation.kind));
   }
   const order = (k: string): number => {

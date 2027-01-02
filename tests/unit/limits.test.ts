@@ -1,13 +1,12 @@
 /** What a file may hold (docs/DECISIONS.md, D80, D81): each limit at the limit and one above it. */
 import { describe, expect, it } from "vitest";
 import { buildZip, bundleEntries } from "../../scripts/make-zip-fixtures.mjs";
-import { MAX_LIST, MAX_NAME_CHARS, MAX_NETWORKS, MAX_NOTED, MAX_NOTED_CHARS, MAX_PROBLEMS, MAX_PROBLEM_CHARS, MAX_SCANS, MAX_STAMP_CHARS, MAX_TEXT_CHARS, MAX_TOTAL_NETWORKS, Problems, cut } from "../../src/reader/limits";
+import { MAX_DEPTH, MAX_LIST, MAX_NETWORKS, MAX_NOTED, MAX_NOTED_CHARS, MAX_PROBLEMS, MAX_PROBLEM_CHARS, MAX_SCANS, MAX_STAMP_CHARS, MAX_TEXT_CHARS, MAX_TOTAL_NETWORKS, Problems, cut } from "../../src/reader/limits";
 import { readDocument, readDocumentBytes, readScanData } from "../../src/reader/read";
 import { summarise } from "../../src/reader/snapshot";
 import { ScanReadError, type ReadError, type SnapshotBundle } from "../../src/reader/types";
 import { errorText } from "../../src/ui/errors";
 import { noteItems } from "../../src/ui/notes";
-import { snapshotNoteItems } from "../../src/ui/snapshot";
 
 type Raw = Record<string, unknown>;
 const mac = (i: number): string => `02:00:00:${[i >> 16, (i >> 8) & 255, i & 255].map((b) => b.toString(16).padStart(2, "0")).join(":")}`;
@@ -34,7 +33,7 @@ const notes = (data: Raw, masked = false): string => noteItems(readScanData(data
 
 describe("the limits themselves", () => {
   it("are the ones the decision names", () => {
-    expect([MAX_NETWORKS, MAX_SCANS, MAX_TOTAL_NETWORKS, MAX_STAMP_CHARS, MAX_TEXT_CHARS, MAX_NAME_CHARS, MAX_LIST, MAX_NOTED, MAX_NOTED_CHARS, MAX_PROBLEMS]).toEqual([5000, 512, 50_000, 64, 256, 1000, 64, 20, 64, 50]);
+    expect([MAX_NETWORKS, MAX_SCANS, MAX_TOTAL_NETWORKS, MAX_STAMP_CHARS, MAX_TEXT_CHARS, MAX_DEPTH, MAX_LIST, MAX_NOTED, MAX_NOTED_CHARS, MAX_PROBLEMS]).toEqual([5000, 512, 50_000, 64, 256, 64, 64, 20, 64, 50]);
   });
 });
 
@@ -80,10 +79,13 @@ describe("scans and network entries in a snapshot", () => {
     const zip = new Uint8Array(buildZip(bundleEntries(over)));
     await expect(readDocumentBytes(zip)).rejects.toMatchObject({ error: { code: "too_many_entries" } });
   });
-  it("the entries of a skipped scan count too", () => {
-    const scans = [scan(networks(1)), ...Array.from({ length: 9 }, () => scan(networks(MAX_NETWORKS + 1)))];
+  it("the entries of a skipped scan count too, but not those of a scan over its own limit (7b, D90)", () => {
+    const bad = scan(networks(MAX_NETWORKS), { scanned_at: text(65) });
+    const scans = [scan(networks(1)), ...Array.from({ length: 9 }, () => bad)];
     expect(snapshot(bundle(scans)).scans.filter((s) => s.ok)).toHaveLength(1);
-    expect(refusal(() => snapshot(bundle([...scans, scan(networks(MAX_NETWORKS))]))).code).toBe("too_many_entries");
+    expect(refusal(() => snapshot(bundle([...scans, scan(networks(MAX_NETWORKS))])))).toEqual({ code: "too_many_entries", found: "50001" });
+    const large = Array.from({ length: 11 }, () => scan(networks(MAX_NETWORKS + 1)));
+    expect(snapshot(bundle([scan(networks(1)), ...large])).scans.filter((s) => s.ok)).toHaveLength(1);
   });
 });
 
@@ -125,28 +127,42 @@ describe("other text fields", () => {
     expect(readScanData(name(258)).networks[0]!.ssidHex).toBeUndefined();
     expect(notes(name(258))).toContain('shown as "unknown" (field names): ssid_hex.');
   });
-  it("source_platform: the same, without a code", () => {
+  it("source_platform is a required text: 256 characters are read; 257 refuse the scan, in a snapshot that scan alone (7b, D90)", () => {
     expect(readScanData(scan([], { source_platform: text(256) })).sourcePlatform.code).toBe(text(256));
     const over = scan([], { source_platform: text(257) });
-    expect(readScanData(over).sourcePlatform).toEqual({ code: "", recognised: false });
-    expect(notes(over)).toContain('shown as "unknown" (field names): source_platform.');
+    expect(refusal(() => readScanData(over)).problems![0]).toMatch(/^source_platform is longer than 256 characters: /);
+    expect(snapshot(bundle([scan([]), over])).scans.map((s) => s.ok)).toEqual([true, false]);
   });
   it("a code list with an entry over 256 characters is unknown as a whole, like one with a wrong type", () => {
     const suites = (n: number) => scan([{ bssid: mac(1), akm_suites: ["PSK", text(n)] }]);
     expect(readScanData(suites(256)).networks[0]!.akmSuites.kind).toBe("value");
     expect(readScanData(suites(257)).networks[0]!.akmSuites).toEqual({ kind: "unusable" });
   });
-  it("site and area names may have 1000 characters; a longer one is unknown and named, and the snapshot opens", () => {
-    const named = (n: number) => snapshot(bundle([scan([])], { site: { id: "s", name: text(n) }, area: { id: "a", name: text(n) } }));
-    expect(named(MAX_NAME_CHARS).site.name).toBe(text(1000));
-    const over = named(MAX_NAME_CHARS + 1);
-    expect([over.site.name, over.area!.name]).toEqual([undefined, undefined]);
-    expect(snapshotNoteItems(over, summarise(over)).join("\n")).toContain('shown as "unknown" (field names): site.name, area.name.');
+  it("required texts of the manifest: times have 64 characters, ids, names and source_platform 256; one more refuses the file (7b, D90)", () => {
+    const cases: Array<[string, number, (n: number) => Raw]> = [
+      ["meta.started_at", 64, (n) => bundle([scan([])], { started_at: text(n) })],
+      ["meta.ended_at", 64, (n) => bundle([scan([])], { ended_at: text(n) })],
+      ["meta.site.id", 256, (n) => bundle([scan([])], { site: { id: text(n), name: "S" } })],
+      ["meta.site.name", 256, (n) => bundle([scan([])], { site: { id: "s", name: text(n) } })],
+      ["meta.area.id", 256, (n) => bundle([scan([])], { area: { id: text(n), name: "A" } })],
+      ["meta.area.name", 256, (n) => bundle([scan([])], { area: { id: "a", name: text(n) } })],
+      ["source_platform", 256, (n) => bundle([scan([])], {}, { source_platform: text(n) })],
+    ];
+    for (const [name, max, make] of cases) {
+      expect(snapshot(make(max)).scans, name).toHaveLength(1);
+      const error = refusal(() => snapshot(make(max + 1)));
+      expect(error.code, name).toBe("bundle_invalid");
+      expect(error.problems, name).toHaveLength(1);
+      expect(error.problems![0], name).toContain(`${name} is longer than ${max} characters: `);
+    }
   });
-  it("the other texts of the meta keep the 256", () => {
-    const at = (n: number) => snapshot(bundle([scan([])], { site: { id: text(n), name: "S" }, started_at: text(n), ended_at: text(n) }));
-    expect(at(256).unusable).toEqual([]);
-    expect(at(257).unusable).toEqual(["site.id", "started_at", "ended_at"]);
+  it("characters are code points, not UTF-16 units (D90)", () => {
+    const wide = (n: number): string => "\u{1f4f6}".repeat(n);
+    expect(readScanData(scan([{ bssid: mac(1), ssid: wide(256) }])).networks[0]!.ssid).toEqual({ kind: "value", value: wide(256) });
+    expect(readScanData(scan([{ bssid: mac(1), ssid: wide(257) }])).networks[0]!.ssid).toEqual({ kind: "unusable" });
+    expect(snapshot(bundle([scan([], { scanned_at: wide(64) })], { site: { id: "s", name: wide(256) } })).site.name).toBe(wide(256));
+    expect(refusal(() => snapshot(bundle([scan([])], { site: { id: "s", name: wide(257) } }))).code).toBe("bundle_invalid");
+    expect(refusal(() => readScanData(scan([], { scanned_at: wide(65) }))).code).toBe("invalid");
   });
 });
 

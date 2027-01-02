@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { fixtureText, rev16Fixtures } from "../../scripts/make-rev16-fixtures.mjs";
 import { buildZip, bundleEntries } from "../../scripts/make-zip-fixtures.mjs";
 import { readDocument, readDocumentBytes, readScan } from "../../src/reader/read";
-import { hasDeliveryTimes, summarise } from "../../src/reader/snapshot";
+import { summarise, timesOf } from "../../src/reader/snapshot";
 import { securityConsistency } from "../../src/reader/security";
 import { sourceOf } from "../../src/reader/enums";
 import type { NetworkRecord, SnapshotBundle } from "../../src/reader/types";
@@ -49,44 +49,46 @@ describe("the fixtures", () => {
 });
 
 describe("delivery times (6, D63)", () => {
+  const delivered = (b: SnapshotBundle): boolean => timesOf(b) === "delivered";
   it("the limit: just under, at and just over 10 ms", () => {
     for (const base of [0, 1.1, 86400.7, 500000.123456, 31536000.3]) {
-      const near = (d: number) => hasDeliveryTimes(timed([[base, base + d], [base + 8, base + 8 + d]]));
+      const near = (d: number) => delivered(timed([[base, base + d], [base + 8, base + 8 + d]]));
       expect(near(0.009999), `${base} under`).toBe(true);
       expect(near(0.01), `${base} at`).toBe(true);
       expect(near(0.010001), `${base} over`).toBe(false);
     }
     // At the limit the plain difference can come out above 0.01; that must not decide.
     expect(1.11 - 1.1).toBeGreaterThan(0.01);
-    expect(hasDeliveryTimes(timed([[1.1, 1.11]]))).toBe(true);
+    expect(delivered(timed([[1.1, 1.11]]))).toBe(true);
   });
 
   it("one scan that breaks the pattern is enough", () => {
-    expect(hasDeliveryTimes(timed([[1, 1.001], [9, 9.001], [17, 17.001]]))).toBe(true);
-    expect(hasDeliveryTimes(timed([[1, 1.001], [9, 9.5], [17, 17.001]]))).toBe(false);
-    expect(hasDeliveryTimes(timed([[1, 1.001], [9]]))).toBe(false);
-    expect(hasDeliveryTimes(timed([[1, 1.001], []]))).toBe(false);
+    expect(delivered(timed([[1, 1.001], [9, 9.001], [17, 17.001]]))).toBe(true);
+    expect(delivered(timed([[1, 1.001], [9, 9.5], [17, 17.001]]))).toBe(false);
+    // Rev 17: a scan with fewer than two values is not judged and breaks nothing (D89).
+    expect(delivered(timed([[1, 1.001], [9]]))).toBe(true);
+    expect(delivered(timed([[1, 1.001], []]))).toBe(true);
     // A warm-up scan is a scan of the bundle.
-    expect(hasDeliveryTimes(timed([[1, 2], [9, 9.001]], 1))).toBe(false);
+    expect(delivered(timed([[1, 2], [9, 9.001]], 1))).toBe(false);
   });
 
   it("two usable values are needed; a missing, null or unusable one is not counted", () => {
-    expect(hasDeliveryTimes(timed([[1, 1.001, undefined, null, "9", true, 1e10]]))).toBe(true);
-    expect(hasDeliveryTimes(timed([[1, undefined]]))).toBe(false);
-    expect(hasDeliveryTimes(timed([[1, "1"]]))).toBe(false);
-    expect(hasDeliveryTimes(timed([[undefined, undefined]]))).toBe(false);
+    expect(delivered(timed([[1, 1.001, undefined, null, "9", true, 1e10]]))).toBe(true);
+    expect(delivered(timed([[1, undefined]]))).toBe(false);
+    expect(delivered(timed([[1, "1"]]))).toBe(false);
+    expect(delivered(timed([[undefined, undefined]]))).toBe(false);
   });
 
   it("a scan that cannot be read is skipped, as section 7 skips it", () => {
     const b = timed([[1, 1.001], [9, 9.001]]);
     b.scans.push({ index: 2, ok: false, error: { code: "invalid" }, warmup: false, scannedAt: undefined, networkCount: undefined });
-    expect(hasDeliveryTimes(b)).toBe(true);
+    expect(delivered(b)).toBe(true);
   });
 
   const delivery = bundleFixture(R("android-delivery-snapshot.json"));
   const check = (b: SnapshotBundle): void => {
     const s = summarise(b);
-    expect(s.deliveryTimes).toBe(true);
+    expect(s.times).toBe("delivered");
     expect(s.series.flatMap((x) => x.samples.map((y) => y.freshness)).every((f) => f === "listed")).toBe(true);
     const by = new Map(s.stats.map((st) => [st.bssid.slice(-2), st]));
     expect(presenceText(by.get("01")!, s)).toBe("listed in 4 of 4 scans");
@@ -116,7 +118,7 @@ describe("delivery times (6, D63)", () => {
   it("a BSS without a usable value in a delivery-time file is listed like the others, never undecided", () => {
     const b = timed([[1, 1.001, undefined, null, 1e10], [9, 9.001, 9.002, 9.003, "9"]]);
     const s = summarise(b);
-    expect(s.deliveryTimes).toBe(true);
+    expect(s.times).toBe("delivered");
     expect(s.stats.map((st) => [st.undecided, st.values.length, presenceText(st, s)])).toEqual(Array(5).fill([0, 2, "listed in 2 of 2 scans"]));
     expect(s.series.flatMap((x) => x.samples.map((y) => y.freshness)).every((f) => f === "listed")).toBe(true);
     expect([...s.stats.map((st) => rangeText(st, s)), ...snapshotNoteItems(b, s)].join(" ")).not.toMatch(/fresh|repeat/i);
@@ -124,15 +126,15 @@ describe("delivery times (6, D63)", () => {
 
   it("not met: the values decide, not the platform", () => {
     const heard = summarise(bundleFixture(R("android-heard-snapshot.json")));
-    expect(heard.deliveryTimes).toBe(false);
+    expect(heard.times).toBe("heard");
     expect(presenceText(heard.stats[0]!, heard)).toBe("reported as fresh in 4 of 4 scans");
-    expect(summarise(bundleFixture(R("linux-card-snapshot.json"))).deliveryTimes).toBe(false);
-    expect(hasDeliveryTimes(timed([[5, 5]]))).toBe(true); // source_platform linux
+    expect(summarise(bundleFixture(R("linux-card-snapshot.json"))).times).toBe("heard");
+    expect(delivered(timed([[5, 5]]))).toBe(true); // source_platform linux
   });
 
   it("a Windows value held over two scans is a repeat (3.2)", () => {
     const s = summarise(bundleFixture(R("windows-snapshot.json")));
-    expect(s.deliveryTimes).toBe(false);
+    expect(s.times).toBe("heard");
     const held = s.stats.find((st) => st.bssid.endsWith("14"))!;
     expect(held).toMatchObject({ returned: 3, freshScans: 2 });
     expect(presenceText(held, s)).toBe("reported as fresh in 2 of 3 scans");
@@ -181,7 +183,7 @@ describe("an incomplete element list (4.4, D64)", () => {
     expect(partial.result === "consistent" && [partial.compared.length, partial.group.length]).toEqual([2, 3]);
     expect(own("WPA2", null).result).toBe("inconsistent");
     expect(own(undefined, "WPA2", "WPA3").result).toBe("expected_6ghz");
-    expect(own(undefined, undefined)).toEqual({ result: "unknown", reason: "no_label" });
+    expect(own(undefined, undefined)).toMatchObject({ result: "unknown", reason: "no_label" });
     expect(own(null, null).result).toBe("consistent");
   });
 });

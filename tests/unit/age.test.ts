@@ -1,4 +1,4 @@
-/** age_s, agreed with the Linux side for contract rev 17 (docs/DECISIONS.md, D76). Every case is read as a scan and inside a bundle. */
+/** age_s, contract rev 17, 3.2 (docs/DECISIONS.md, D76, D90). Every case is read as a scan and inside a bundle. */
 import { describe, expect, it } from "vitest";
 import { readDocument } from "../../src/reader/read";
 import type { ScanRecord } from "../../src/reader/types";
@@ -18,15 +18,13 @@ function both(raw: Raw): [string, ScanRecord][] {
   return [["scan", single.record], ["bundle", inside.record]];
 }
 
-const LIMIT = 9999999999;
 const UNUSABLE = 'Out of range, too long or of the wrong type, and shown as "unknown" (field names): age_s.';
 
 describe("age_s", () => {
   const CASES: Array<[string, unknown, unknown, boolean]> = [
     ["valid", 21.7, { kind: "value", value: 21.7 }, false],
     ["0", 0, { kind: "value", value: 0 }, false],
-    ["the upper limit", LIMIT, { kind: "value", value: LIMIT }, false],
-    ["above the limit", LIMIT + 1, { kind: "unusable" }, true],
+    ["any size: the contract names no upper limit (D90)", 1e12, { kind: "value", value: 1e12 }, false],
     ["negative", -0.1, { kind: "unusable" }, true],
     ["a string", "5", { kind: "unusable" }, true],
     ["null", null, { kind: "unread" }, false],
